@@ -49,6 +49,13 @@ print(Sites.region.value_counts())
 #CRW maximum monthly mean at the forecast location (nearest cell with SST)
 MM=xr.open_dataset(CORACLE_DIR + "ct5km_climatology_v3.1.nc")
 MMM=MM.sst_clim_mmm[0,...].load()
-Sites["MMM"]=[float(sel_nearest_valid(MMM,lat=la,lon=lo)) for la,lo in zip(Sites.coord_lat,Sites.coord_lon)]
+cells=[sel_nearest_valid(MMM,lat=la,lon=lo) for la,lo in zip(Sites.coord_lat,Sites.coord_lon)]
+Sites["MMM"]=[float(c) for c in cells]
+#CoralTemp cell used (also used to extract observed hotspots before initialization)
+Sites["ct_lat"]=[float(c.lat) for c in cells]
+Sites["ct_lon"]=[float(c.lon) for c in cells]
+
+#Exclude sites without a nearby forecast location
+Sites["use"]=Sites.dist_deg<0.1
 
 Sites.to_csv("data/sites_map.csv",index=False)
