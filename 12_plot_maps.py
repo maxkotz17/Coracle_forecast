@@ -14,7 +14,7 @@ import os
 #Forecast figure: a month of peak DHW (hollow: peak in the first forecast month, i.e. largely
 #observed heat), b ensemble probability of DHW>=4, c peak DHW, d peak heat-driven bleaching.
 #Attribution figure: a attributable dDHW, b exposure to DHW>=4 with/without current warming,
-#c fraction of attributable risk of DHW>=8, d attributable bleaching. Hollow: 5th percentile <= 0.
+#c fraction of attributable forecast risk of DHW>=8, d attributable peak bleaching. Hollow: 5th percentile <= 0.
 #Usage: python 12_plot_maps.py <tag, e.g. 2026-10_dGMT2025_coraltemp>
 
 tag=sys.argv[1]
@@ -115,7 +115,7 @@ for k in [0,2,1]:
 	m=cats==k
 	axs[1].scatter(D.lon[m],D.lat[m],color=ccol[k],s=5,lw=0,transform=data_crs,zorder=2+k,
 		label=clab[k] + " (" + str(m.sum()) + ")")
-axs[1].legend(markerscale=2,**LEG)
+axs[1].legend(markerscale=2,title="Exposure to DHW ≥ 4",title_fontsize=7,alignment="left",**LEG)
 #Empty colourbar slot keeps the panel aligned with the others
 colorbar(fig,axs[1],cmap,norm,"")
 fig.axes[-1].set_visible(False)
@@ -127,7 +127,7 @@ cmap=plt.get_cmap("Reds")
 norm=mcolors.Normalize(0,1)
 axs[2].scatter(D.lon[low],D.lat[low],color=grey,s=3,lw=0,transform=data_crs,zorder=1)
 scatter(axs[2],D[~low].assign(FAR=FAR[~low]),"FAR",cmap,norm)
-colorbar(fig,axs[2],cmap,norm,"Fraction of attributable risk, DHW ≥ 8")
+colorbar(fig,axs[2],cmap,norm,"Fraction of attributable forecast risk, DHW ≥ 8")
 axs[2].legend(handles=[Line2D([],[],marker="o",ls="",color=grey,ms=4,label="Forecast probability < 0.1")],
 	**LEG)
 
@@ -136,7 +136,7 @@ bounds=[0,2,5,10,20,30,40]
 cmap=mcolors.ListedColormap(plt.get_cmap("RdPu")(np.linspace(0.15,1,len(bounds))))
 norm=mcolors.BoundaryNorm(bounds+[100],cmap.N)
 scatter(axs[3],D,"dBleach_median",cmap,norm,hollow=(D.dBleach_p05<=0))
-colorbar(fig,axs[3],cmap,norm,"Attributable bleaching (% of colonies)",ticks=bounds)
+colorbar(fig,axs[3],cmap,norm,"Attributable peak bleaching (% of colonies)",ticks=bounds)
 
 fig.savefig("figs/maps_attribution_" + tag + ".png",dpi=300)
 print("Saved figs/maps_forecast_" + tag + ".png, figs/maps_attribution_" + tag + ".png")
