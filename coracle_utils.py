@@ -1,0 +1,98 @@
+import numpy as np
+import pandas as pd
+import xarray as xr
+
+#Shared paths
+CORACLE_DIR="/home/bsc/bsc400019/Coracle/"
+FORECAST_DIR="/esarchive/Coracle/forecast_sst/"
+OUT_DIR="/esarchive/Coracle/forecast_attr/"
+HOTSPOT_OBS_DIR="/esarchive/obs/noaa/coraltemp/daily/hotspot/"
+SLOPES_FILE="/esarchive/Coracle/GMT_attr_stats/slopes.nc"
+
+#Coracle bleaching sites (as in Coracle 07_counterfactual_DHWs_source.py)
+def load_coracle_sites():
+	DF_bleach=pd.read_csv(CORACLE_DIR + "bleaching_data_final/Final_Combined_Data_all_levels_01July2026.csv")
+	DF_bleach.loc[DF_bleach.Source=="Mermaid","Bleaching_Level"]="Population"
+	DF_bleach=DF_bleach.loc[DF_bleach.Bleaching_Level=="Population"]
+	return DF_bleach[["Site_ID","Latitude_Degrees","Longitude_Degrees","Ecoregion_Name","Realm_Name","Country_Name"]].groupby("Site_ID").first().reset_index()
+
+#ERA5 GMT smoothed with 9 year rolling mean, reflecting boundary conditions (Coracle 07)
+def smooth_GMT(GMT):
+	return xr.concat((GMT,GMT[::-1]),dim="year").rolling(year=9,center=True).mean()[:GMT.shape[0]]
+
+#Coral Reef Watch DHW from daily hotspots (Coracle 04/07): hotspots >1 summed over 84 days / 7
+def calc_DHW(hotspot,dim="time"):
+	DHW=hotspot.where(hotspot>1,0)
+	return DHW.rolling({dim:84}).sum()/7
+
+#Rapid OLS across multiple dimensions with LinAlg vectorisation (Coracle 07)
+def lin_reg_2D(X,Y):
+        # Add intercept column
+        X_mat = np.column_stack([np.ones(len(X)), X])  # shape (n_samples, 2)
+
+        # Solve regression
+        beta, residuals, rank, s = np.linalg.lstsq(X_mat, Y, rcond=None)
+        # beta shape: (2, n_targets)
+        intercept = beta[0, :]  # first row = intercepts
+        slope = beta[1, :]      # second row = slopes
+
+        # Predicted values and residuals
+        Y_hat = X_mat @ beta
+        resids = Y - Y_hat
+
+        # Explained variance (R^2)
+        SS_tot = ((Y - Y.mean(axis=0))**2).sum(axis=0)
+        SS_res = ((Y - Y_hat)**2).sum(axis=0)
+        R2 = 1 - SS_res / SS_tot
+        return(R2,intercept,slope,resids)
+
+#block bootstrap resample with block of width W, preserving structure (spatial) along the first dimensions (Coracle 07)
+def block_resample(X,W):
+        n = X.shape[-1]
+        n_blocks = int(np.ceil(n / W))
+        starts = np.random.randint(0, n - W + 1, size=n_blocks)
+        blocks = [X[...,s:s + W] for s in starts]
+        resampled = np.concatenate(blocks,axis=-1)
+        return resampled[...,:n]
+
+#Nearest non-NaN grid cell to (lat, lon), expanding search window (Coracle 08_additional_DHW_variables.py)
+def sel_nearest_valid(da, lat, lon, lat_dim="lat", lon_dim="lon", max_search_radius=10):
+    lats = da[lat_dim].values
+    lons = da[lon_dim].values
+
+    lat_idx = np.argmin(np.abs(lats - lat))
+    lon_idx = np.argmin(np.abs(lons - lon))
+
+    def is_valid(la_i, lo_i):
+        cell = da.isel({lat_dim: la_i, lon_dim: lo_i})
+        return bool(np.any(np.isfinite(cell.values)))
+
+    if is_valid(lat_idx, lon_idx):
+        return da.isel({lat_dim: lat_idx, lon_dim: lon_idx})
+
+    for radius in range(1, max_search_radius + 1):
+        lat_slice = slice(max(0, lat_idx - radius), min(len(lats), lat_idx + radius + 1))
+        lon_slice = slice(max(0, lon_idx - radius), min(len(lons), lon_idx + radius + 1))
+
+        candidates = da.isel({lat_dim: lat_slice, lon_dim: lon_slice})
+
+        valid_mask = np.any(np.isfinite(candidates.values),
+                            axis=tuple(range(2, candidates.ndim)))
+
+        if not np.any(valid_mask):
+            continue
+
+        cand_lats = candidates[lat_dim].values
+        cand_lons = candidates[lon_dim].values
+        lat_grid, lon_grid = np.meshgrid(cand_lats, cand_lons, indexing="ij")
+
+        dist = np.sqrt((lat_grid - lat) ** 2 + (lon_grid - lon) ** 2)
+        dist[~valid_mask] = np.inf
+
+        best = np.unravel_index(np.argmin(dist), dist.shape)
+        return candidates.isel({lat_dim: best[0], lon_dim: best[1]})
+
+    raise ValueError(
+        f"No valid (non-NaN) grid cell found within {max_search_radius} cells of "
+        f"lat={lat}, lon={lon}."
+    )
