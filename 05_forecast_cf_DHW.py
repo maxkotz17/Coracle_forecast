@@ -71,6 +71,9 @@ def monthly_max(dhw):
 	fc=dhw[:,preinit.NDAYS:]
 	months=dates.to_period("M")
 	umonths=months.unique()
+	#Drop a final month only partly covered by the forecast (as in the provided DHW)
+	if dates[-1]!=dates[-1]+pd.offsets.MonthEnd(0):
+		umonths=umonths[:-1]
 	return np.stack([np.nanmax(fc[:,months==m],axis=1) for m in umonths],axis=1),umonths
 
 DHW_fact,umonths=monthly_max(daily_DHW(hotspot))
