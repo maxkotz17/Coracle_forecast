@@ -9,7 +9,7 @@ from coracle_utils import *
 preinit=importlib.import_module("04_preinit_obs")
 
 #Factual and counterfactual DHW from bias-corrected SEAS5 SST forecasts at the Coracle sites.
-#Counterfactual: hotspot - slope(dayofyear,site) * dGMT, with slopes the Coracle GMT-regression
+#Counterfactual: hotspot - slope(dayofyear,site) * dGMT, in N_REAL realisations (member x slope sample), with slopes the Coracle GMT-regression
 #slopes and dGMT the current smoothed GMT anomaly relative to 1940-1969 (02_GMT_delta.py), applied
 #to both the observed days before initialization and the forecast days.
 #Usage: python 05_forecast_cf_DHW.py <init YYYY-MM> [dGMT end year, default 2024]
@@ -85,12 +85,18 @@ def monthly_max(dhw):
 	return np.stack([np.nanmax(fc[:,months==m],axis=1) for m in umonths],axis=1),umonths
 
 DHW_fact,umonths=monthly_max(daily_DHW(hotspot))
-DHW_cf=np.stack([monthly_max(daily_DHW(hotspot-(slopes[s,doy-1,:]*dGMT)[np.newaxis,...]))[0]
-	for s in range(slopes.shape[0])])
+#Counterfactual realisations: each pairs one ensemble member with one slope bootstrap sample
+#(independent uncertainty sources, combined rather than fully crossed)
+member_idx,sample_idx=realisation_map(len(members),slopes.shape[0])
+DHW_cf=np.full((N_REAL,)+DHW_fact.shape[1:],np.nan,dtype=np.float32)
+for smp in np.unique(sample_idx):
+	r=np.where(sample_idx==smp)[0]
+	DHW_cf[r]=monthly_max(daily_DHW(hotspot[member_idx[r]]-(slopes[smp,doy-1,:]*dGMT)[np.newaxis,...]))[0]
 
 out=xr.Dataset({"DHW_fact":(("member","lead_month","Site_ID"),DHW_fact),
-		"DHW_cf":(("sample","member","lead_month","Site_ID"),DHW_cf)},
-	coords={"sample":np.arange(slopes.shape[0]),"member":members,"lead_month":np.arange(1,len(umonths)+1),"Site_ID":Sites.Site_ID.values,
+		"DHW_cf":(("real","lead_month","Site_ID"),DHW_cf)},
+	coords={"real":np.arange(N_REAL),"member_idx":("real",member_idx),"sample_idx":("real",sample_idx),
+		"member":members,"lead_month":np.arange(1,len(umonths)+1),"Site_ID":Sites.Site_ID.values,
 		"month":("lead_month",umonths.to_timestamp()),"region":("Site_ID",Sites.region.values),
 		"abs_lat":("Site_ID",Sites.abs_lat.values),"lat":("Site_ID",Sites.Latitude_Degrees.values),
 		"lon":("Site_ID",Sites.Longitude_Degrees.values)})

@@ -11,6 +11,17 @@ CORALTEMP_DAILY_DIR="/esarchive/Coracle/climate_data/coraltemp_hs/original/"
 SLOPES_FILE="/esarchive/Coracle/GMT_attr_stats/slopes.nc"
 SLOPES_BOOT_FILE=OUT_DIR + "slopes_boot_N100_seed0.nc"
 
+#Number of realisations combining independent uncertainty sources (ensemble member, GMT-slope
+#bootstrap sample, impact-model coefficient draw), instead of fully crossing them
+N_REAL=1000
+
+def realisation_map(nmember,nsample,seed=42):
+	"""Member index (cycling, so each member is used equally often) and slope-sample index
+	(each sample used equally often, randomly paired with members) for each realisation."""
+	member_idx=np.arange(N_REAL)%nmember
+	sample_idx=np.random.default_rng(seed).permutation(np.resize(np.arange(nsample),N_REAL))
+	return member_idx,sample_idx
+
 #Coracle bleaching sites (as in Coracle 07_counterfactual_DHWs_source.py)
 def load_coracle_sites():
 	DF_bleach=pd.read_csv(CORACLE_DIR + "bleaching_data_final/Final_Combined_Data_all_levels_01July2026.csv")

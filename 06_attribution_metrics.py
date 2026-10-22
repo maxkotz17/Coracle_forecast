@@ -7,28 +7,29 @@ from coracle_utils import *
 #Attribution metrics for forecast DHW (output of 05_forecast_cf_DHW.py):
 # - per site: forecast-season max DHW (factual, counterfactual), attributable dDHW, ensemble
 #   probabilities of DHW>=4/8, probability ratio and fraction of attributable risk
-# - per region and month: % of sites with DHW>=4/8 (factual, counterfactual) across members
+# - per region and month: % of sites with DHW>=4/8 (factual, counterfactual) across members/realisations
 #Usage: python 06_attribution_metrics.py <DHW_sites file in OUT_DIR>
 
 fname=sys.argv[1]
 tag=fname.replace("DHW_sites_","").replace(".nc","")
 DHW=xr.open_dataset(OUT_DIR + fname)
 thresholds=[4,8]
-#Spread over ensemble members (factual) and members x slope bootstrap samples (counterfactual, attributable)
-SM=("sample","member")
+#Spread over ensemble members (factual) and realisations, each pairing a member with a slope
+#bootstrap sample (counterfactual, attributable)
 
 #Per site, forecast-season maximum
 smax_f=DHW.DHW_fact.max("lead_month")
 smax_c=DHW.DHW_cf.max("lead_month")
-dDHW=smax_f-smax_c
+#Factual of each realisation's member, so attributable changes are within-member
+dDHW=smax_f.isel(member=DHW.member_idx)-smax_c
 
 site=pd.DataFrame({"Site_ID":DHW.Site_ID.values,"region":DHW.region.values,"lat":DHW.lat.values,"lon":DHW.lon.values,
-	"DHWmax_fact_median":smax_f.median("member").values,"DHWmax_cf_median":smax_c.median(SM).values,
-	"dDHW_median":dDHW.median(SM).values,"dDHW_p05":dDHW.quantile(0.05,SM).values,
-	"dDHW_p95":dDHW.quantile(0.95,SM).values})
+	"DHWmax_fact_median":smax_f.median("member").values,"DHWmax_cf_median":smax_c.median("real").values,
+	"dDHW_median":dDHW.median("real").values,"dDHW_p05":dDHW.quantile(0.05,"real").values,
+	"dDHW_p95":dDHW.quantile(0.95,"real").values})
 for t in thresholds:
 	p_f=(smax_f>=t).mean("member").values
-	p_c=(smax_c>=t).mean(SM).values
+	p_c=(smax_c>=t).mean("real").values
 	site["P"+str(t)+"_fact"]=p_f
 	site["P"+str(t)+"_cf"]=p_c
 	with np.errstate(divide="ignore",invalid="ignore"):
