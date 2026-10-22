@@ -1,0 +1,142 @@
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
+from matplotlib.lines import Line2D
+import cartopy.crs as ccrs
+import cartopy.feature as cfeature
+import sys
+import os
+
+#Forecast and attribution maps at the Coracle sites (run locally on 11_map_data.py output).
+#Forecast figure: a month of peak DHW (hollow: peak in the first forecast month, i.e. largely
+#observed heat), b ensemble probability of DHW>=4, c peak DHW, d peak heat-driven bleaching.
+#Attribution figure: a attributable dDHW, b exposure to DHW>=4 with/without current warming,
+#c fraction of attributable risk of DHW>=8, d attributable bleaching. Hollow: 5th percentile <= 0.
+#Usage: python 12_plot_maps.py <tag, e.g. 2026-10_dGMT2025_coraltemp>
+
+tag=sys.argv[1]
+D=pd.read_csv("data/map_data_" + tag + ".csv")
+proj=ccrs.PlateCarree(central_longitude=160)
+data_crs=ccrs.PlateCarree()
+
+def base_map(ax):
+	ax.set_extent([-180,180,-34,34],crs=data_crs)
+	ax.add_feature(cfeature.LAND,facecolor="0.88",edgecolor="none",zorder=0)
+	ax.add_feature(cfeature.COASTLINE,linewidth=0.2,edgecolor="0.6",zorder=0)
+	for y in [-23.5,0,23.5]:
+		ax.plot([-180,180],[y,y],transform=data_crs,color="0.7",lw=0.3,ls=":",zorder=0)
+
+def scatter(ax,df,col,cmap,norm,hollow=None,s=5):
+	"""Sites coloured by col, highest values on top; hollow markers where hollow is True."""
+	df=df.sort_values(col)
+	h=np.zeros(len(df),bool) if hollow is None else hollow.loc[df.index].values
+	c=cmap(norm(df[col].values))
+	ax.scatter(df.lon[~h],df.lat[~h],c=c[~h],s=s,lw=0,transform=data_crs,zorder=2)
+	ax.scatter(df.lon[h],df.lat[h],facecolors="none",edgecolors=c[h],s=s,lw=0.5,transform=data_crs,zorder=3)
+
+def colorbar(fig,ax,cmap,norm,label,ticks=None,ticklabels=None,extend="neither"):
+	sm=plt.cm.ScalarMappable(cmap=cmap,norm=norm)
+	cb=fig.colorbar(sm,ax=ax,orientation="horizontal",fraction=0.06,pad=0.04,aspect=40,extend=extend)
+	cb.set_label(label,fontsize=8)
+	cb.ax.tick_params(labelsize=7)
+	if ticks is not None:
+		cb.set_ticks(ticks)
+	if ticklabels is not None:
+		cb.set_ticklabels(ticklabels)
+
+#Legends in the empty south-east Pacific
+LEG=dict(fontsize=7,frameon=False,loc="lower left",bbox_to_anchor=(0.655,0.0))
+
+def new_fig():
+	fig,axs=plt.subplots(2,2,figsize=(15,4.6),subplot_kw={"projection":proj},layout="constrained")
+	for i,ax in enumerate(axs.ravel()):
+		base_map(ax)
+		ax.text(0.005,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=10)
+	return fig,axs.ravel()
+
+none=D.peak_DHW<=0
+grey=(0.75,0.75,0.75,1)
+
+#### Forecast figure ####
+fig,axs=new_fig()
+
+#a: month of peak DHW (ordered Oct..Apr, single-hue ramp); grey: no heat stress forecast
+leads=np.arange(1,8)
+months=pd.date_range(tag[:7] + "-01",periods=7,freq="MS").strftime("%b")
+cmap=mcolors.ListedColormap(plt.get_cmap("Purples")(np.linspace(0.45,1,7)))
+norm=mcolors.BoundaryNorm(np.arange(0.5,8.5),7)
+axs[0].scatter(D.lon[none],D.lat[none],color=grey,s=3,lw=0,transform=data_crs,zorder=1)
+scatter(axs[0],D[~none],"peak_lead_month",cmap,norm,hollow=(D.peak_lead_month==1))
+colorbar(fig,axs[0],cmap,norm,"Month of peak DHW",ticks=leads,ticklabels=months)
+axs[0].legend(handles=[Line2D([],[],marker="o",ls="",mfc="none",mec="0.3",ms=4,label="Peak in first month (observed heat)"),
+	Line2D([],[],marker="o",ls="",color=grey,ms=4,label="No heat stress")],**LEG)
+
+#b: probability of DHW>=4
+cmap=plt.get_cmap("Blues")
+norm=mcolors.Normalize(0,1)
+scatter(axs[1],D,"P4_fact",cmap,norm)
+colorbar(fig,axs[1],cmap,norm,"Probability of DHW ≥ 4 (fraction of members)")
+
+#c: peak DHW
+bounds=[0,1,2,4,6,8,12,16,20]
+cmap=mcolors.ListedColormap(plt.get_cmap("OrRd")(np.linspace(0.15,1,len(bounds))))
+norm=mcolors.BoundaryNorm(bounds+[30],cmap.N)
+scatter(axs[2],D,"peak_DHW",cmap,norm)
+colorbar(fig,axs[2],cmap,norm,"Peak DHW (°C-weeks), ensemble median",ticks=bounds)
+
+#d: peak heat-driven bleaching
+bounds=[0,5,10,20,30,40,50]
+cmap=mcolors.ListedColormap(plt.get_cmap("RdPu")(np.linspace(0.15,1,len(bounds))))
+norm=mcolors.BoundaryNorm(bounds+[100],cmap.N)
+scatter(axs[3],D,"peak_bleach",cmap,norm)
+colorbar(fig,axs[3],cmap,norm,"Peak heat-driven bleaching (%)",ticks=bounds)
+
+os.makedirs("figs",exist_ok=True)
+fig.savefig("figs/maps_forecast_" + tag + ".png",dpi=300)
+
+#### Attribution figure ####
+fig,axs=new_fig()
+
+#a: attributable dDHW
+bounds=[0,1,2,4,6,8,12,16]
+cmap=mcolors.ListedColormap(plt.get_cmap("OrRd")(np.linspace(0.15,1,len(bounds))))
+norm=mcolors.BoundaryNorm(bounds+[30],cmap.N)
+scatter(axs[0],D,"dDHW_median",cmap,norm,hollow=(D.dDHW_p05<=0))
+colorbar(fig,axs[0],cmap,norm,"Attributable peak DHW (°C-weeks)",ticks=bounds)
+
+#b: exposure category (DHW>=4 in >=50% of members/realisations)
+cats=np.select([D.exposed4_fact & D.exposed4_cf,D.exposed4_fact & ~D.exposed4_cf],[2,1],0)
+ccol={0:grey,1:"#eb6834",2:"#2a78d6"}
+clab={2:"Exposed without current warming",1:"Exposed only due to current warming",0:"Not exposed"}
+for k in [0,2,1]:
+	m=cats==k
+	axs[1].scatter(D.lon[m],D.lat[m],color=ccol[k],s=5,lw=0,transform=data_crs,zorder=2+k,
+		label=clab[k] + " (" + str(m.sum()) + ")")
+axs[1].legend(markerscale=2,**LEG)
+#Empty colourbar slot keeps the panel aligned with the others
+colorbar(fig,axs[1],cmap,norm,"")
+fig.axes[-1].set_visible(False)
+
+#c: fraction of attributable risk of DHW>=8 (grey: forecast probability < 0.1)
+low=D.P8_fact<0.1
+FAR=D.FAR8.clip(lower=0)
+cmap=plt.get_cmap("Reds")
+norm=mcolors.Normalize(0,1)
+axs[2].scatter(D.lon[low],D.lat[low],color=grey,s=3,lw=0,transform=data_crs,zorder=1)
+scatter(axs[2],D[~low].assign(FAR=FAR[~low]),"FAR",cmap,norm)
+colorbar(fig,axs[2],cmap,norm,"Fraction of attributable risk, DHW ≥ 8")
+axs[2].legend(handles=[Line2D([],[],marker="o",ls="",color=grey,ms=4,label="Forecast probability < 0.1")],
+	**LEG)
+
+#d: attributable bleaching (global impact model)
+bounds=[0,2,5,10,20,30,40]
+cmap=mcolors.ListedColormap(plt.get_cmap("RdPu")(np.linspace(0.15,1,len(bounds))))
+norm=mcolors.BoundaryNorm(bounds+[100],cmap.N)
+scatter(axs[3],D,"dBleach_median",cmap,norm,hollow=(D.dBleach_p05<=0))
+colorbar(fig,axs[3],cmap,norm,"Attributable bleaching (% of colonies)",ticks=bounds)
+
+fig.savefig("figs/maps_attribution_" + tag + ".png",dpi=300)
+print("Saved figs/maps_forecast_" + tag + ".png, figs/maps_attribution_" + tag + ".png")
