@@ -31,6 +31,9 @@ if os.path.exists(SLOPES_BOOT_FILE):
 else:
 	slopes_file=SLOPES_FILE
 	slopes=xr.open_dataset(SLOPES_FILE).slope.expand_dims(sample=[0])
+#Sites with missing CoralTemp hotspots have no bootstrap slopes (dropped as in Coracle 07)
+Sites=Sites.loc[Sites.Site_ID.isin(slopes.Site_ID.values)].reset_index(drop=True)
+nsite=len(Sites)
 slopes=slopes.sel(Site_ID=Sites.Site_ID.values).transpose("sample","dayofyear","Site_ID").values
 print("Slopes: " + slopes_file + " (" + str(slopes.shape[0]) + " samples)")
 
