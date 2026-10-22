@@ -14,6 +14,8 @@ fname=sys.argv[1]
 tag=fname.replace("DHW_sites_","").replace(".nc","")
 DHW=xr.open_dataset(OUT_DIR + fname)
 thresholds=[4,8]
+#Spread over ensemble members (factual) and members x slope bootstrap samples (counterfactual, attributable)
+SM=("sample","member")
 
 #Per site, forecast-season maximum
 smax_f=DHW.DHW_fact.max("lead_month")
@@ -21,12 +23,12 @@ smax_c=DHW.DHW_cf.max("lead_month")
 dDHW=smax_f-smax_c
 
 site=pd.DataFrame({"Site_ID":DHW.Site_ID.values,"region":DHW.region.values,"lat":DHW.lat.values,"lon":DHW.lon.values,
-	"DHWmax_fact_median":smax_f.median("member").values,"DHWmax_cf_median":smax_c.median("member").values,
-	"dDHW_median":dDHW.median("member").values,"dDHW_p05":dDHW.quantile(0.05,"member").values,
-	"dDHW_p95":dDHW.quantile(0.95,"member").values})
+	"DHWmax_fact_median":smax_f.median("member").values,"DHWmax_cf_median":smax_c.median(SM).values,
+	"dDHW_median":dDHW.median(SM).values,"dDHW_p05":dDHW.quantile(0.05,SM).values,
+	"dDHW_p95":dDHW.quantile(0.95,SM).values})
 for t in thresholds:
 	p_f=(smax_f>=t).mean("member").values
-	p_c=(smax_c>=t).mean("member").values
+	p_c=(smax_c>=t).mean(SM).values
 	site["P"+str(t)+"_fact"]=p_f
 	site["P"+str(t)+"_cf"]=p_c
 	with np.errstate(divide="ignore",invalid="ignore"):
@@ -46,7 +48,7 @@ for reg in regions:
 		for scen,var in [("fact","DHW_fact"),("cf","DHW_cf")]:
 			pct=100*(sub[var]>=t).mean("Site_ID")
 			for l in DHW.lead_month.values:
-				x=pct.sel(lead_month=l).values
+				x=pct.sel(lead_month=l).values.ravel()
 				rows.append(dict(region=reg,nsites=sub.sizes["Site_ID"],threshold=t,scenario=scen,lead_month=l,
 					month=pd.Timestamp(DHW.month.sel(lead_month=l).values),median=np.median(x),
 					p05=np.quantile(x,0.05),p95=np.quantile(x,0.95)))

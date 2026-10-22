@@ -8,6 +8,7 @@ from coracle_utils import *
 #linear FE impact models (07_regional_impact_models.R):
 # - global:   dB/dDHW = b_DHW + b_DHW:abs_lat * |lat|   (Coracle baseline)
 # - regional: dB/dDHW = b_DHW,region for sites in regions with a regional fit, global otherwise
+#Spread: members x paired slope-bootstrap samples / impact-coefficient draws.
 #Fixed effects cancel in the attributable change dB = dB/dDHW * (DHW_fact - DHW_cf). For levels
 #(% of sites with bleaching >= 10%) the heat-driven component dB/dDHW * DHW is used, i.e. bleaching
 #relative to DHW=0 at the same site/year/season.
@@ -16,7 +17,11 @@ from coracle_utils import *
 fname=sys.argv[1]
 tag=fname.replace("DHW_sites_","").replace(".nc","")
 DHW=xr.open_dataset(OUT_DIR + fname)
-ndraw=100
+#Impact-coefficient draws are paired with the slope bootstrap samples (draw i <-> sample i)
+if DHW.sizes["sample"]==1:
+	DHW=DHW.isel(sample=0,drop=True)
+ndraw=100 if "sample" not in DHW.dims else DHW.sizes["sample"]
+SM=("sample","member")
 bl_thresh=10
 rng=np.random.default_rng(42)
 
@@ -34,23 +39,23 @@ comparison=pd.read_csv("model_outputs/regional_comparison.csv")
 for reg in comparison.region:
 	idx=DHW.region.values==reg
 	slope_regional[:,idx]=coef_draws("regional_" + reg)["DHW"].values[:,np.newaxis]
-slopes={"global":xr.DataArray(slope_global,dims=("draw","Site_ID")),
-	"regional":xr.DataArray(slope_regional,dims=("draw","Site_ID"))}
+slopes={"global":xr.DataArray(slope_global.astype(np.float32),dims=("sample","Site_ID")),
+	"regional":xr.DataArray(slope_regional.astype(np.float32),dims=("sample","Site_ID"))}
 
 regions=["Global"] + sorted(np.unique(DHW.region.values))
 site_rows=[]
 ts_rows=[]
 for model,slope in slopes.items():
-	#Bleaching (draw, member, lead_month, Site_ID)
+	#Bleaching (sample, member, lead_month, Site_ID)
 	B_f=slope*DHW.DHW_fact
 	B_c=slope*DHW.DHW_cf
 	dB=(B_f-B_c).max("lead_month")
 	site_rows.append(pd.DataFrame({"Site_ID":DHW.Site_ID.values,"region":DHW.region.values,"model":model,
-		"dBleach_median":dB.median(("draw","member")).values,
-		"dBleach_p05":dB.quantile(0.05,("draw","member")).values,
-		"dBleach_p95":dB.quantile(0.95,("draw","member")).values,
-		"P_bleach10_fact":(B_f.max("lead_month")>=bl_thresh).mean(("draw","member")).values,
-		"P_bleach10_cf":(B_c.max("lead_month")>=bl_thresh).mean(("draw","member")).values}))
+		"dBleach_median":dB.median(SM).values,
+		"dBleach_p05":dB.quantile(0.05,SM).values,
+		"dBleach_p95":dB.quantile(0.95,SM).values,
+		"P_bleach10_fact":(B_f.max("lead_month")>=bl_thresh).mean(SM).values,
+		"P_bleach10_cf":(B_c.max("lead_month")>=bl_thresh).mean(SM).values}))
 	for reg in regions:
 		sel=np.ones(DHW.sizes["Site_ID"],bool) if reg=="Global" else DHW.region.values==reg
 		for scen,B in [("fact",B_f),("cf",B_c)]:

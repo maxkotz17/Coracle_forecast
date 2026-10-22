@@ -24,8 +24,15 @@ nsite=len(Sites)
 dGMT=pd.read_csv("data/dGMT.csv").set_index("end_year").loc[endyr,"dGMT"]
 print("dGMT = " + str(round(dGMT,3)) + " (end year " + str(endyr) + ")")
 
-#Central GMT-slopes (dayofyear 1-365, site)
-slopes=xr.open_dataset(SLOPES_FILE).slope.sel(Site_ID=Sites.Site_ID.values).transpose("dayofyear","Site_ID").values
+#GMT-slopes (sample, dayofyear 1-365, site): bootstrap samples (03_bootstrap_slopes.py) if available, else central
+if os.path.exists(SLOPES_BOOT_FILE):
+	slopes_file=SLOPES_BOOT_FILE
+	slopes=xr.open_dataarray(SLOPES_BOOT_FILE)
+else:
+	slopes_file=SLOPES_FILE
+	slopes=xr.open_dataset(SLOPES_FILE).slope.expand_dims(sample=[0])
+slopes=slopes.sel(Site_ID=Sites.Site_ID.values).transpose("sample","dayofyear","Site_ID").values
+print("Slopes: " + slopes_file + " (" + str(slopes.shape[0]) + " samples)")
 
 #Forecast SST at the sites' forecast locations
 coord_ids=np.unique(Sites.coord_id.values)
@@ -54,8 +61,6 @@ alldates=pd.DatetimeIndex(np.concatenate((preinit.preinit_dates(init).values,dat
 
 #Counterfactual shift by day of year (dayofyear 366 -> 365, as for Coracle's leap days)
 doy=np.minimum(alldates.dayofyear.values,365)
-shift=slopes[doy-1,:]*dGMT
-hotspot_cf=hotspot-shift[np.newaxis,...]
 
 def daily_DHW(h):
 	#Coral Reef Watch DHW (as calc_DHW): hotspots >1 summed over the previous 84 days / 7
@@ -77,16 +82,17 @@ def monthly_max(dhw):
 	return np.stack([np.nanmax(fc[:,months==m],axis=1) for m in umonths],axis=1),umonths
 
 DHW_fact,umonths=monthly_max(daily_DHW(hotspot))
-DHW_cf,_=monthly_max(daily_DHW(hotspot_cf))
+DHW_cf=np.stack([monthly_max(daily_DHW(hotspot-(slopes[s,doy-1,:]*dGMT)[np.newaxis,...]))[0]
+	for s in range(slopes.shape[0])])
 
 out=xr.Dataset({"DHW_fact":(("member","lead_month","Site_ID"),DHW_fact),
-		"DHW_cf":(("member","lead_month","Site_ID"),DHW_cf)},
-	coords={"member":members,"lead_month":np.arange(1,len(umonths)+1),"Site_ID":Sites.Site_ID.values,
+		"DHW_cf":(("sample","member","lead_month","Site_ID"),DHW_cf)},
+	coords={"sample":np.arange(slopes.shape[0]),"member":members,"lead_month":np.arange(1,len(umonths)+1),"Site_ID":Sites.Site_ID.values,
 		"month":("lead_month",umonths.to_timestamp()),"region":("Site_ID",Sites.region.values),
 		"abs_lat":("Site_ID",Sites.abs_lat.values),"lat":("Site_ID",Sites.Latitude_Degrees.values),
 		"lon":("Site_ID",Sites.Longitude_Degrees.values)})
 out.attrs={"initialization":init,"dGMT":dGMT,"dGMT_end_year":endyr,"preinit_source":pre_source,
-	"slopes":"central (" + SLOPES_FILE + ")"}
+	"slopes":slopes_file}
 
 #Consistency check against the provided DHW (same locations; only meaningful for early leads once
 #the pre-initialization data are the real observations)

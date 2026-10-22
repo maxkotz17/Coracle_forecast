@@ -7,7 +7,9 @@ CORACLE_DIR="/home/bsc/bsc400019/Coracle/"
 FORECAST_DIR="/esarchive/Coracle/forecast_sst/"
 OUT_DIR="/esarchive/Coracle/forecast_attr/"
 HOTSPOT_OBS_DIR="/esarchive/obs/noaa/coraltemp/daily/hotspot/"
+CORALTEMP_DAILY_DIR="/esarchive/Coracle/climate_data/coraltemp_hs/original/"
 SLOPES_FILE="/esarchive/Coracle/GMT_attr_stats/slopes.nc"
+SLOPES_BOOT_FILE=OUT_DIR + "slopes_boot_N100_seed0.nc"
 
 #Coracle bleaching sites (as in Coracle 07_counterfactual_DHWs_source.py)
 def load_coracle_sites():

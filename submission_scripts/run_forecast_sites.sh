@@ -4,7 +4,7 @@
 #SBATCH --job-name="fc_sites"
 #SBATCH --output=temp/%x_%j.out
 #SBATCH --error=temp/%x_%j.err
-#SBATCH --cpus-per-task=20
+#SBATCH --cpus-per-task=8
 #SBATCH --ntasks=1
 #SBATCH --time=02:00:00
 

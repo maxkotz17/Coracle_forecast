@@ -9,11 +9,11 @@ from coracle_utils import *
 #cells of each site (data/sites_map.csv). Needed so that DHW in the first forecast months includes
 #heat already accumulated, and so that the counterfactual can also be applied to those days.
 #
-#PLACEHOLDER: 2026 CoralTemp is not yet on the HPC, so source="placeholder_2025" uses the same
-#calendar days one year (365 days) earlier. Once the real data are available, set
-#PREINIT_SOURCE="coraltemp" (and HOTSPOT_OBS_DIR if they live elsewhere) and rerun 05 onwards.
+#source="coraltemp": observed hotspots for the actual days (daily files from 2025-11 downloaded to
+#CORALTEMP_DAILY_DIR). source="placeholder_2025": the same calendar days one year (365 days)
+#earlier, used before the 2026 data were available.
 
-PREINIT_SOURCE="placeholder_2025"
+PREINIT_SOURCE="coraltemp"
 NDAYS=84
 
 def preinit_dates(init):
@@ -21,14 +21,24 @@ def preinit_dates(init):
 	return pd.date_range(init-pd.Timedelta(days=NDAYS),init-pd.Timedelta(days=1),freq="D")
 
 def extract_hotspot(dates,Sites):
-	months=np.unique(dates.strftime("%Y%m"))
+	#Monthly esarchive files (to 2025-10) where available, otherwise daily downloads (from 2025-11)
 	lats=xr.DataArray(Sites.ct_lat.values,dims="site")
 	lons=xr.DataArray(Sites.ct_lon.values,dims="site")
 	out=[]
-	for m in months:
-		with xr.open_dataset(HOTSPOT_OBS_DIR + "hotspot_" + m + ".nc") as x:
-			h=x.hotspot.sel(time=x.time.dt.floor("D").isin(dates.values))
-			out.append(h.sel(lat=lats,lon=lons,method="nearest").load())
+	for m in np.unique(dates.strftime("%Y%m")):
+		mdates=dates[dates.strftime("%Y%m")==m]
+		monthly=HOTSPOT_OBS_DIR + "hotspot_" + m + ".nc"
+		if os.path.exists(monthly):
+			files=[monthly]
+		else:
+			files=[CORALTEMP_DAILY_DIR + "ct5km_hs_v3.1_" + d + ".nc" for d in mdates.strftime("%Y%m%d")]
+			missing=[f for f in files if not os.path.exists(f)]
+			if missing:
+				raise FileNotFoundError(str(len(missing)) + " daily CoralTemp files missing, e.g. " + missing[0])
+		for f in files:
+			with xr.open_dataset(f) as x:
+				h=x.hotspot.sel(time=x.time.dt.floor("D").isin(mdates.values))
+				out.append(h.sel(lat=lats,lon=lons,method="nearest").load())
 	out=xr.concat(out,dim="time")
 	out["time"]=out.time.dt.floor("D")
 	return out
