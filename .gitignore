@@ -1,0 +1,5 @@
+temp/
+*.nc
+*.png
+GMT_data/
+__pycache__/
