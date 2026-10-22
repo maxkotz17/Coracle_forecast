@@ -8,7 +8,7 @@ from coracle_utils import *
 # - % of sites exposed to DHW>=4/8 and bleaching>=10/20% (threshold reached at any point in the
 #   window in >=50% of members (forecast) or realisations (counterfactual)), and % of those
 #   exposed only because of current warming
-# - fraction of attributable forecast risk FAFR = 1 - P_cf/P_f (sites with P_f >= 0.1), and the %
+# - fraction of attributable forecast risk FAFR = 1 - P_cf/P_f (sites with P_f >= 0.1), and the % (>= x)
 #   of sites with FAFR above thresholds 0-1 (sites with P_f < 0.1 count as not exceeding)
 #Bleaching: global impact model, one coefficient draw per realisation (as 08), zero-DHW baseline.
 #Usage: python 13_forecast_stats.py <tag> [first lead month, default 2] [last lead month, default 7]
@@ -68,7 +68,7 @@ for (var,t),(p_f,p_c) in P.items():
 			median_FAFR=np.nanmedian(fafr[sel]) if valid[sel].any() else np.nan))
 		for x in far_thresholds:
 			curves.append(dict(region=reg,variable=var,threshold=t,FAFR_threshold=x,
-				pct_sites=100*np.nansum(fafr[sel]>x)/n))
+				pct_sites=100*np.nansum(fafr[sel]>=x)/n))
 
 table=pd.DataFrame(rows)
 table.insert(0,"window",window)
