@@ -21,8 +21,8 @@ while len(glob.glob(path + varn + "_" + str(yr) + "*.nc"))==12:
 			tas=x[varn]-abs0
 			weights=np.cos(np.deg2rad(tas.lat))
 			gmt.append(tas.weighted(weights).mean(("lon","lat")).load())
-	gmt=xr.concat(gmt,dim="time")
-	metric=gmt.groupby(gmt.time.dt.year).mean().rename("GMT")
+	gmt=xr.concat(gmt,dim="time",coords="minimal",compat="override")
+	metric=gmt.groupby(gmt.time.dt.year).mean().rename("GMT").reset_coords(drop=True)
 	GMT=xr.concat((GMT,metric),dim="year")
 	print(str(yr) + ": " + str(round(float(metric[0]),3)))
 	yr+=1
