@@ -37,8 +37,11 @@ def extract_hotspot(dates,Sites):
 				raise FileNotFoundError(str(len(missing)) + " daily CoralTemp files missing, e.g. " + missing[0])
 		for f in files:
 			with xr.open_dataset(f) as x:
-				h=x.hotspot.sel(time=x.time.dt.floor("D").isin(mdates.values))
-				out.append(h.sel(lat=lats,lon=lons,method="nearest").load())
+				#Load each day's global field, then select sites in memory (pointwise selection
+				#directly from the compressed files is extremely slow)
+				for t in x.time.values[x.time.dt.floor("D").isin(mdates.values)]:
+					h=x.hotspot.sel(time=[t]).load()
+					out.append(h.sel(lat=lats,lon=lons,method="nearest"))
 	out=xr.concat(out,dim="time")
 	out["time"]=out.time.dt.floor("D")
 	return out
