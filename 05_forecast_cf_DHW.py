@@ -27,7 +27,7 @@ print("dGMT = " + str(round(dGMT,3)) + " (end year " + str(endyr) + ")")
 #GMT-slopes (sample, dayofyear 1-365, site): bootstrap samples (03_bootstrap_slopes.py) if available, else central
 if os.path.exists(SLOPES_BOOT_FILE):
 	slopes_file=SLOPES_BOOT_FILE
-	slopes=xr.open_dataarray(SLOPES_BOOT_FILE)
+	slopes=xr.open_dataarray(SLOPES_BOOT_FILE).load()
 else:
 	slopes_file=SLOPES_FILE
 	slopes=xr.open_dataset(SLOPES_FILE).slope.expand_dims(sample=[0])
