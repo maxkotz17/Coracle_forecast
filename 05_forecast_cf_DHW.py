@@ -12,10 +12,10 @@ preinit=importlib.import_module("04_preinit_obs")
 #Counterfactual: hotspot - slope(dayofyear,site) * dGMT, in N_REAL realisations (member x slope sample), with slopes the Coracle GMT-regression
 #slopes and dGMT the current smoothed GMT anomaly relative to 1940-1969 (02_GMT_delta.py), applied
 #to both the observed days before initialization and the forecast days.
-#Usage: python 05_forecast_cf_DHW.py <init YYYY-MM> [dGMT end year, default 2024]
+#Usage: python 05_forecast_cf_DHW.py <init YYYY-MM> [dGMT end year, default 2025]
 
 init=sys.argv[1]
-endyr=int(sys.argv[2]) if len(sys.argv)>2 else 2024
+endyr=int(sys.argv[2]) if len(sys.argv)>2 else 2025
 
 Sites=pd.read_csv("data/sites_map.csv")
 Sites=Sites.loc[Sites.use].reset_index(drop=True)

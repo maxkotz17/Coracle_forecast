@@ -13,7 +13,7 @@ eval "$(conda shell.bash hook)"
 conda activate climate
 set -e
 init=$1
-endyr=${2:-2024}
+endyr=${2:-2025}
 python -u -W ignore 05_forecast_cf_DHW.py $init $endyr
 src=$(python -c "import importlib; print(importlib.import_module('04_preinit_obs').PREINIT_SOURCE)")
 tag=${init}_dGMT${endyr}_${src}
