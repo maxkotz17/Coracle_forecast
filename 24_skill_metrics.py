@@ -114,12 +114,14 @@ ts=reg.groupby(["region","init","lead_month","threshold","target","elnino"]).agg
 	n=("n","first"),obs_yes=("obs_yes","first"),p_yes=("p_yes","first")).reset_index()
 ts["obs_pct"]=100*ts.obs_yes/ts.n
 ts["pers_pct"]=100*ts.p_yes/ts.n
-#Anomalies relative to the observed mean for the target calendar month (removes the seasonal cycle,
-#which otherwise dominates correlations of regional % exceeding)
+#Anomalies relative to each series' own mean for the target calendar month and lead (removes the
+#seasonal cycle, which otherwise dominates correlations of regional % exceeding). Each series uses its own
+#climatology: subtracting a shared climatology creates spurious correlation when both series are ~0.
 ts["cal"]=pd.DatetimeIndex(ts.target).month
-clim_pct=ts.groupby(["region","threshold","lead_month","cal"]).obs_pct.transform("mean")
 for c in ["obs_pct","fc_median","pers_pct"]:
-	ts[c + "_anom"]=ts[c]-clim_pct
+	ts[c + "_anom"]=ts[c]-ts.groupby(["region","threshold","lead_month","cal"])[c].transform("mean")
+#Minimum observed exposure (max % of cells exceeding within a stratum) for reporting correlations
+MIN_OBS_PCT=10
 ts.to_csv(D + "regional_pct_timeseries.csv",index=False)
 
 rows=[]
@@ -128,7 +130,10 @@ for (r,l,t),g in ts.groupby(["region","lead_month","threshold"]):
 	ev_strata=[(name,in_windows_one(tg,a,b)) for (a,b),name in zip(windows,["El Nino 1997/98","El Nino 2009/10","El Nino 2015/16","El Nino 2023/24"])]
 	for sname,sel in [("all",np.ones(len(g),bool)),("El Nino",g.elnino.values),("non El Nino",~g.elnino.values)]+ev_strata:
 		h=g[sel].dropna(subset=["fc_median","obs_pct","pers_pct"])
-		rows.append(dict(region=r,lead_month=l,threshold=t,stratum=sname,n_inits=len(h),
+		#Correlations only where the region was meaningfully exposed in the stratum
+		if h.obs_pct.max()<MIN_OBS_PCT:
+			h=h.iloc[:0]
+		rows.append(dict(region=r,lead_month=l,threshold=t,stratum=sname,n_inits=len(h),max_obs_pct=g[sel].obs_pct.max(),
 			corr=np.corrcoef(h.fc_median,h.obs_pct)[0,1],pers_corr=np.corrcoef(h.pers_pct,h.obs_pct)[0,1],
 			anom_corr=np.corrcoef(h.fc_median_anom,h.obs_pct_anom)[0,1],pers_anom_corr=np.corrcoef(h.pers_pct_anom,h.obs_pct_anom)[0,1],
 			rmse=np.sqrt(np.mean((h.fc_median-h.obs_pct)**2)),pers_rmse=np.sqrt(np.mean((h.pers_pct-h.obs_pct)**2)),
