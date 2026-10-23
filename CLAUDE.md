@@ -67,6 +67,11 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   `/esarchive/Coracle/GMT_attr_stats/slopes.nc` (central slopes).
 
 ## Decisions (agreed with the user)
+- Regions (full-reef products): MEOW-based (15); the Coral Triangle is split by MEOW ecoregion into
+  `Coral_Triangle_S` "Southern Coral Triangle" (Sunda Shelf, Andaman, Java Transitional + Sulawesi/
+  Makassar, Lesser Sunda, Banda Sea, Papua; high exposure) and `Coral_Triangle_NE` "Northern & Eastern
+  Coral Triangle" (Philippines/N Borneo, Bismarck Sea, W Caroline Is.; low exposure). 19/20 read regions
+  from `data/pixel_map.csv`, so regions can change without rerunning 05. Site products keep `Coral_Triangle`.
 - Location sets: 4,473 Coracle sites with slopes (`sites`), and 73,064 of the 74,338 forecast
   locations (`pixels1`–`pixels8`; 1,274 with recurring CoralTemp gaps, mostly Persian Gulf, dropped).
   Pixel slopes at the sites reproduce Coracle's site slopes exactly.

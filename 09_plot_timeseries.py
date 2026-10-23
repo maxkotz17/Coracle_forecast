@@ -63,9 +63,6 @@ def plot_series(ax,var,reg):
 	ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
 	ax.xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=[1,4,7,10]))
 
-#Light background so region labels stay readable over the curves
-LABEL_BOX=dict(fc="white",ec="none",alpha=0.75,pad=0.5)
-
 def nlabel(reg,sep=" "):
 	n=int(dhw.loc[dhw.region==reg,"nsites"].iloc[0])
 	return labels[reg] + sep + "(n=" + format(n,",") + ")"
@@ -88,7 +85,10 @@ for h,(var,ylabel) in enumerate([("DHW","Exceeding DHW threshold (%)"),
 	for k,reg in enumerate(subregions):
 		ax=fig.add_subplot(inner[1+k//2,k%2],sharex=axes[(var,"Global")])
 		plot_series(ax,var,reg)
-		ax.text(0.03,0.95,nlabel(reg,"\n"),transform=ax.transAxes,va="top",bbox=LABEL_BOX)
+		#Headroom above 100% for the region label, so it never covers the data
+		ax.set_ylim(-3,140)
+		ax.set_yticks([0,25,50,75,100])
+		ax.text(0.03,0.97,nlabel(reg,"\n"),transform=ax.transAxes,va="top")
 		if k%2==1:
 			ax.tick_params(labelleft=False)
 		if k//2<nrow-1 and k+2<len(subregions):
