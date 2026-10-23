@@ -18,7 +18,8 @@ tag=sys.argv[1]
 l0=int(sys.argv[2]) if len(sys.argv)>2 else 2
 l1=int(sys.argv[3]) if len(sys.argv)>3 else 7
 parts=range(1,9)
-regions=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific","Red_Sea","Eastern_Indo_Pacific","Other"]
+region_of=pd.read_csv("data/pixel_map.csv").set_index("coord_id").region
+regions=["Global","Caribbean","Coral_Triangle_S","Coral_Triangle_NE","East_Africa","GBR","SW_Pacific","Red_Sea","Eastern_Indo_Pacific","Other"]
 thresholds=[("DHW",4),("DHW",8),("Bleaching",10),("Bleaching",20)]
 
 #Global impact model coefficient draws, one per realisation
@@ -36,7 +37,8 @@ for p in parts:
 		attrs=D.attrs
 		months=pd.DatetimeIndex(D.month.values)
 		nlead=D.sizes["lead_month"]
-	region=D.region.values
+	#Region from the current location table (regions may be redefined after 05 ran)
+	region=region_of.loc[D.Site_ID.values].values
 	slope=xr.DataArray(g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:],dims=("real","Site_ID"))
 	f_mem=D.DHW_fact
 	f_real=D.DHW_fact.isel(member=D.member_idx)

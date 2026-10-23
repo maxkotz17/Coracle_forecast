@@ -31,13 +31,17 @@ else:
 	bl_series=[("global","-"),("regional",":")]
 	unit="Sites"
 
-regions=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific"]
+if pixels:
+	regions=["Global","Caribbean","Coral_Triangle_S","Coral_Triangle_NE","East_Africa","GBR","SW_Pacific"]
+else:
+	regions=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific"]
 labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","East_Africa":"East Africa",
+	"Coral_Triangle_S":"Southern Coral Triangle","Coral_Triangle_NE":"N. & E. Coral Triangle",
 	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific"}
 col={"fact":"#eb6834","cf":"#2a78d6"}
 
-#4 x 3 layout: two bands of three regions, each region a DHW panel above a bleaching panel
-ncol=3
+#Two bands of regions (3 or 4 per band), each region a DHW panel above a bleaching panel
+ncol=3 if len(regions)<=6 else 4
 fig,grid=plt.subplots(4,ncol,figsize=(WIDTH,7.6),sharex=True)
 for j,reg in enumerate(regions):
 	r0=2*(j//ncol)
@@ -67,6 +71,10 @@ for j,reg in enumerate(regions):
 	ax_b.tick_params(labelbottom=True)
 	ax_b.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
 	ax_b.xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=[1,4,7,10]))
+#Hide unused slots in the last band
+for j in range(len(regions),2*ncol):
+	grid[2,j%ncol].set_visible(False)
+	grid[3,j%ncol].set_visible(False)
 for r in [0,2]:
 	grid[r,0].set_ylabel(("Exceeding DHW threshold (%)" if pixels else unit + " exceeding DHW threshold (%)"),fontsize=7)
 	grid[r+1,0].set_ylabel(("Exceeding bleaching threshold (%)" if pixels else unit + " with bleaching ≥10% (%)"),fontsize=7)

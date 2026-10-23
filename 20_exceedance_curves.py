@@ -14,7 +14,8 @@ from coracle_utils import *
 tag=sys.argv[1]
 l0=int(sys.argv[2]) if len(sys.argv)>2 else 2
 l1=int(sys.argv[3]) if len(sys.argv)>3 else 7
-regions=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific","Red_Sea","Eastern_Indo_Pacific","Other"]
+region_of=pd.read_csv("data/pixel_map.csv").set_index("coord_id").region
+regions=["Global","Caribbean","Coral_Triangle_S","Coral_Triangle_NE","East_Africa","GBR","SW_Pacific","Red_Sea","Eastern_Indo_Pacific","Other"]
 levels={"DHW":np.arange(0,30.01,0.5),"Bleaching":np.arange(0,60.01,1.0)}
 
 rng=np.random.default_rng(42)
@@ -26,7 +27,8 @@ counts={}
 nloc={}
 for p in range(1,9):
 	D=xr.open_dataset(OUT_DIR + "DHW_pixels" + str(p) + "_" + tag + ".nc").sel(lead_month=slice(l0,l1))
-	region=D.region.values
+	#Region from the current location table (regions may be redefined after 05 ran)
+	region=region_of.loc[D.Site_ID.values].values
 	slope=g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:]
 	f_mem=D.DHW_fact.max("lead_month").values
 	f_real=f_mem[D.member_idx.values]
