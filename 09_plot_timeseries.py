@@ -7,11 +7,12 @@ import matplotlib.pyplot as plt
 apply_figstyle()
 from matplotlib.lines import Line2D
 import sys
+import os
 from coracle_utils import *
 
-#Forecast vs counterfactual-forecast time series by region:
-# row 1: % of sites with DHW >= 4 (solid) and >= 8 (dashed)
-# row 2: % of sites with bleaching >= 10%, global (solid) and regional (dotted) impact model
+#Forecast vs counterfactual-forecast time series: left half DHW (% exceeding DHW >= 4 solid, >= 8
+#dashed), right half bleaching (% with bleaching >= 10%, global (solid) and regional (dotted) impact
+#model). Large upper panels: global; below each, the regions in a 2-column block.
 #Shading: 5-95% range across members (and impact-model coefficient draws) for the solid lines
 #pixels mode (all forecast locations, 19_pixels_aggregate.py): row 2 shows bleaching >= 10% (solid)
 #and >= 20% (dashed), global impact model only
@@ -19,15 +20,17 @@ from coracle_utils import *
 
 tag=sys.argv[1]
 pixels=len(sys.argv)>2 and sys.argv[2]=="pixels"
+#Outputs on the HPC, or copies in data/ when run locally
+IN_DIR=OUT_DIR if os.path.exists(OUT_DIR) else "data/"
 if pixels:
-	ts=pd.read_csv(OUT_DIR + "region_timeseries_pixels_" + tag + ".csv",parse_dates=["month"]).rename(columns={"nlocations":"nsites"})
+	ts=pd.read_csv(IN_DIR + "region_timeseries_pixels_" + tag + ".csv",parse_dates=["month"]).rename(columns={"nlocations":"nsites"})
 	dhw=ts[ts.variable=="DHW"]
 	bl=ts[ts.variable=="Bleaching"].assign(model=lambda d: np.where(d.threshold==10,"global","b20"))
 	bl_series=[("global","-"),("b20","--")]
 	unit="Reef locations"
 else:
-	dhw=pd.read_csv(OUT_DIR + "region_DHW_timeseries_" + tag + ".csv",parse_dates=["month"])
-	bl=pd.read_csv(OUT_DIR + "region_bleaching_timeseries_" + tag + ".csv",parse_dates=["month"])
+	dhw=pd.read_csv(IN_DIR + "region_DHW_timeseries_" + tag + ".csv",parse_dates=["month"])
+	bl=pd.read_csv(IN_DIR + "region_bleaching_timeseries_" + tag + ".csv",parse_dates=["month"])
 	bl_series=[("global","-"),("regional",":")]
 	unit="Sites"
 
@@ -40,44 +43,62 @@ labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triang
 	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific"}
 col={"fact":"#eb6834","cf":"#2a78d6"}
 
-#Two bands of regions (3 or 4 per band), each region a DHW panel above a bleaching panel
-ncol=3 if len(regions)<=6 else 4
-fig,grid=plt.subplots(4,ncol,figsize=(WIDTH,7.6),sharex=True)
-for j,reg in enumerate(regions):
-	r0=2*(j//ncol)
-	ax_d=grid[r0,j%ncol]
-	ax_b=grid[r0+1,j%ncol]
+import matplotlib.gridspec as gridspec
+
+def plot_series(ax,var,reg):
+	"""Forecast and counterfactual time series of one variable (DHW or bleaching) for one region."""
 	for scen in ["fact","cf"]:
-		for t,ls in [(4,"-"),(8,"--")]:
-			d=dhw[(dhw.region==reg)&(dhw.scenario==scen)&(dhw.threshold==t)].sort_values("month")
-			ax_d.plot(d.month,d["median"],color=col[scen],ls=ls,lw=1.5)
-			if t==4:
-				ax_d.fill_between(d.month,d.p05,d.p95,color=col[scen],alpha=0.15,lw=0)
-		for model,ls in bl_series:
-			d=bl[(bl.region==reg)&(bl.scenario==scen)&(bl.model==model)].sort_values("month")
-			ax_b.plot(d.month,d["median"],color=col[scen],ls=ls,lw=1.5)
-			if model=="global":
-				ax_b.fill_between(d.month,d.p05,d.p95,color=col[scen],alpha=0.15,lw=0)
+		if var=="DHW":
+			series=[(dhw[(dhw.region==reg)&(dhw.scenario==scen)&(dhw.threshold==t)],ls,t==4) for t,ls in [(4,"-"),(8,"--")]]
+		else:
+			series=[(bl[(bl.region==reg)&(bl.scenario==scen)&(bl.model==m)],ls,m=="global") for m,ls in bl_series]
+		for d,ls,shade in series:
+			d=d.sort_values("month")
+			ax.plot(d.month,d["median"],color=col[scen],ls=ls,lw=1.2)
+			if shade:
+				ax.fill_between(d.month,d.p05,d.p95,color=col[scen],alpha=0.15,lw=0)
+	ax.set_ylim(-3,103)
+	ax.spines[["top","right"]].set_visible(False)
+	ax.grid(axis="y",color="0.9",lw=0.5)
+	ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
+	ax.xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=[1,4,7,10]))
+
+#Light background so region labels stay readable over the curves
+LABEL_BOX=dict(fc="white",ec="none",alpha=0.75,pad=0.5)
+
+def nlabel(reg,sep=" "):
 	n=int(dhw.loc[dhw.region==reg,"nsites"].iloc[0])
-	ax_d.text(0.03,0.97,labels[reg] + " (n=" + format(n,",") + ")",transform=ax_d.transAxes,va="top",fontsize=7)
-	for ax in [ax_d,ax_b]:
-		ax.set_ylim(-3,103)
-		ax.spines[["top","right"]].set_visible(False)
-		ax.grid(axis="y",color="0.9",lw=0.5)
-		ax.tick_params(labelsize=7)
-		if j%ncol>0:
+	return labels[reg] + sep + "(n=" + format(n,",") + ")"
+
+#Layout: two halves (DHW, bleaching), each a large global panel above the regions in 2 columns
+subregions=regions[1:]
+nrow=int(np.ceil(len(subregions)/2))
+fig=plt.figure(figsize=(WIDTH,2.3+1.55*nrow))
+outer=gridspec.GridSpec(1,2,figure=fig,wspace=0.18,left=0.08,right=0.99,top=0.97,bottom=0.09)
+letters=iter("abcdefghijklmnopqrstuvwxyz")
+axes={}
+for h,(var,ylabel) in enumerate([("DHW","Exceeding DHW threshold (%)"),
+		("Bleaching","Exceeding bleaching threshold (%)" if pixels else unit + " with bleaching ≥10% (%)")]):
+	inner=gridspec.GridSpecFromSubplotSpec(1+nrow,2,subplot_spec=outer[h],height_ratios=[1.5]+[1]*nrow,hspace=0.35,wspace=0.12)
+	ax=fig.add_subplot(inner[0,:])
+	plot_series(ax,var,"Global")
+	ax.text(0.02,0.95,nlabel("Global"),transform=ax.transAxes,va="top")
+	ax.set_ylabel(ylabel)
+	axes[(var,"Global")]=ax
+	for k,reg in enumerate(subregions):
+		ax=fig.add_subplot(inner[1+k//2,k%2],sharex=axes[(var,"Global")])
+		plot_series(ax,var,reg)
+		ax.text(0.03,0.95,nlabel(reg,"\n"),transform=ax.transAxes,va="top",bbox=LABEL_BOX)
+		if k%2==1:
 			ax.tick_params(labelleft=False)
-	#Month labels under each band of regions
-	ax_b.tick_params(labelbottom=True)
-	ax_b.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
-	ax_b.xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=[1,4,7,10]))
-#Hide unused slots in the last band
-for j in range(len(regions),2*ncol):
-	grid[2,j%ncol].set_visible(False)
-	grid[3,j%ncol].set_visible(False)
-for r in [0,2]:
-	grid[r,0].set_ylabel(("Exceeding DHW threshold (%)" if pixels else unit + " exceeding DHW threshold (%)"),fontsize=7)
-	grid[r+1,0].set_ylabel(("Exceeding bleaching threshold (%)" if pixels else unit + " with bleaching ≥10% (%)"),fontsize=7)
+		if k//2<nrow-1 and k+2<len(subregions):
+			ax.tick_params(labelbottom=False)
+		axes[(var,reg)]=ax
+#Panel letters: global DHW, global bleaching, then DHW regions, then bleaching regions
+order=[("DHW","Global"),("Bleaching","Global")]+[("DHW",r) for r in subregions]+[("Bleaching",r) for r in subregions]
+for key in order:
+	axes[key].text(-0.02,1.03,next(letters),transform=axes[key].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+
 handles=[Line2D([],[],color=col["fact"],lw=1.5,label="Forecast"),
 	Line2D([],[],color=col["cf"],lw=1.5,label="Counterfactual forecast")]
 if pixels:
@@ -87,8 +108,7 @@ else:
 	handles+=[Line2D([],[],color="0.3",ls="-",lw=1.5,label="DHW ≥ 4 / global impact model"),
 		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8"),
 		Line2D([],[],color="0.3",ls=":",lw=1.5,label="Regional impact model")]
-fig.legend(handles=handles,loc="lower center",ncol=(4 if pixels else 3),fontsize=7,frameon=False,bbox_to_anchor=(0.5,-0.01))
-fig.tight_layout(rect=(0,0.06,1,1))
+fig.legend(handles=handles,loc="lower center",ncol=(4 if pixels else 3),frameon=False,bbox_to_anchor=(0.5,0.0))
 fname="figs/timeseries_" + ("pixels_" if pixels else "") + tag + ".png"
 fig.savefig(fname,dpi=300,bbox_inches="tight")
 print("Saved " + fname)
