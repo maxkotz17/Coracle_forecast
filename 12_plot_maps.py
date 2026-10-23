@@ -45,7 +45,7 @@ if pixels:
 	tag="pixels_" + tag
 else:
 	D=pd.read_csv("data/map_data_" + tag + ".csv")
-#Coracle map convention (10_plot_Fig2.py): equal-area Equal Earth projection centred on 180, dark grey
+#Coracle map convention (10_plot_Fig2.py): equal-area Equal Earth projection centred on 180, light grey
 #land with coastlines, no frame, cropped to 40S-40N; ocean left white (no stock image) so colour scales stay legible
 proj=ccrs.EqualEarth(central_longitude=180)
 data_crs=ccrs.PlateCarree()
@@ -53,7 +53,7 @@ data_crs=ccrs.PlateCarree()
 def base_map(ax):
 	ax.set_global()
 	ax.spines["geo"].set_visible(False)
-	ax.add_feature(cfeature.LAND,facecolor="darkgray",edgecolor="none",zorder=1)
+	ax.add_feature(cfeature.LAND,facecolor="0.88",edgecolor="none",zorder=1)
 	ax.add_feature(cfeature.COASTLINE,linewidth=0.3,zorder=1)
 	ax.set_ylim(proj.transform_point(0,-40,data_crs)[1],proj.transform_point(0,40,data_crs)[1])
 	#Outline of the cropped map following the projection edge: 40S and 40N parallels and the curved
