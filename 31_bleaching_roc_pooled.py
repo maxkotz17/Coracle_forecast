@@ -70,18 +70,34 @@ R=pd.DataFrame(rows)
 R.to_csv("model_outputs/bleaching_roc_pooled.csv",index=False)
 print(R.round(3).to_string(index=False))
 
-#Within-event ROC: mean ROC area over region-years (site-based regions, 07) with >= 10 surveys with and
-#>= 10 without bleaching >= 10%, i.e. which reefs bleach within an event, without between-year/region
-#contrasts. 95% intervals by resampling region-years.
-rm=pd.read_csv("model_outputs/region_map.csv").drop_duplicates("Ecoregion_Name")[["Ecoregion_Name","region"]]
-S=S.merge(rm,on="Ecoregion_Name",how="left")
-S["region"]=S.region.fillna("Other")
-groups=[g.index.values for _,g in S.groupby(["region","Date_Year"]) if g.y.sum()>=10 and (~g.y).sum()>=10]
-print(str(len(groups)) + " region-years, " + str(sum(len(g) for g in groups)) + " surveys")
-ones=np.ones(len(S))
-E=np.array([[auc(M[g,l+1],S.y.values[g],ones[g]) for l in range(-1,8)] for g in groups])
-Bm=np.array([E[rng.integers(0,len(groups),len(groups))].mean(0) for i in range(nboot)])
-W=pd.DataFrame({"lead":range(-1,8),"auc":E.mean(0),"auc_lo":np.quantile(Bm,0.025,axis=0),"auc_hi":np.quantile(Bm,0.975,axis=0),
-	"n_events":len(groups),"n":sum(len(g) for g in groups)})
-W.to_csv("model_outputs/bleaching_roc_within_event.csv",index=False)
+#Within-group ROC, separating the temporal and spatial parts of the pooled skill:
+# - within regions (MEOW-based regions of the forecast products, 15; Coral Triangle split; "Other" excluded;
+#   all years pooled within each region): WHEN reefs bleach
+# - within survey years (all regions pooled within each year): WHERE reefs bleach
+#Groups with >= 10 surveys with and >= 10 without bleaching >= 10%; mean ROC area over groups (equal weight).
+#95% intervals by resampling sites (as for the pooled ROC).
+S=S.merge(pd.read_csv("data/location_regions.csv")[["coord_id","region"]],on="coord_id",how="left")
+rows=[]
+diffs=[]
+for kind,col in [("within regions","region"),("within years","Date_Year")]:
+	groups=[g.index.values for k,g in S.groupby(col) if g.y.sum()>=10 and (~g.y).sum()>=10 and k!="Other"]
+	print(kind + ": " + ", ".join(str(k) for k,g in S.groupby(col) if g.y.sum()>=10 and (~g.y).sum()>=10 and k!="Other"))
+	print(kind + ": " + str(len(groups)) + " groups, " + str(sum(len(g) for g in groups)) + " surveys")
+	def mean_auc(w):
+		return np.array([np.nanmean([auc(M[g,l+1],S.y.values[g],w[g]) for g in groups]) for l in range(-1,8)])
+	point=mean_auc(np.ones(len(S)))
+	B=[]
+	for i in range(nboot):
+		cnt=np.bincount(rng.integers(0,len(usites),len(usites)),minlength=len(usites)).astype(float)
+		B.append(mean_auc(cnt[site_idx]))
+	B=np.array(B)
+	#Paired difference lead 1 - observed DHW (columns: -1 clim, 0 obs, 1..7 leads)
+	d=B[:,2]-B[:,1]
+	diffs.append(dict(kind=kind,diff=point[2]-point[1],lo=np.nanquantile(d,0.025),hi=np.nanquantile(d,0.975)))
+	rows.append(pd.DataFrame({"kind":kind,"lead":range(-1,8),"auc":point,"auc_lo":np.nanquantile(B,0.025,axis=0),
+		"auc_hi":np.nanquantile(B,0.975,axis=0),"n_groups":len(groups),"n":sum(len(g) for g in groups)}))
+W=pd.concat(rows,ignore_index=True)
+W.to_csv("model_outputs/bleaching_roc_within_groups.csv",index=False)
 print(W.round(3).to_string(index=False))
+print("Lead 1 minus observed DHW (paired, resampling sites):")
+print(pd.DataFrame(diffs).round(3).to_string(index=False))

@@ -132,9 +132,14 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
 - figs/bleaching_r2_forecast.png = compact validation figure: a within R², b DHW coefficient (panel, refit
   per lead), c pooled ROC area (all / El Niño / non-El Niño). Forecasts retain the observed-DHW skill to
   ~lead 5 (R², coefficient) and ROC 0.68-0.69 vs 0.70 (El Niño 0.74-0.76 vs 0.77) out to lead 7;
-  d within-event ROC (27 region-years). Dashed = climatological reference (site x calendar-month mean DHW):
-  pooled 0.61 (El Niño 0.675, non 0.56), within-event 0.633. Message (user): skill is at the level of WHICH
-  YEARS AND REGIONS bleach (pooled, ~83% of the year-specific gain kept at lead 7); reef-by-reef skill
-  within events decays beyond ~lead 3 -> read maps as regional patterns, not individual-reef predictions.
+  d ROC within regions (7 MEOW regions, CT split, "Other" excluded, all years: WHEN reefs bleach) and within
+  years (18 years: WHERE reefs bleach). Dashed = climatological reference (site x calendar-month mean DHW over
+  ALL years, same score for every survey; strata differ only because evaluated on different survey subsets):
+  pooled 0.61 (El Niño 0.675, non 0.56); within regions 0.61 -> obs 0.68, forecasts 0.67-0.69 to lead 7;
+  within years 0.58 -> obs 0.61, forecasts ~0.60. Message (user): skill is temporal/regional (which years and
+  regions bleach), not reef-by-reef -> read maps as regional patterns.
+- Lead 1 > observed DHW (within regions, +0.012, significant) is due to the 25-member ENSEMBLE MEAN smoothing
+  noise: single members 0.676 < obs 0.679. Ensemble mean also carries long-lead skill (lead 7: 0.674 vs 0.623
+  for single members).
 - Case studies (29/30) kept as supplementary; "Other 2016" excluded (heterogeneous region).
 
