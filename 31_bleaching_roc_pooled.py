@@ -101,3 +101,23 @@ W.to_csv("model_outputs/bleaching_roc_within_groups.csv",index=False)
 print(W.round(3).to_string(index=False))
 print("Lead 1 minus observed DHW (paired, resampling sites):")
 print(pd.DataFrame(diffs).round(3).to_string(index=False))
+
+#Per region (MEOW regions, as above; all years pooled): ROC area by lead, climatological reference (lead -1)
+#and observed DHW (lead 0); 95% intervals by resampling sites within the region
+rows=[]
+for k,g in S.groupby("region"):
+	if k=="Other" or g.y.sum()<10 or (~g.y).sum()<10:
+		continue
+	idx=g.index.values
+	gs,gsi=np.unique(S.Site_ID.values[idx],return_inverse=True)
+	point=[auc(M[idx,l+1],S.y.values[idx],np.ones(len(idx))) for l in range(-1,8)]
+	B=[]
+	for i in range(nboot):
+		w=np.bincount(rng.integers(0,len(gs),len(gs)),minlength=len(gs)).astype(float)[gsi]
+		B.append([auc(M[idx,l+1],S.y.values[idx],w) for l in range(-1,8)])
+	B=np.array(B)
+	rows.append(pd.DataFrame({"region":k,"lead":range(-1,8),"auc":point,"auc_lo":np.nanquantile(B,0.025,axis=0),
+		"auc_hi":np.nanquantile(B,0.975,axis=0),"n":len(idx),"n_bleached":int(S.y.values[idx].sum())}))
+Rg=pd.concat(rows,ignore_index=True)
+Rg.to_csv("model_outputs/bleaching_roc_by_region.csv",index=False)
+print(Rg[Rg.lead.isin([-1,0,1,4,7])].pivot(index="region",columns="lead",values="auc").round(3))
