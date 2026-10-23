@@ -13,6 +13,8 @@ from coracle_utils import *
 #   alarms, Brier sums for forecast probability, persistence and climatology, persistence contingency
 # - continuous DHW: sums for the correlation of ensemble-mean (and persistence) with observed DHW
 # - per member: number of cells exceeding 4/8 (regional % of cells per member)
+# - m25: histograms of forecast and climatological probabilities for cells with/without exceedance, per
+#   region (ROC areas, 32_dhw_roc.py)
 #Usage: python 23_hindcast_counts.py <year>
 
 year=int(sys.argv[1])
@@ -36,6 +38,18 @@ def esum(w,mask):
 
 rows=[]
 mrows=[]
+hrows=[]
+#Probability histograms for ROC areas (per region of the forecast products): forecast probability in steps of
+#1/nmem, climatological probability in 50 bins; counts of cells with/without observed exceedance
+reg_names,reg=np.unique(P.region.values,return_inverse=True)
+nreg=len(reg_names)
+cbins=np.linspace(0,1,51)
+def hist(prob_bin,nbin,ob,valid):
+	"""Counts (region, bin) of cells with (pos) and without (neg) observed exceedance."""
+	k=reg[valid]*nbin+prob_bin[valid]
+	pos=np.bincount(k[ob[valid]],minlength=nreg*nbin).reshape(nreg,nbin)
+	neg=np.bincount(k[~ob[valid]],minlength=nreg*nbin).reshape(nreg,nbin)
+	return pos,neg
 for init in inits:
 	if init.strftime("%Y-%m") not in available:
 		continue
@@ -76,6 +90,14 @@ for init in inits:
 					bs_c=esum((np.nan_to_num(c)-ob.astype(float))**2,valid),p_yes=esum(py,valid),p_hits=esum(py&ob,valid),
 					p_fa=esum(py&~ob,valid),p_misses=esum(~py&ob,valid))
 				rows.append(pd.DataFrame(d))
+				if ens=="m25":
+					nb=f.shape[0]+1
+					for src,pb,nbin in [("fc",np.rint(prob*f.shape[0]).astype(int),nb),
+							("clim",np.clip(np.digitize(np.nan_to_num(c),cbins)-1,0,49),50)]:
+						pos,neg=hist(pb,nbin,ob,valid)
+						hrows.append(pd.DataFrame({"init":base["init"],"lead_month":l+1,"target":base["target"],"threshold":t,
+							"source":src,"region":np.repeat(reg_names,nbin),"bin":np.tile(np.arange(nbin),nreg),
+							"pos":pos.ravel(),"neg":neg.ravel()}).query("pos>0 or neg>0"))
 				#Per member: cells exceeding the threshold
 				ex=np.stack([esum(f[k]>=t,valid) for k in range(f.shape[0])])
 				mrows.append(pd.DataFrame({"init":base["init"],"lead_month":l+1,"ens":ens,"threshold":t,
@@ -84,4 +106,5 @@ for init in inits:
 
 pd.concat(rows).to_parquet(OUT_DIR + "skill/counts_" + str(year) + ".parquet",index=False)
 pd.concat(mrows).to_parquet(OUT_DIR + "skill/member_counts_" + str(year) + ".parquet",index=False)
+pd.concat(hrows).to_parquet(OUT_DIR + "skill/roc_hist_" + str(year) + ".parquet",index=False)
 print("Saved counts for " + str(year))
