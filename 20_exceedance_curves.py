@@ -1,0 +1,53 @@
+import numpy as np
+import pandas as pd
+import xarray as xr
+import sys
+from coracle_utils import *
+
+#Exceedance curves for all forecast locations (as Coracle Extended Data Fig. 6): % of locations whose
+#peak DHW / heat-driven bleaching over a window of lead months exceeds each level, for the forecast
+#(DHW: per ensemble member; bleaching: per realisation with its impact-coefficient draw) and the
+#counterfactual forecast (per realisation). Counts are summed over parts within each member or
+#realisation before quantiles are taken. Global impact model, coefficient draws as 19.
+#Usage: python 20_exceedance_curves.py <tag> [first lead, default 2] [last lead, default 7]
+
+tag=sys.argv[1]
+l0=int(sys.argv[2]) if len(sys.argv)>2 else 2
+l1=int(sys.argv[3]) if len(sys.argv)>3 else 7
+regions=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific","Red_Sea","Eastern_Indo_Pacific","Other"]
+levels={"DHW":np.arange(0,20.01,0.5),"Bleaching":np.arange(0,40.01,1.0)}
+
+rng=np.random.default_rng(42)
+coefs=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
+vcov=pd.read_csv("model_outputs/global_linear_lat_vcov.csv",index_col=0).loc[coefs.index,coefs.index]
+g=rng.multivariate_normal(coefs.values,vcov.values,size=N_REAL)
+
+counts={}
+nloc={}
+for p in range(1,9):
+	D=xr.open_dataset(OUT_DIR + "DHW_pixels" + str(p) + "_" + tag + ".nc").sel(lead_month=slice(l0,l1))
+	region=D.region.values
+	slope=g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:]
+	f_mem=D.DHW_fact.max("lead_month").values
+	f_real=f_mem[D.member_idx.values]
+	c_real=D.DHW_cf.max("lead_month").values
+	fields={("DHW","fact"):f_mem,("DHW","cf"):c_real,
+		("Bleaching","fact"):np.clip(slope*f_real,0,None),("Bleaching","cf"):np.clip(slope*c_real,0,None)}
+	for reg in regions:
+		sel=np.ones(len(region),bool) if reg=="Global" else region==reg
+		nloc[reg]=nloc.get(reg,0)+int(sel.sum())
+		for (var,scen),v in fields.items():
+			vs=v[:,sel]
+			c=np.stack([(vs>x).sum(1) for x in levels[var]],axis=1)
+			counts[(reg,var,scen)]=counts.get((reg,var,scen),0)+c
+	print("Part " + str(p) + " done")
+
+rows=[]
+for (reg,var,scen),c in counts.items():
+	pct=100*c/max(nloc[reg],1)
+	q=np.quantile(pct,[0.025,0.5,0.975,0.99],axis=0)
+	for k,x in enumerate(levels[var]):
+		rows.append(dict(region=reg,nlocations=nloc[reg],variable=var,scenario=scen,level=x,
+			p025=q[0,k],median=q[1,k],p975=q[2,k],p99=q[3,k]))
+pd.DataFrame(rows).to_csv(OUT_DIR + "exceedance_curves_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + ".csv",index=False)
+print("Saved exceedance curves")
