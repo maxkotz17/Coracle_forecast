@@ -35,9 +35,9 @@ else:
 	unit="Sites"
 
 if pixels:
-	regions=["Global","Caribbean","Coral_Triangle_S","Coral_Triangle_NE","East_Africa","GBR","SW_Pacific"]
+	regions=["Global","Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific"]
 else:
-	regions=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific"]
+	regions=["Global","Caribbean","East_Africa","Coral_Triangle","GBR","SW_Pacific"]
 labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","East_Africa":"East Africa",
 	"Coral_Triangle_S":"Southern Coral Triangle","Coral_Triangle_NE":"N. & E. Coral Triangle",
 	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific"}
