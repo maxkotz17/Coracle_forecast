@@ -6,30 +6,33 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 apply_figstyle()
 
-#Share of the heat-explained variation in bleaching recovered by forecast DHW (27_bleaching_r2.R):
-# a: within R2 with forecast DHW relative to observed DHW, by lead (refit and fixed Coracle coefficients)
-# b: DHW sensitivity of bleaching (refit, median |lat|) relative to observed DHW
-#Shading: 95% intervals from resampling years
+#Heat-explained bleaching with observed vs forecast DHW (27_bleaching_r2.R), global impact model refitted
+#on the impact-model panel with the same fixed effects:
+# a: within R2 (95% interval from resampling years)
+# b: DHW coefficient at the median |lat| (95% interval from Conley 200 km standard errors)
+#x-axis: observed CoralTemp DHW at the forecast location, then forecast DHW (ensemble mean) by lead month
 
-R=pd.read_csv("model_outputs/bleaching_r2_forecast.csv")
-L=R[R.dhw.str.startswith("lead")].copy()
-L["lead"]=L.dhw.str.replace("lead","").astype(int)
+R=pd.read_csv("model_outputs/bleaching_r2_forecast.csv").set_index("dhw")
+order=["obs_cell"] + ["lead" + str(l) for l in range(1,8)]
+R=R.loc[order]
+#Gap between the observed benchmark and the forecast leads
+x=np.array([-0.6]+list(range(1,8)),dtype=float)
+labels=["Observed"] + [str(l) for l in range(1,8)]
+col=["k"] + ["tab:red"]*7
 
 fig,axs=plt.subplots(1,2,figsize=(WIDTH*0.66,2.4))
-ax=axs[0]
-for c,lab,col,ls in [("ratio_refit","Refitted","tab:red","-"),("ratio_fixed","Coracle coefficients","0.35","--")]:
-	ax.plot(L.lead,L[c],color=col,ls=ls,marker="o",ms=3,lw=1.5,label=lab)
-	ax.fill_between(L.lead,L[c + "_lo"],L[c + "_hi"],color=col,alpha=0.12,lw=0)
-ax.set_ylabel("Within R² relative to observed DHW")
-ax.legend(frameon=False,loc="upper right")
-ax=axs[1]
-ax.plot(L.lead,L.slope_ratio,color="tab:red",marker="o",ms=3,lw=1.5)
-ax.set_ylabel("DHW sensitivity relative to observed DHW")
-for i,ax in enumerate(axs):
-	ax.axhline(1,color="0.6",lw=0.6)
-	ax.set_xticks(range(1,8))
-	ax.set_xlabel("Lead month")
-	ax.set_ylim(-0.5 if i==0 else 0,2.6 if i==0 else 1.5)
+for i,(ax,(m,lo,hi,ylabel)) in enumerate(zip(axs,[("r2_within","r2_within_lo","r2_within_hi","Within R²"),
+		("slope_med_lat","slope_conley_lo","slope_conley_hi","DHW coefficient (% per °C-week)")])):
+	ax.errorbar(x,R[m],yerr=[R[m]-R[lo],R[hi]-R[m]],fmt="none",ecolor=col,elinewidth=1.2,capsize=0)
+	ax.scatter(x,R[m],c=col,s=14,zorder=3)
+	#Observed value as a reference line across the forecast leads
+	ax.axhline(R.loc["obs_cell",m],color="0.6",lw=0.6,ls="--",zorder=0)
+	ax.axvline(0.2,color="0.85",lw=0.6)
+	ax.set_xticks(x)
+	ax.set_xticklabels(labels)
+	ax.set_xlabel("Forecast lead month")
+	ax.set_ylabel(ylabel)
+	ax.set_ylim(bottom=0)
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
 	ax.text(-0.02,1.04,"ab"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")

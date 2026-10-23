@@ -7,7 +7,8 @@
 ###  - refit: re-estimate with forecast DHW; within R2 and DHW sensitivity at the median |lat|
 ###  - fixed: Coracle coefficients applied to forecast DHW (as the forecast pipeline does); within R2
 ###    of the prediction, after removing the fixed effects (fixest::demean on the estimation sample)
-###  - ratios to observed DHW (CoralTemp at the forecast location), 95% intervals by resampling years
+###  - ratios to observed DHW (CoralTemp at the forecast location), 95% intervals by resampling years;
+###    DHW coefficient also with Conley (200 km) 95% intervals
 ### Output: model_outputs/bleaching_r2_forecast.csv
 
 library(dplyr)
@@ -34,7 +35,7 @@ med_lat <- median(W$abs_lat)
 #Coracle global coefficients (fixed-coefficient version)
 b <- read.csv("model_outputs/global_linear_lat_coefs.csv", row.names = 1)$x
 
-stats <- function(d) {
+stats <- function(d, conley_se = FALSE) {
   vars <- c(obs_panel = "dhw", obs_cell = "obs_cell", setNames(paste0("fc", 1:7), paste0("lead", 1:7)))
   m_obs <- feols(fml("obs_cell"), data = d, notes = FALSE)
   keep <- obs(m_obs)
@@ -48,8 +49,13 @@ stats <- function(d) {
     X <- cbind(dk[[v]], dk[[v]] * dk$abs_lat)
     X_dm <- demean(X, dk[, c("Site_ID", "Date_Year")] %>% mutate(EM = paste(dk$Ecoregion_Name, dk$Date_Month)))
     r2_fixed <- 1 - sum((y_dm - X_dm %*% b)^2) / sum(y_dm^2)
+    #DHW coefficient at the median |lat|, 95% interval from Conley (200 km) SEs as in Coracle
+    g <- c(1, med_lat)
+    se <- if (conley_se) sqrt(as.numeric(t(g) %*% vcov_conley(m, lat = "Latitude_Degrees", lon = "Longitude_Degrees",
+                                                             cutoff = 200, distance = "spherical") %*% g)) else NA
+    sl <- coef(m)[[1]] + coef(m)[[2]] * med_lat
     out[[nm]] <- data.frame(dhw = nm, r2_within = fitstat(m, "wr2")[[1]], r2_fixed = r2_fixed,
-                            slope_med_lat = coef(m)[[1]] + coef(m)[[2]] * med_lat, n = nobs(m))
+                            slope_med_lat = sl, slope_conley_lo = sl - 1.96 * se, slope_conley_hi = sl + 1.96 * se, n = nobs(m))
   }
   r <- bind_rows(out)
   r$ratio_refit <- r$r2_within / r$r2_within[r$dhw == "obs_cell"]
@@ -58,7 +64,7 @@ stats <- function(d) {
   r
 }
 
-point <- stats(W)
+point <- stats(W, conley_se = TRUE)
 print(point, digits = 3)
 
 #Resampling whole years (surveys within a year share conditions); duplicated years get distinct labels
@@ -73,7 +79,7 @@ boots <- lapply(seq_len(nboot), function(i) {
 })
 B <- bind_rows(boots, .id = "boot")
 ci <- B %>% group_by(dhw) %>%
-  summarise(across(c(r2_within, r2_fixed, ratio_refit, ratio_fixed, slope_ratio),
+  summarise(across(c(r2_within, r2_fixed, ratio_refit, ratio_fixed, slope_ratio, slope_med_lat),
                    list(lo = ~ quantile(.x, 0.025, na.rm = TRUE), hi = ~ quantile(.x, 0.975, na.rm = TRUE))))
 res <- point %>% left_join(ci, by = "dhw")
 write.csv(res, "model_outputs/bleaching_r2_forecast.csv", row.names = FALSE)
