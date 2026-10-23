@@ -32,7 +32,7 @@ SST=SST.sel(coord_id=~nan_any)
 #Each day of the year separately; leap days dropped (forecast scripts use the day 365 slope for day 366)
 SST=SST.assign_coords(year=SST.time.dt.year,dayofyear=SST.time.dt.dayofyear)
 SST=SST.groupby("year").map(lambda x: x.groupby("dayofyear").first())
-SST=SST[:,:365,:]
+SST=SST.sel(dayofyear=slice(1,365)).transpose("year","dayofyear","coord_id")
 SST=SST.stack(z=("dayofyear","coord_id"))
 GMT=GMT[GMT.year.isin(SST.year)]
 
