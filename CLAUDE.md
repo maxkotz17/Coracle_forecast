@@ -1,0 +1,82 @@
+# Coracle_forecast
+
+Attributable coral heat stress (DHW) and bleaching forecasts for the 2026/27 El Niño. Extends the
+Coracle attribution framework (Kotz et al. 2026, bioRxiv 10.64898/2026.09.08.750055; code in
+`../Coracle/` locally and `~/Coracle/` on the HPC) from observed CoralTemp SSTs to bias-corrected
+SEAS5 seasonal forecasts produced by a UCT colleague.
+
+## Method in one paragraph
+Daily forecast SST → hotspot (SST − CRW MMM) → DHW (hotspots >1 °C summed over 84 days / 7, monthly
+max; the 84 days before initialization are observed CoralTemp). Counterfactual: hotspot −
+slope(site, day-of-year) × ΔGMT, where slopes are Coracle's regressions of CoralTemp hotspots on
+9-yr-smoothed ERA5 GMT (1985–2024) and ΔGMT is the smoothed GMT level at the end of the record
+(2025) minus the 1940–69 mean (= 1.169 °C; removes *current*, not future, warming, so
+conservative). Bleaching: linear FE impact model (Percent_Bleached ~ DHW + DHW:|lat| | Site + Year +
+Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
+
+## Where things run
+- **Local** (`~/Documents/projects/Coracle_forecast`, source of truth for code): R impact models
+  (07), all map/curve/table plotting (10, 12, 14), LaTeX tables.
+- **HPC** (`ssh nord4`, `~/Coracle_forecast`): everything touching forecast data (01–06, 08, 09,
+  11, 13). Python env: `module load CONDA-FORGE/miniforge3-23.3.1-1; eval "$(conda shell.bash hook)";
+  conda activate climate` (non-interactive ssh otherwise gives Python 2.7).
+- Sync: local `main` tracks remote `hpc` (`nord4:Coracle_forecast`, `updateInstead`), so
+  `git push hpc main` updates the HPC working tree. Never edit code on the HPC. Pull small outputs
+  back with `scp`.
+- SLURM: `sbatch -A bsc32 -q bsc_es ...` from a clean shell (conda not activated). Request modest
+  resources (≤8 CPUs, ≤2 h); big requests sit in the queue for days. Wrappers in `submission_scripts/`.
+
+## Pipeline (per initialization, e.g. `2026-10`)
+| Script | Where | What |
+|---|---|---|
+| 01_site_pixel_map.py | HPC | Coracle sites → nearest forecast `coord_id`, CRW MMM, region → `data/sites_map.csv` |
+| 02_GMT_delta.py (+09b_append_ERA5_GMT.py) | HPC | ΔGMT for end years 2024/2025 → `data/dGMT.csv` |
+| 03_bootstrap_slopes.py | HPC | 100 block-bootstrap (W=2) slope samples (Coracle 07 recipe) |
+| 04_preinit_obs.py | HPC | Observed hotspots before init; per-day site files, extracted once (`04_preinit_obs.py all`) |
+| 05_forecast_cf_DHW.py | HPC | Factual + counterfactual monthly DHW → `DHW_sites_<tag>.nc` |
+| 06_attribution_metrics.py | HPC | Per-site and regional exposure/attribution metrics |
+| 07_regional_impact_models.R | local | Global + regional impact models, CV → `model_outputs/` |
+| 08_forecast_bleaching.py | HPC | Factual/counterfactual/attributable bleaching (global + regional models) |
+| 09_plot_timeseries.py | HPC | Regional time series of % sites exceeding thresholds |
+| 10_plot_impact_curves.py | local | Regional vs global impact curves (Coracle Fig 1b style) |
+| 11_map_data.py → 12_plot_maps.py | HPC → local | Forecast and attribution maps |
+| 13_forecast_stats.py → 14_plot_FAFR_curves.py | HPC → local | Summary table, FAFR curves |
+
+`submission_scripts/run_forecast_sites.sh <init> [dGMT end year]` runs 05→06→08→09. Tag format:
+`<init>_dGMT<endyr>_<preinit source>`, e.g. `2026-10_dGMT2025_coraltemp`. Large outputs:
+`/esarchive/Coracle/forecast_attr/`.
+
+## Data
+- Forecasts: `/esarchive/Coracle/forecast_sst/{sst,dhw}/initialization=YYYY-MM/part-0[1-8].parquet`
+  (74,338 reef locations, 10k per part; 51 members from 2017, 25 before; 215 daily leads, 7 months).
+  See `forecast-readme.docx`. Read with `pyarrow.dataset` and always filter before loading (one SST
+  init ≈ 30 GB in memory).
+- Observed CoralTemp hotspots: archive monthly files to 2025-10 in
+  `/esarchive/obs/noaa/coraltemp/daily/hotspot/`; daily downloads from 2025-11 in
+  `/esarchive/Coracle/climate_data/coraltemp_hs/original/` (downloaded by the user on an internet
+  login node; compute nodes have no internet).
+- Coracle inputs: `~/Coracle/` (bleaching CSVs, `ct5km_climatology_v3.1.nc`, `ERA5_GMT.nc`),
+  `/esarchive/Coracle/GMT_attr_stats/slopes.nc` (central slopes).
+
+## Decisions (agreed with the user)
+- Sites first (4,473 Coracle sites with slopes), all 74k reef pixels later.
+- Uncertainty: N_REAL = 1000 realisations, each one ensemble member (cycling) × one slope sample
+  (each used 10×) × one impact-coefficient draw. Not fully crossed. Factual stats use the 51 members.
+- Exposure: threshold reached at any point in ≥50% of members (forecast) or realisations
+  (counterfactual). Attributable = exposed in forecast but not counterfactual.
+- Bleaching maps/tables use the **global** impact model; regional models are a sensitivity test.
+  Bleaching levels use a zero-DHW baseline (state this in captions).
+- Out of scope: validating forecast SST/DHW (colleague) and validating bleaching forecasts.
+
+## Terminology and figures
+- "Fraction of attributable forecast risk" (FAFR) = 1 − P_cf/P_f, computed where P_f ≥ 0.1 — a
+  term we are coining; "Attributable peak bleaching"; "current warming" for the removed ΔGMT.
+- In-figure text is limited to axis, colourbar and legend labels and panel letters; explanations go
+  in captions. Hollow markers on maps flag a caveat (observed carry-over / non-robust change).
+
+## Gotchas
+- Pointwise selection from compressed CoralTemp NetCDF on GPFS is extremely slow: load each daily
+  field, then select sites in memory.
+- `slopes_boot` has 4,475 sites (sites with NaN hotspots dropped, as in Coracle 07); 05 restricts to them.
+- HPC: CDO 1.9.x segfaults on the new CoralTemp files; 1.8.2 runs but mishandles fill values. Use Python.
+- pyarrow was installed from a manylinux2014 wheel (HPC glibc 2.22).
