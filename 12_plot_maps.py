@@ -6,7 +6,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 apply_figstyle()
 import matplotlib.colors as mcolors
-import matplotlib.patches
 from matplotlib.lines import Line2D
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
@@ -57,9 +56,16 @@ def base_map(ax):
 	ax.add_feature(cfeature.LAND,facecolor="darkgray",edgecolor="none",zorder=1)
 	ax.add_feature(cfeature.COASTLINE,linewidth=0.3,zorder=1)
 	ax.set_ylim(proj.transform_point(0,-40,data_crs)[1],proj.transform_point(0,40,data_crs)[1])
-	#Bounding box around the cropped map
-	ax.add_patch(matplotlib.patches.Rectangle((0,0),1,1,transform=ax.transAxes,fill=False,lw=0.6,
-		edgecolor="k",zorder=10,clip_on=False))
+	#Outline of the cropped map following the projection edge: 40S and 40N parallels and the curved
+	#map-edge meridians (central_longitude +/- 180)
+	lat=np.linspace(-40,40,200)
+	lon=np.linspace(-179.999,179.999,400)
+	edge_w=np.full(lat.size,-179.999)
+	edge_e=np.full(lat.size,179.999)
+	xs=np.concatenate([lon,edge_e,lon[::-1],edge_w])
+	ys=np.concatenate([np.full(lon.size,-40),lat,np.full(lon.size,40),lat[::-1]])
+	pts=proj.transform_points(ccrs.PlateCarree(central_longitude=180),xs,ys)
+	ax.plot(pts[:,0],pts[:,1],color="k",lw=0.6,zorder=10,clip_on=False)
 
 def scatter(ax,df,col,cmap,norm,hollow=None,s=MS):
 	"""Sites coloured by col, highest values on top; hollow markers where hollow is True."""
