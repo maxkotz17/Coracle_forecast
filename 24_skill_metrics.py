@@ -119,7 +119,7 @@ ts.to_csv(D + "regional_pct_timeseries.csv",index=False)
 rows=[]
 for (r,l,t),g in ts.groupby(["region","lead_month","threshold"]):
 	for sname,sel in [("all",np.ones(len(g),bool)),("El Nino",g.elnino.values),("non El Nino",~g.elnino.values)]:
-		h=g[sel]
+		h=g[sel].dropna(subset=["fc_median","obs_pct","pers_pct"])
 		rows.append(dict(region=r,lead_month=l,threshold=t,stratum=sname,n_inits=len(h),
 			corr=np.corrcoef(h.fc_median,h.obs_pct)[0,1],pers_corr=np.corrcoef(h.pers_pct,h.obs_pct)[0,1],
 			rmse=np.sqrt(np.mean((h.fc_median-h.obs_pct)**2)),pers_rmse=np.sqrt(np.mean((h.pers_pct-h.obs_pct)**2)),
