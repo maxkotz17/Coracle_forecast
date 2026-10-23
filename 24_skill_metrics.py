@@ -33,11 +33,17 @@ def in_windows(t):
 	for a,b in windows:
 		out|=(t>=pd.Period(a,"M"))&(t<=pd.Period(b,"M"))
 	return out
+def in_windows_one(t,a,b):
+	t=pd.DatetimeIndex(t).to_period("M")
+	return np.asarray((t>=pd.Period(a,"M"))&(t<=pd.Period(b,"M")))
 C["elnino"]=in_windows(C.target)
 C["year"]=pd.DatetimeIndex(C.target).year
 strata={"all":lambda d: np.ones(len(d),bool),"El Nino":lambda d: d.elnino.values,"non El Nino":lambda d: ~d.elnino.values,
 	#Ensemble-size comparison (m25 vs m51): 2023/24 window, where both are available
 	"2023/24 window":lambda d: d.elnino.values&(pd.DatetimeIndex(d.target)>=pd.Timestamp("2022-11-01"))}
+#Each El Nino window separately (1997/98 forecasts are over-dispersed towards the 2002-2025 bias-adjustment baseline)
+for (a,b),name in zip(windows,["El Nino 1997/98","El Nino 2009/10","El Nino 2015/16","El Nino 2023/24"]):
+	strata[name]=(lambda a,b: lambda d: in_windows_one(d.target,a,b))(a,b)
 
 sumcols=["n","obs_yes","fc_yes","hits","misses","fa","bs_f","bs_p","bs_c","p_yes","p_hits","p_fa","p_misses",
 	"sx","sy","sxx","syy","sxy","spx","spxx","spxy"]
@@ -49,6 +55,7 @@ def metrics(s):
 	corr=lambda x,xx,xy: (s.n*xy-x*s.sy)/np.sqrt((s.n*xx-x**2)*(s.n*s.syy-s.sy**2))
 	with np.errstate(divide="ignore",invalid="ignore"):
 		return pd.DataFrame({"n":s.n,"obs_freq":s.obs_yes/s.n,
+			"freq_bias":s.fc_yes/s.obs_yes,"pers_freq_bias":s.p_yes/s.obs_yes,
 			"hit_rate":s.hits/(s.hits+s.misses),"false_alarm_ratio":s.fa/(s.hits+s.fa),"false_alarm_rate":s.fa/(s.fa+cn),
 			"pers_hit_rate":s.p_hits/(s.p_hits+s.p_misses),"pers_false_alarm_ratio":s.p_fa/(s.p_hits+s.p_fa),
 			"pers_false_alarm_rate":s.p_fa/(s.p_fa+pcn),
