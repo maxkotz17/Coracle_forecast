@@ -104,3 +104,21 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   select days by label (`sel(dayofyear=slice(1,365))`), not by position.
 - Pixel per-location metrics (19) use the stats window (lead months 2–7) for exposure/FAFR; site maps
   (11) use the whole forecast.
+
+## Forecast verification (22-25)
+- Verifies the provided forecast DHW (monthly max) against observed CoralTemp DHW at all 73,064 cells,
+  1985-2026; strata by TARGET month: all / El Niño windows (ONI events extended +6 months: 1996-11-1998-11,
+  2009-01-2010-10, 2014-05-2016-11, 2022-11-2024-10) / non-El Niño / each event; fixed 25 members (0-24),
+  plus 51 members for the 2023/24 window (gain ~0.01 BSS).
+- Cell-level scores (hit rate, false alarm ratio, Brier/BSS vs climatology and vs persistence) are judged
+  cell by cell (location matters), then counts are pooled over cells and months; frequency bias is a ratio of
+  totals. Pooled El Niño scores are dominated by 2023/24 (50% of observed events) -> report per event.
+- Regional % anomaly correlation: % of cells >= threshold (member median) vs observed, across inits; each
+  series minus its OWN calendar-month/lead climatology; blank where max observed exposure in the stratum
+  < 10% (a shared climatology made near-zero windows correlate ~1 spuriously).
+- Persistence baseline = DHW with no heat after initialization. Climatology = per-cell calendar-month frequency.
+- Interpretation (user): offsets differ strongly by event (1997/98 over-forecast 2-4x, 2009/10 and 2015/16
+  under-forecast, 2023/24 ~unbiased) because the bias adjustment is aligned to 2002-25 / set up for 2023/24;
+  the colleague may bias-adjust per event using the 20 prior years. Long-term trend (>20 yr) adds little skill.
+- CoralTemp archive lacks 2025-03 (downloaded to the daily folder); the per-day store covers it.
+
