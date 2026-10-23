@@ -10,14 +10,17 @@ import os
 # a, b: % of locations whose peak DHW / heat-driven bleaching exceeds each level, forecast vs
 #       counterfactual forecast (as Coracle Extended Data Fig. 6: median, 95% range, and the
 #       counterfactual's 99th percentile)
-# c, d: % of locations with a fraction of attributable forecast risk (FAFR) at or above each
-#       threshold, for DHW >= 4/8 and bleaching >= 10/20%
+# c, d: of the locations forecast to be exposed (threshold reached in >=50% of members/realisations),
+#       the % with a fraction of attributable forecast risk (FAFR) at or above each threshold, for
+#       DHW >= 4/8 and bleaching >= 10/20% (conditioning on exposure separates how attributable the
+#       risk is from how many locations are at risk, shown in a, b)
 #Run locally on 20_exceedance_curves.py and 19_pixels_aggregate.py output.
 #Usage: python 21_plot_exceedance_FAFR.py <tag_leads, e.g. 2026-10_dGMT2025_coraltemp_leads2-7>
 
 tag=sys.argv[1]
 E=pd.read_csv("data/exceedance_curves_pixels_" + tag + ".csv")
-F=pd.read_csv("data/FAFR_curves_pixels_" + tag + ".csv")
+M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + ".csv")
+far_thresholds=np.round(np.arange(0,1.0001,0.01),2)
 regions=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific"]
 col_scen={"fact":"#d62728","cf":"black"}
 lab_scen={"fact":"Forecast","cf":"Counterfactual forecast"}
@@ -38,16 +41,19 @@ for reg in regions:
 			ax.plot(d.level,d["median"],color=col_scen[scen],lw=2,label=lab_scen[scen])
 		ax.set_xlim(d.level.min(),d.level.max())
 		ax.set_xlabel(xlabel,fontsize=8)
-		h,l=ax.get_legend_handles_labels()
-		ax.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="best")
+
 		#FAFR curves
 		ax=axs[1,j]
 		ys=[]
 		for i,t in enumerate(thresholds):
-			d=F[(F.region==reg)&(F.variable==var)&(F.threshold==t)].sort_values("FAFR_threshold")
-			label=("DHW ≥ " + str(t)) if var=="DHW" else ("Bleaching ≥ " + str(t) + "%")
-			ax.plot(d.FAFR_threshold,d.pct_sites,color=col_thr[i],lw=2,label=label)
-			ys.append(d.loc[np.isclose(d.FAFR_threshold,0.5),"pct_sites"].iloc[0])
+			k=var + str(t)
+			s=M if reg=="Global" else M[M.region==reg]
+			fafr=s.loc[s["exposed_" + k + "_fact"],"FAFR_" + k].values
+			n=len(fafr)
+			pct=np.array([100*(fafr>=x).sum()/max(n,1) for x in far_thresholds])
+			label=(("DHW ≥ " + str(t)) if var=="DHW" else ("Bleaching ≥ " + str(t) + "%")) + " (n=" + format(n,",") + ")"
+			ax.plot(far_thresholds,pct,color=col_thr[i],lw=2,label=label)
+			ys.append(pct[np.isclose(far_thresholds,0.5)][0])
 			ax.plot(0.5,ys[-1],"o",color=col_thr[i],ms=5,mec="white",mew=1)
 		#FAFR>0.5 values: label above the point for the higher curve, below for the lower
 		for i,y in enumerate(ys):
@@ -64,8 +70,10 @@ for reg in regions:
 		ax.tick_params(labelsize=7)
 		ax.text(-0.02,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=10)
 	axs[0,0].set_ylabel("Reef locations exceeding level (%)",fontsize=8)
-	axs[1,0].set_ylabel("Reef locations at or above threshold (%)",fontsize=8)
-	fig.tight_layout()
+	axs[1,0].set_ylabel("Exposed reef locations at or above threshold (%)",fontsize=8)
+	h,l=axs[0,0].get_legend_handles_labels()
+	fig.legend(h[::-1],l[::-1],fontsize=8,frameon=False,loc="upper center",ncol=2)
+	fig.tight_layout(rect=(0,0,1,0.96))
 	fig.savefig("figs/exceedance_FAFR_" + reg + "_pixels_" + tag + ".png",dpi=300)
 	plt.close(fig)
 print("Saved figs/exceedance_FAFR_<region>_pixels_" + tag + ".png for " + ", ".join(regions))
