@@ -12,11 +12,14 @@ import cartopy.feature as cfeature
 import sys
 import os
 
-#Forecast and attribution maps at the Coracle sites (run locally on 11_map_data.py output).
-#4 x 1 layout at 183 mm width. Forecast figure: a month of peak DHW (hollow: peak in the first forecast month, i.e. largely
-#observed heat), b ensemble probability of DHW>=4, c peak DHW, d peak heat-driven bleaching.
-#Attribution figure: a attributable dDHW, b exposure to DHW>=4 with/without current warming,
-#c fraction of attributable forecast risk of DHW>=8, d attributable peak bleaching. Hollow: 5th percentile <= 0.
+#Combined forecast (left) and attribution (right) maps, 4 x 2 at 183 mm width (run locally on 11_map_data.py
+#output, or all forecast locations with "pixels"):
+# a month of peak DHW (hollow: peak in the first forecast month, i.e. largely observed heat)
+# b exposure to DHW >= 4 with/without current warming
+# c peak DHW (ensemble median)          d attributable peak DHW (same colour scale as c)
+# e probability of DHW >= 4             f fraction of attributable forecast risk, DHW >= 8
+# g peak heat-driven bleaching          h attributable peak bleaching (same colour scale as g)
+#Hollow markers on the right: 5th percentile <= 0.
 #Usage: python 12_plot_maps.py <tag, e.g. 2026-10_dGMT2025_coraltemp> [pixels: all forecast locations,
 #binned to 0.25 deg, from 19_pixels_aggregate.py]
 
@@ -86,101 +89,94 @@ def colorbar(fig,ax,cmap,norm,label,ticks=None,ticklabels=None,extend="neither")
 		cb.set_ticklabels(ticklabels)
 	return cb
 
-#Legends in the empty south-east Pacific
-#Legends below the map at its left edge, beside the (shrunk, centred) colourbar; excluded from the layout
-LEG=dict(fontsize=7,frameon=False,loc="upper left",bbox_to_anchor=(0.0,-0.03),borderaxespad=0,handletextpad=0.3,handlelength=1)
+def colorbar_h(fig,ax,cmap,norm,label,ticks=None,ticklabels=None,left=False):
+	"""Horizontal colourbar below a half-width map; left=True: shorter and left-aligned, leaving room for a legend."""
+	cb=fig.colorbar(plt.cm.ScalarMappable(cmap=cmap,norm=norm),ax=ax,orientation="horizontal",fraction=0.08,pad=0.03,
+		aspect=30 if not left else 22,shrink=0.8 if not left else 0.6,anchor=(0.1,1.0) if left else (0.5,1.0))
+	cb.set_label(label)
+	if ticks is not None:
+		cb.set_ticks(ticks)
+	if ticklabels is not None:
+		cb.set_ticklabels(ticklabels)
+	return cb
 
-def new_fig():
-	fig,axs=plt.subplots(4,1,figsize=(WIDTH,9.4),subplot_kw={"projection":proj},layout="constrained")
-	for i,ax in enumerate(axs.ravel()):
-		base_map(ax)
-		ax.text(0.005,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
-	return fig,axs.ravel()
+#Small legends below the map, right of a left-aligned colourbar (excluded from the layout)
+LEG_IN=dict(frameon=False,loc="upper left",bbox_to_anchor=(0.7,-0.04),borderaxespad=0,handletextpad=0.3,handlelength=1,
+	labelspacing=0.3)
 
+fig,axs=plt.subplots(4,2,figsize=(WIDTH,7.0),subplot_kw={"projection":proj},layout="constrained")
+for i,ax in enumerate(axs.ravel()):
+	base_map(ax)
+	ax.text(0.0,1.03,"abcdefgh"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
 none=D.peak_DHW<=0
 grey=(0.75,0.75,0.75,1)
 
-#### Forecast figure ####
-fig,axs=new_fig()
+#Shared colour scales
+dhw_bounds=[0,1,2,4,6,8,12,16,20]
+dhw_cmap=mcolors.ListedColormap(plt.get_cmap("OrRd")(np.linspace(0.15,1,len(dhw_bounds))))
+dhw_norm=mcolors.BoundaryNorm(dhw_bounds+[30],dhw_cmap.N)
+bl_bounds=[0,2,5,10,20,30,40,50]
+bl_cmap=mcolors.ListedColormap(plt.get_cmap("RdPu")(np.linspace(0.15,1,len(bl_bounds))))
+bl_norm=mcolors.BoundaryNorm(bl_bounds+[100],bl_cmap.N)
 
 #a: month of peak DHW (ordered Oct..Apr, single-hue ramp); grey: no heat stress forecast
+ax=axs[0,0]
 leads=np.arange(1,8)
 months=pd.date_range(init + "-01",periods=7,freq="MS").strftime("%b")
 cmap=mcolors.ListedColormap(plt.get_cmap("Purples")(np.linspace(0.45,1,7)))
 norm=mcolors.BoundaryNorm(np.arange(0.5,8.5),7)
-axs[0].scatter(D.lon[none],D.lat[none],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1.5)
-scatter(axs[0],D[~none],"peak_lead_month",cmap,norm,hollow=(D.peak_lead_month==1))
-cb=colorbar(fig,axs[0],cmap,norm,"Month of peak DHW",ticks=leads,ticklabels=months)
-leg=axs[0].legend(handles=[Line2D([],[],marker="o",ls="",mfc="none",mec="0.3",ms=3,label="Peak in first month\n(observed heat)"),
-	Line2D([],[],marker="o",ls="",color=grey,ms=3,label="No heat stress")],**LEG)
+ax.scatter(D.lon[none],D.lat[none],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1.5)
+scatter(ax,D[~none],"peak_lead_month",cmap,norm,hollow=(D.peak_lead_month==1))
+colorbar_h(fig,ax,cmap,norm,"Month of peak DHW",ticks=leads,ticklabels=months,left=True)
+leg=ax.legend(handles=[Line2D([],[],marker="o",ls="",mfc="none",mec="0.3",ms=2.5,label="Peak in first month\n(observed heat)"),
+	Line2D([],[],marker="o",ls="",color=grey,ms=2.5,label="No heat stress")],**LEG_IN)
 leg.set_in_layout(False)
 
-#b: probability of DHW>=4
-cmap=plt.get_cmap("Blues")
-norm=mcolors.Normalize(0,1)
-scatter(axs[1],D,"P4_fact",cmap,norm)
-colorbar(fig,axs[1],cmap,norm,"Probability of DHW ≥ 4 (fraction of members)")
-
-#c: peak DHW
-bounds=[0,1,2,4,6,8,12,16,20]
-cmap=mcolors.ListedColormap(plt.get_cmap("OrRd")(np.linspace(0.15,1,len(bounds))))
-norm=mcolors.BoundaryNorm(bounds+[30],cmap.N)
-scatter(axs[2],D,"peak_DHW",cmap,norm)
-colorbar(fig,axs[2],cmap,norm,"Peak DHW (°C-weeks), ensemble median",ticks=bounds)
-
-#d: peak heat-driven bleaching
-bounds=[0,5,10,20,30,40,50]
-cmap=mcolors.ListedColormap(plt.get_cmap("RdPu")(np.linspace(0.15,1,len(bounds))))
-norm=mcolors.BoundaryNorm(bounds+[100],cmap.N)
-scatter(axs[3],D,"peak_bleach",cmap,norm)
-colorbar(fig,axs[3],cmap,norm,"Peak heat-driven bleaching (%)",ticks=bounds)
-
-os.makedirs("figs",exist_ok=True)
-fig.savefig("figs/maps_forecast_" + tag + ".png",dpi=300)
-
-#### Attribution figure ####
-fig,axs=new_fig()
-
-#a: attributable dDHW
-bounds=[0,1,2,4,6,8,12,16]
-cmap=mcolors.ListedColormap(plt.get_cmap("OrRd")(np.linspace(0.15,1,len(bounds))))
-norm=mcolors.BoundaryNorm(bounds+[30],cmap.N)
-scatter(axs[0],D,"dDHW_median",cmap,norm,hollow=(D.dDHW_p05<=0))
-colorbar(fig,axs[0],cmap,norm,"Attributable peak DHW (°C-weeks)",ticks=bounds)
-
 #b: exposure category (DHW>=4 in >=50% of members/realisations)
+ax=axs[0,1]
 cats=np.select([D.exposed4_fact & D.exposed4_cf,D.exposed4_fact & ~D.exposed4_cf],[2,1],0)
 ccol={0:grey,1:"#eb6834",2:"#2a78d6"}
-clab={2:"Exposed without current warming",1:"Exposed only due to current warming",0:"Not exposed"}
+clab={1:"Only due to current warming",2:"Also without current warming",0:"Not exposed"}
 for k in [0,2,1]:
 	m=cats==k
-	axs[1].scatter(D.lon[m],D.lat[m],color=ccol[k],s=MS,lw=0,transform=data_crs,zorder=2+k)
-#Category legend in the (empty) colourbar slot below the map
-axs[1].legend(handles=[Line2D([],[],marker="o",ls="",color=ccol[k],ms=3,
-	label=clab[k] + ("" if pixels else " (" + str((cats==k).sum()) + ")")) for k in [0,2,1]],
-	title="Exposure to DHW ≥ 4",fontsize=7,frameon=False,loc="upper center",bbox_to_anchor=(0.5,-0.02),ncol=3,borderaxespad=0)
-#Empty colourbar slot keeps the panel aligned with the others
-colorbar(fig,axs[1],cmap,norm,"")
-fig.axes[-1].set_visible(False)
+	ax.scatter(D.lon[m],D.lat[m],color=ccol[k],s=MS,lw=0,transform=data_crs,zorder=2+k)
+#Category legend in place of a colourbar
+cb=colorbar_h(fig,ax,dhw_cmap,dhw_norm,"")
+cb.ax.set_visible(False)
+leg=ax.legend(handles=[Line2D([],[],marker="o",ls="",color=ccol[k],ms=3,label=clab[k]) for k in [1,2,0]],
+	title="Exposed to DHW ≥ 4",frameon=False,loc="upper center",bbox_to_anchor=(0.5,-0.03),ncol=2,borderaxespad=0,
+	handletextpad=0.2,columnspacing=0.7,fontsize=6.5)
+leg.set_in_layout(False)
 
-#c: fraction of attributable risk of DHW>=8 (grey: forecast probability < 0.1)
+#c: peak DHW; d: attributable peak DHW (same scale)
+scatter(axs[1,0],D,"peak_DHW",dhw_cmap,dhw_norm)
+colorbar_h(fig,axs[1,0],dhw_cmap,dhw_norm,"Peak DHW (°C-weeks), ensemble median",ticks=dhw_bounds)
+scatter(axs[1,1],D,"dDHW_median",dhw_cmap,dhw_norm,hollow=(D.dDHW_p05<=0))
+colorbar_h(fig,axs[1,1],dhw_cmap,dhw_norm,"Attributable peak DHW (°C-weeks)",ticks=dhw_bounds)
+
+#e: probability of DHW>=4
+cmap=plt.get_cmap("Blues")
+norm=mcolors.Normalize(0,1)
+scatter(axs[2,0],D,"P4_fact",cmap,norm)
+colorbar_h(fig,axs[2,0],cmap,norm,"Probability of DHW ≥ 4 (fraction of members)")
+
+#f: fraction of attributable forecast risk of DHW>=8 (grey: forecast probability < 0.1)
+ax=axs[2,1]
 low=D.P8_fact<0.1
 FAR=D.FAR8.clip(lower=0)
 cmap=plt.get_cmap("Reds")
-norm=mcolors.Normalize(0,1)
-axs[2].scatter(D.lon[low],D.lat[low],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1.5)
-scatter(axs[2],D[~low].assign(FAR=FAR[~low]),"FAR",cmap,norm)
-cb=colorbar(fig,axs[2],cmap,norm,"Fraction of attributable forecast risk, DHW ≥ 8")
-leg=axs[2].legend(handles=[Line2D([],[],marker="o",ls="",color=grey,ms=3,label="Forecast\nprobability < 0.1")],
-	**LEG)
+ax.scatter(D.lon[low],D.lat[low],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1.5)
+scatter(ax,D[~low].assign(FAR=FAR[~low]),"FAR",cmap,norm)
+colorbar_h(fig,ax,cmap,norm,"Fraction of attributable\nforecast risk, DHW ≥ 8",left=True)
+leg=ax.legend(handles=[Line2D([],[],marker="o",ls="",color=grey,ms=2.5,label="Forecast\nprobability < 0.1")],**LEG_IN)
 leg.set_in_layout(False)
 
-#d: attributable bleaching (global impact model)
-bounds=[0,2,5,10,20,30,40]
-cmap=mcolors.ListedColormap(plt.get_cmap("RdPu")(np.linspace(0.15,1,len(bounds))))
-norm=mcolors.BoundaryNorm(bounds+[100],cmap.N)
-scatter(axs[3],D,"dBleach_median",cmap,norm,hollow=(D.dBleach_p05<=0))
-colorbar(fig,axs[3],cmap,norm,"Attributable peak bleaching (% of colonies)",ticks=bounds)
+#g: peak heat-driven bleaching; h: attributable peak bleaching (same scale, global impact model)
+scatter(axs[3,0],D,"peak_bleach",bl_cmap,bl_norm)
+colorbar_h(fig,axs[3,0],bl_cmap,bl_norm,"Peak heat-driven bleaching (%)",ticks=bl_bounds)
+scatter(axs[3,1],D,"dBleach_median",bl_cmap,bl_norm,hollow=(D.dBleach_p05<=0))
+colorbar_h(fig,axs[3,1],bl_cmap,bl_norm,"Attributable peak bleaching (%)",ticks=bl_bounds)
 
-fig.savefig("figs/maps_attribution_" + tag + ".png",dpi=300)
-print("Saved figs/maps_forecast_" + tag + ".png, figs/maps_attribution_" + tag + ".png")
+os.makedirs("figs",exist_ok=True)
+fig.savefig("figs/maps_combined_" + tag + ".png",dpi=300)
+print("Saved figs/maps_combined_" + tag + ".png")
