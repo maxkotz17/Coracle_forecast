@@ -8,30 +8,25 @@ import sys
 from coracle_utils import *
 preinit=importlib.import_module("04_preinit_obs")
 
-#Factual and counterfactual DHW from bias-corrected SEAS5 SST forecasts at the Coracle sites.
+#Factual and counterfactual DHW from bias-corrected SEAS5 SST forecasts at a location set: the
+#Coracle sites ("sites") or all forecast locations of parquet part k ("pixels<k>").
 #Counterfactual: hotspot - slope(dayofyear,site) * dGMT, in N_REAL realisations (member x slope sample), with slopes the Coracle GMT-regression
 #slopes and dGMT the current smoothed GMT anomaly relative to 1940-1969 (02_GMT_delta.py), applied
 #to both the observed days before initialization and the forecast days.
-#Usage: python 05_forecast_cf_DHW.py <init YYYY-MM> [dGMT end year, default 2025]
+#Usage: python 05_forecast_cf_DHW.py <init YYYY-MM> [dGMT end year, default 2025] [locset, default sites]
 
 init=sys.argv[1]
 endyr=int(sys.argv[2]) if len(sys.argv)>2 else 2025
+locset=sys.argv[3] if len(sys.argv)>3 else "sites"
 
-Sites=pd.read_csv("data/sites_map.csv")
-Sites=Sites.loc[Sites.use].reset_index(drop=True)
-nsite=len(Sites)
+Sites,_,_=load_locations(locset)
 
 dGMT=pd.read_csv("data/dGMT.csv").set_index("end_year").loc[endyr,"dGMT"]
 print("dGMT = " + str(round(dGMT,3)) + " (end year " + str(endyr) + ")")
 
-#GMT-slopes (sample, dayofyear 1-365, site): bootstrap samples (03_bootstrap_slopes.py) if available, else central
-if os.path.exists(SLOPES_BOOT_FILE):
-	slopes_file=SLOPES_BOOT_FILE
-	slopes=xr.open_dataarray(SLOPES_BOOT_FILE).load()
-else:
-	slopes_file=SLOPES_FILE
-	slopes=xr.open_dataset(SLOPES_FILE).slope.expand_dims(sample=[0])
-#Sites with missing CoralTemp hotspots have no bootstrap slopes (dropped as in Coracle 07)
+#GMT-slopes (sample, dayofyear 1-365, site): bootstrap samples (03/18) if available, else central
+slopes,slopes_file=load_slopes(locset)
+#Locations with missing CoralTemp hotspots have no slopes (dropped as in Coracle 07)
 Sites=Sites.loc[Sites.Site_ID.isin(slopes.Site_ID.values)].reset_index(drop=True)
 nsite=len(Sites)
 slopes=slopes.sel(Site_ID=Sites.Site_ID.values).transpose("sample","dayofyear","Site_ID").values
@@ -56,7 +51,7 @@ hotspot_fc=arr[:,:,site_idx]-Sites.MMM.values[np.newaxis,np.newaxis,:]
 del arr
 
 #Observed hotspots before initialization, prepended for every member
-h_obs=preinit.get_preinit_hotspot(init,Sites)
+h_obs=preinit.get_preinit_hotspot(init,Sites,locset)
 pre_source=h_obs.attrs["preinit_source"]
 h_obs=np.broadcast_to(h_obs.transpose("time","site").values[np.newaxis,...],(len(members),preinit.NDAYS,nsite))
 hotspot=np.concatenate((h_obs,hotspot_fc),axis=1)
@@ -117,6 +112,6 @@ print(pd.DataFrame({"lead_month":out.lead_month.values,"median_abs_diff":np.nanm
 out["DHW_provided"]=(("member","lead_month","Site_ID"),ref)
 
 os.makedirs(OUT_DIR,exist_ok=True)
-fname=OUT_DIR + "DHW_sites_" + init + "_dGMT" + str(endyr) + "_" + pre_source + ".nc"
+fname=OUT_DIR + "DHW_" + locset + "_" + init + "_dGMT" + str(endyr) + "_" + pre_source + ".nc"
 out.to_netcdf(fname)
 print("Saved " + fname)

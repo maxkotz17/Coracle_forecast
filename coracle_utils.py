@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 import xarray as xr
+import os
 
 #Shared paths
 CORACLE_DIR="/home/bsc/bsc400019/Coracle/"
@@ -22,6 +23,37 @@ def realisation_map(nmember,nsample,seed=42):
 	member_idx=np.arange(N_REAL)%nmember
 	sample_idx=np.random.default_rng(seed).permutation(np.resize(np.arange(nsample),N_REAL))
 	return member_idx,sample_idx
+
+#Location sets: "sites" (Coracle bleaching sites, data/sites_map.csv) or "pixels<k>" (all forecast
+#locations in parquet part k, data/pixel_map.csv, Site_ID = coord_id)
+def load_locations(locset):
+	"""Location table, bootstrap-slope file and central-slope file for a location set."""
+	if locset=="sites":
+		L=pd.read_csv("data/sites_map.csv")
+		return L.loc[L.use].reset_index(drop=True),SLOPES_BOOT_FILE,SLOPES_FILE
+	part=int(locset.replace("pixels",""))
+	L=pd.read_csv("data/pixel_map.csv")
+	return (L.loc[L.part==part].reset_index(drop=True),
+		PIXEL_DIR + "slopes_boot_N100_seed0_part" + str(part) + ".nc",PIXEL_DIR + "slopes_central_part" + str(part) + ".nc")
+
+def load_slopes(locset):
+	"""GMT-regression slopes (sample, dayofyear, Site_ID): bootstrap samples if available, else central."""
+	L,boot,central=load_locations(locset)
+	if os.path.exists(boot):
+		s=xr.open_dataarray(boot).load()
+	else:
+		s=xr.open_dataarray(central) if locset!="sites" else xr.open_dataset(central).slope
+		s=s.expand_dims(sample=[0]).load()
+		boot=central
+	if "coord_id" in s.dims:
+		s=s.rename(coord_id="Site_ID")
+	return s,boot
+
+#CoralTemp 0.05 deg grid (latitude descending): indices of cell centres
+CT_LAT0=89.975
+CT_LON0=-179.975
+def ct_index(lat,lon):
+	return np.rint((CT_LAT0-np.asarray(lat))/0.05).astype(int),np.rint((np.asarray(lon)-CT_LON0)/0.05).astype(int)%7200
 
 #Coracle bleaching sites (as in Coracle 07_counterfactual_DHWs_source.py)
 def load_coracle_sites():
