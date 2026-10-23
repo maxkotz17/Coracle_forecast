@@ -72,8 +72,8 @@ for init in inits:
 				c=O["clim" + str(t)].sel(calmonth=target.month).values
 				d=dict(base,threshold=t,eco=np.arange(neco),**cont,
 					obs_yes=esum(ob,valid),fc_yes=esum(yes,valid),hits=esum(yes&ob,valid),misses=esum(~yes&ob,valid),
-					fa=esum(yes&~ob,valid),bs_f=esum((prob-ob)**2,valid),bs_p=esum((py-ob)**2,valid),
-					bs_c=esum((np.nan_to_num(c)-ob)**2,valid),p_yes=esum(py,valid),p_hits=esum(py&ob,valid),
+					fa=esum(yes&~ob,valid),bs_f=esum((prob-ob.astype(float))**2,valid),bs_p=esum((py.astype(float)-ob)**2,valid),
+					bs_c=esum((np.nan_to_num(c)-ob.astype(float))**2,valid),p_yes=esum(py,valid),p_hits=esum(py&ob,valid),
 					p_fa=esum(py&~ob,valid),p_misses=esum(~py&ob,valid))
 				rows.append(pd.DataFrame(d))
 				#Per member: cells exceeding the threshold
