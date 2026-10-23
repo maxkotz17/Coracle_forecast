@@ -20,10 +20,12 @@ part=int(sys.argv[1])
 ids=xr.open_dataarray(PIXEL_DIR + "slopes_central_part" + str(part) + ".nc").coord_id.values
 
 #Daily hotspots
-H=[xr.open_dataarray(PIXEL_DIR + "hotspot_" + str(y) + ".nc").sel(coord_id=ids).load() for y in range(1985,2026)]
+#Load each yearly file before selecting (selecting a non-contiguous set of locations directly from
+#the file on GPFS is extremely slow)
+H=[xr.open_dataarray(PIXEL_DIR + "hotspot_" + str(y) + ".nc").load().sel(coord_id=ids) for y in range(1985,2026)]
 days=sorted(glob.glob(PIXEL_DIR + "obs_hotspot/hs_pixels_*.nc"))
 for f in days:
-	d=xr.open_dataarray(f).sel(Site_ID=ids).rename(Site_ID="coord_id").load()
+	d=xr.open_dataarray(f).load().sel(Site_ID=ids).rename(Site_ID="coord_id")
 	H.append(d.expand_dims(time=[pd.Timestamp(f[-11:-3])]))
 H=xr.concat(H,dim="time").sortby("time")
 H=H.sel(time=~H.get_index("time").duplicated())
