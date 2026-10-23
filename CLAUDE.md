@@ -47,6 +47,9 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 18_bootstrap_slopes_pixels.py | HPC | Central + bootstrap slopes per parquet part (shared seed across parts) |
 | 19_pixels_aggregate.py | HPC | Combine 8 parts: per-location metrics, regional time series, stats, FAFR curves |
 | 20_exceedance_curves.py → 21_plot_exceedance_FAFR.py | HPC → local | Per-region figure: exceedance curves (Coracle ED Fig 6 style) + FAFR curves |
+| 22_obs_dhw_pixels.py | HPC | Verification: observed monthly DHW, persistence baseline, climatology per part |
+| 23_hindcast_counts.py | HPC | Verification counts per year (provided forecast DHW vs obs) per ecoregion/lead, m25 + m51 |
+| 24_skill_metrics.py → 25_plot_skill.py | HPC → local | Skill metrics by region/ecoregion/stratum (El Niño windows +6 months) and figures |
 
 `submission_scripts/run_forecast_sites.sh <init> [dGMT end year]` runs 05→06→08→09 at the sites.
 All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `pixels<k>`), then
