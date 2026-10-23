@@ -27,21 +27,22 @@ def roc_area(pos,neg):
 	neg_below=np.concatenate([[0],np.cumsum(neg)[:-1]])
 	return (pos*(neg_below+0.5*neg)).sum()/(pos.sum()*neg.sum())
 
-def area(d):
-	g=d.groupby("bin")[["pos","neg"]].sum().sort_index()
-	return roc_area(g.pos.values,g.neg.values)
-
 rows=[]
 for (thr,src,lead),d in H.groupby(["threshold","source","lead_month"]):
-	strata={k:d[d.stratum==k] for k in d.stratum.unique()}
-	strata["El Nino"]=d[d.stratum.str.startswith("El Nino")]
-	strata["All"]=d
-	for k,s in strata.items():
-		months=s.target.unique()
-		bymonth={m:g for m,g in s.groupby("target")}
-		B=[area(pd.concat([bymonth[m] for m in rng.choice(months,len(months))])) for i in range(nboot)]
-		rows.append(dict(threshold=thr,source=src,lead_month=lead,stratum=k,n_months=len(months),
-			auc=area(s),auc_lo=np.quantile(B,0.025),auc_hi=np.quantile(B,0.975)))
+	#Counts per target month and bin: P (positives), N (negatives), months x bins
+	P=d.pivot_table(index="target",columns="bin",values="pos",aggfunc="sum",fill_value=0).sort_index(axis=1)
+	N=d.pivot_table(index="target",columns="bin",values="neg",aggfunc="sum",fill_value=0).reindex(index=P.index,columns=P.columns,fill_value=0)
+	st=d.drop_duplicates("target").set_index("target").stratum.reindex(P.index)
+	strata={k:(st==k).values for k in st.unique()}
+	strata["El Nino"]=st.str.startswith("El Nino").values
+	strata["All"]=np.ones(len(st),bool)
+	for k,m in strata.items():
+		Pm,Nm=P.values[m],N.values[m]
+		W=np.stack([np.bincount(rng.integers(0,m.sum(),m.sum()),minlength=m.sum()) for i in range(nboot)])
+		Pb,Nb=W@Pm,W@Nm
+		B=[roc_area(Pb[i],Nb[i]) for i in range(nboot)]
+		rows.append(dict(threshold=thr,source=src,lead_month=lead,stratum=k,n_months=int(m.sum()),
+			auc=roc_area(Pm.sum(0),Nm.sum(0)),auc_lo=np.quantile(B,0.025),auc_hi=np.quantile(B,0.975)))
 R=pd.DataFrame(rows)
 R.to_csv(D + "dhw_roc.csv",index=False)
 pd.set_option("display.width",250)
