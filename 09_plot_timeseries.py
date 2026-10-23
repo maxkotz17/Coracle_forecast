@@ -41,7 +41,7 @@ else:
 labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","East_Africa":"East Africa",
 	"Coral_Triangle_S":"Southern Coral Triangle","Coral_Triangle_NE":"N. & E. Coral Triangle",
 	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific"}
-col={"fact":"#eb6834","cf":"#2a78d6"}
+col={"fact":"tab:red","cf":"tab:blue"}
 
 import matplotlib.gridspec as gridspec
 
