@@ -22,7 +22,12 @@ out=[]
 times=[]
 t0=time.time()
 for m in months:
-	with xr.open_dataset(HOTSPOT_OBS_DIR + "hotspot_" + str(year) + str(m).zfill(2) + ".nc") as x:
+	f=HOTSPOT_OBS_DIR + "hotspot_" + str(year) + str(m).zfill(2) + ".nc"
+	#Archive monthly files end in 2025-10 (later days are in the per-day store of 04)
+	if not os.path.exists(f):
+		print("No archive file for " + str(year) + "-" + str(m).zfill(2) + ", skipped")
+		continue
+	with xr.open_dataset(f) as x:
 		for k in range(x.sizes["time"]):
 			out.append(x.hotspot.isel(time=k).values[iy,ix].astype(np.float32))
 			times.append(pd.Timestamp(x.time.values[k]).floor("D"))
