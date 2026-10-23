@@ -51,6 +51,7 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 23_hindcast_counts.py | HPC | Verification counts per year (provided forecast DHW vs obs) per ecoregion/lead, m25 + m51 |
 | 24_skill_metrics.py → 25_plot_skill.py | HPC → local | Skill metrics by region/ecoregion/stratum (El Niño windows +6 months) and figures |
 | 26_survey_forecast_dhw.py [panel\|allpop] → 27_bleaching_r2.R → 28_plot_bleaching_r2.py | HPC → local | Bleaching validation: forecast DHW at panel surveys; within R² and DHW coefficient of the impact model with observed vs forecast DHW by lead |
+| 31_bleaching_roc_pooled.py → 28 (panel c) | local | Pooled ROC area (bleaching >= 10%) over all population surveys, all / El Niño / non-El Niño, site-resampled CIs |
 | 29_bleaching_case_studies.py → 30_plot_bleaching_case_studies.py | local | Bleaching case studies (all population surveys): ROC area, hit rate, FAR for >=10% bleaching, observed vs forecast DHW by lead |
 
 `submission_scripts/run_forecast_sites.sh <init> [dGMT end year]` runs 05→06→08→09 at the sites.
@@ -123,4 +124,13 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   under-forecast, 2023/24 ~unbiased) because the bias adjustment is aligned to 2002-25 / set up for 2023/24;
   the colleague may bias-adjust per event using the 20 prior years. Long-term trend (>20 yr) adds little skill.
 - CoralTemp archive lacks 2025-03 (downloaded to the daily folder); the per-day store covers it.
+
+## Bleaching validation (26-31)
+- Decision (user): validate with threshold-free ROC area, not hit rate / false alarms (a 10% cut-off on
+  heat-driven, zero-baseline bleaching under-calls bleaching even with observed DHW). Threshold-based
+  products (bleaching >= 10/20%) are thresholds on MODELLED heat-driven bleaching — say so in captions.
+- figs/bleaching_r2_forecast.png = compact validation figure: a within R², b DHW coefficient (panel, refit
+  per lead), c pooled ROC area (all / El Niño / non-El Niño). Forecasts retain the observed-DHW skill to
+  ~lead 5 (R², coefficient) and ROC 0.68-0.69 vs 0.70 (El Niño 0.74-0.76 vs 0.77) out to lead 7.
+- Case studies (29/30) kept as supplementary; "Other 2016" excluded (heterogeneous region).
 
