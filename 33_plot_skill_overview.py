@@ -114,6 +114,7 @@ def dhw_series(strata,col,lab):
 	return series
 roc_panel(axc,dhw_series(["All","El Nino","non-El Nino"],scol,slab_c),"ROC area (DHW ≥ 4)",with_obs=False)
 axc.set_ylim(0.86,1.0)
+axc.plot([],[],color="0.4",lw=0.8,ls="--",label="Climatology")
 axc.legend(frameon=False,loc="upper right")
 
 #### d: bleaching ROC area pooled ####
