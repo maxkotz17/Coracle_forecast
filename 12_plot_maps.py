@@ -6,6 +6,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 apply_figstyle()
 import matplotlib.colors as mcolors
+import matplotlib.patches
 from matplotlib.lines import Line2D
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
@@ -45,15 +46,20 @@ if pixels:
 	tag="pixels_" + tag
 else:
 	D=pd.read_csv("data/map_data_" + tag + ".csv")
-proj=ccrs.PlateCarree(central_longitude=160)
+#Coracle map convention (10_plot_Fig2.py): equal-area Equal Earth projection centred on 180, dark grey
+#land with coastlines, no frame, cropped to 40S-40N; ocean left white (no stock image) so colour scales stay legible
+proj=ccrs.EqualEarth(central_longitude=180)
 data_crs=ccrs.PlateCarree()
 
 def base_map(ax):
-	ax.set_extent([-180,180,-34,34],crs=data_crs)
-	ax.add_feature(cfeature.LAND,facecolor="0.88",edgecolor="none",zorder=0)
-	ax.add_feature(cfeature.COASTLINE,linewidth=0.2,edgecolor="0.6",zorder=0)
-	for y in [-23.5,0,23.5]:
-		ax.plot([-180,180],[y,y],transform=data_crs,color="0.7",lw=0.3,ls=":",zorder=0)
+	ax.set_global()
+	ax.spines["geo"].set_visible(False)
+	ax.add_feature(cfeature.LAND,facecolor="darkgray",edgecolor="none",zorder=1)
+	ax.add_feature(cfeature.COASTLINE,linewidth=0.3,zorder=1)
+	ax.set_ylim(proj.transform_point(0,-40,data_crs)[1],proj.transform_point(0,40,data_crs)[1])
+	#Bounding box around the cropped map
+	ax.add_patch(matplotlib.patches.Rectangle((0,0),1,1,transform=ax.transAxes,fill=False,lw=0.6,
+		edgecolor="k",zorder=10,clip_on=False))
 
 def scatter(ax,df,col,cmap,norm,hollow=None,s=MS):
 	"""Sites coloured by col, highest values on top; hollow markers where hollow is True."""
@@ -65,7 +71,7 @@ def scatter(ax,df,col,cmap,norm,hollow=None,s=MS):
 
 def colorbar(fig,ax,cmap,norm,label,ticks=None,ticklabels=None,extend="neither"):
 	sm=plt.cm.ScalarMappable(cmap=cmap,norm=norm)
-	cb=fig.colorbar(sm,ax=ax,orientation="horizontal",fraction=0.08,pad=0.03,aspect=45,shrink=0.5,extend=extend)
+	cb=fig.colorbar(sm,ax=ax,orientation="horizontal",fraction=0.08,pad=0.03,aspect=40,shrink=0.45,extend=extend)
 	cb.set_label(label,fontsize=7)
 	cb.ax.tick_params(labelsize=7)
 	if ticks is not None:
@@ -76,10 +82,10 @@ def colorbar(fig,ax,cmap,norm,label,ticks=None,ticklabels=None,extend="neither")
 
 #Legends in the empty south-east Pacific
 #Legends below the map at its left edge, beside the (shrunk, centred) colourbar; excluded from the layout
-LEG=dict(fontsize=7,frameon=False,loc="upper left",bbox_to_anchor=(0.0,-0.04),borderaxespad=0)
+LEG=dict(fontsize=7,frameon=False,loc="upper left",bbox_to_anchor=(0.0,-0.03),borderaxespad=0,handletextpad=0.3,handlelength=1)
 
 def new_fig():
-	fig,axs=plt.subplots(4,1,figsize=(WIDTH,8.2),subplot_kw={"projection":proj},layout="constrained")
+	fig,axs=plt.subplots(4,1,figsize=(WIDTH,9.4),subplot_kw={"projection":proj},layout="constrained")
 	for i,ax in enumerate(axs.ravel()):
 		base_map(ax)
 		ax.text(0.005,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
@@ -96,7 +102,7 @@ leads=np.arange(1,8)
 months=pd.date_range(init + "-01",periods=7,freq="MS").strftime("%b")
 cmap=mcolors.ListedColormap(plt.get_cmap("Purples")(np.linspace(0.45,1,7)))
 norm=mcolors.BoundaryNorm(np.arange(0.5,8.5),7)
-axs[0].scatter(D.lon[none],D.lat[none],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1)
+axs[0].scatter(D.lon[none],D.lat[none],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1.5)
 scatter(axs[0],D[~none],"peak_lead_month",cmap,norm,hollow=(D.peak_lead_month==1))
 cb=colorbar(fig,axs[0],cmap,norm,"Month of peak DHW",ticks=leads,ticklabels=months)
 leg=axs[0].legend(handles=[Line2D([],[],marker="o",ls="",mfc="none",mec="0.3",ms=3,label="Peak in first month\n(observed heat)"),
@@ -156,10 +162,10 @@ low=D.P8_fact<0.1
 FAR=D.FAR8.clip(lower=0)
 cmap=plt.get_cmap("Reds")
 norm=mcolors.Normalize(0,1)
-axs[2].scatter(D.lon[low],D.lat[low],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1)
+axs[2].scatter(D.lon[low],D.lat[low],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1.5)
 scatter(axs[2],D[~low].assign(FAR=FAR[~low]),"FAR",cmap,norm)
 cb=colorbar(fig,axs[2],cmap,norm,"Fraction of attributable forecast risk, DHW ≥ 8")
-leg=axs[2].legend(handles=[Line2D([],[],marker="o",ls="",color=grey,ms=3,label="Forecast probability < 0.1")],
+leg=axs[2].legend(handles=[Line2D([],[],marker="o",ls="",color=grey,ms=3,label="Forecast\nprobability < 0.1")],
 	**LEG)
 leg.set_in_layout(False)
 
