@@ -42,13 +42,17 @@ for reg in regions:
 		ax.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="best")
 		#FAFR curves
 		ax=axs[1,j]
+		ys=[]
 		for i,t in enumerate(thresholds):
 			d=F[(F.region==reg)&(F.variable==var)&(F.threshold==t)].sort_values("FAFR_threshold")
 			label=("DHW ≥ " + str(t)) if var=="DHW" else ("Bleaching ≥ " + str(t) + "%")
 			ax.plot(d.FAFR_threshold,d.pct_sites,color=col_thr[i],lw=2,label=label)
-			y=d.loc[np.isclose(d.FAFR_threshold,0.5),"pct_sites"].iloc[0]
-			ax.plot(0.5,y,"o",color=col_thr[i],ms=5,mec="white",mew=1)
-			ax.annotate(str(round(y)) + "%",(0.5,y),xytext=(6,4),textcoords="offset points",fontsize=7,color="0.2")
+			ys.append(d.loc[np.isclose(d.FAFR_threshold,0.5),"pct_sites"].iloc[0])
+			ax.plot(0.5,ys[-1],"o",color=col_thr[i],ms=5,mec="white",mew=1)
+		#FAFR>0.5 values: label above the point for the higher curve, below for the lower
+		for i,y in enumerate(ys):
+			above=y>=max(ys) if i==0 else y>ys[0]
+			ax.annotate(str(round(y)) + "%",(0.5,y),xytext=(6,4 if above else -11),textcoords="offset points",fontsize=7,color="0.2")
 		ax.axvline(0.5,color="0.8",lw=0.6,ls=":",zorder=0)
 		ax.set_xlim(0,1)
 		ax.set_xlabel("Fraction of attributable forecast risk threshold",fontsize=8)
