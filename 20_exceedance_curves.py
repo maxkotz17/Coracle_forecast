@@ -15,7 +15,7 @@ tag=sys.argv[1]
 l0=int(sys.argv[2]) if len(sys.argv)>2 else 2
 l1=int(sys.argv[3]) if len(sys.argv)>3 else 7
 regions=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific","Red_Sea","Eastern_Indo_Pacific","Other"]
-levels={"DHW":np.arange(0,20.01,0.5),"Bleaching":np.arange(0,40.01,1.0)}
+levels={"DHW":np.arange(0,30.01,0.5),"Bleaching":np.arange(0,60.01,1.0)}
 
 rng=np.random.default_rng(42)
 coefs=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
