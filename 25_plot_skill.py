@@ -122,6 +122,9 @@ for i,reg in enumerate(ev_regions):
 	for j,(m,ylabel,ylim,src) in enumerate(cols):
 		ax=axs[i,j]
 		ucol="unit" if "unit" in src else "region"
+		#Non-El Nino target months as reference, beneath the events
+		d=src[(src[ucol]==reg)&(src.stratum=="non El Nino")].sort_values("lead_month")
+		ax.plot(d.lead_month,d[m],color="0.6",lw=1.6,label="Non-El Niño",zorder=1)
 		for ev in events:
 			d=src[(src[ucol]==reg)&(src.stratum==ev)].sort_values("lead_month")
 			ax.plot(d.lead_month,d[m],color=ecol[ev],lw=1.3,marker="o",ms=2,label=ev.replace("El Nino ",""))
@@ -138,7 +141,7 @@ for i,reg in enumerate(ev_regions):
 			ax.set_title(ylabel,pad=8)
 	axs[i,0].set_ylabel(labels[reg].replace("N. & E. ","N. & E.\n").replace("Southern ","Southern\n").replace("Great Barrier Reef","Great Barrier\nReef"))
 h,l=axs[0,0].get_legend_handles_labels()
-fig.legend(h,l,loc="lower center",ncol=4,frameon=False,bbox_to_anchor=(0.5,0),title="El Niño event")
+fig.legend(h[1:]+h[:1],l[1:]+l[:1],loc="lower center",ncol=5,frameon=False,bbox_to_anchor=(0.5,0))
 fig.tight_layout(rect=(0,0.03,1,1))
 fig.savefig("figs/skill_events.png",dpi=300)
 plt.close(fig)
