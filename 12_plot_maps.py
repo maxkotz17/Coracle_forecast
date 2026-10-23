@@ -19,6 +19,7 @@ import os
 #binned to 0.25 deg, from 19_pixels_aggregate.py]
 
 tag=sys.argv[1]
+init=tag[:7]
 pixels=len(sys.argv)>2 and sys.argv[2]=="pixels"
 MS=1.2 if pixels else 5
 
@@ -88,7 +89,7 @@ fig,axs=new_fig()
 
 #a: month of peak DHW (ordered Oct..Apr, single-hue ramp); grey: no heat stress forecast
 leads=np.arange(1,8)
-months=pd.date_range(tag[:7] + "-01",periods=7,freq="MS").strftime("%b")
+months=pd.date_range(init + "-01",periods=7,freq="MS").strftime("%b")
 cmap=mcolors.ListedColormap(plt.get_cmap("Purples")(np.linspace(0.45,1,7)))
 norm=mcolors.BoundaryNorm(np.arange(0.5,8.5),7)
 axs[0].scatter(D.lon[none],D.lat[none],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1)

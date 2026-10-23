@@ -41,8 +41,15 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 10_plot_impact_curves.py | local | Regional vs global impact curves (Coracle Fig 1b style) |
 | 11_map_data.py → 12_plot_maps.py | HPC → local | Forecast and attribution maps |
 | 13_forecast_stats.py → 14_plot_FAFR_curves.py | HPC → local | Summary table, FAFR curves |
+| 15_meow_regions.py | local | MEOW ecoregion → region (majority of sites) for all forecast locations |
+| 16_pixel_map.py | HPC | Location table for all 74,338 forecast locations → `data/pixel_map.csv` |
+| 17_extract_hotspot_pixels.py | HPC | Daily CoralTemp hotspots 1985–2024 at all locations, one file per year |
+| 18_bootstrap_slopes_pixels.py | HPC | Central + bootstrap slopes per parquet part (shared seed across parts) |
+| 19_pixels_aggregate.py | HPC | Combine 8 parts: per-location metrics, regional time series, stats, FAFR curves |
 
-`submission_scripts/run_forecast_sites.sh <init> [dGMT end year]` runs 05→06→08→09. Tag format:
+`submission_scripts/run_forecast_sites.sh <init> [dGMT end year]` runs 05→06→08→09 at the sites.
+All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `pixels<k>`), then
+`19_pixels_aggregate.py <tag>` and locally `12_plot_maps.py <tag> pixels` (binned to 0.25°). Tag format:
 `<init>_dGMT<endyr>_<preinit source>`, e.g. `2026-10_dGMT2025_coraltemp`. Large outputs:
 `/esarchive/Coracle/forecast_attr/`.
 
@@ -59,7 +66,9 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
   `/esarchive/Coracle/GMT_attr_stats/slopes.nc` (central slopes).
 
 ## Decisions (agreed with the user)
-- Sites first (4,473 Coracle sites with slopes), all 74k reef pixels later.
+- Location sets: 4,473 Coracle sites with slopes (`sites`), and 73,064 of the 74,338 forecast
+  locations (`pixels1`–`pixels8`; 1,274 with recurring CoralTemp gaps, mostly Persian Gulf, dropped).
+  Pixel slopes at the sites reproduce Coracle's site slopes exactly.
 - Uncertainty: N_REAL = 1000 realisations, each one ensemble member (cycling) × one slope sample
   (each used 10×) × one impact-coefficient draw. Not fully crossed. Factual stats use the 51 members.
 - Exposure: threshold reached at any point in ≥50% of members (forecast) or realisations
@@ -80,3 +89,7 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 - `slopes_boot` has 4,475 sites (sites with NaN hotspots dropped, as in Coracle 07); 05 restricts to them.
 - HPC: CDO 1.9.x segfaults on the new CoralTemp files; 1.8.2 runs but mishandles fill values. Use Python.
 - pyarrow was installed from a manylinux2014 wheel (HPC glibc 2.22).
+- After xarray groupby(year).map(groupby(dayofyear)) the dims are (year, location, dayofyear):
+  select days by label (`sel(dayofyear=slice(1,365))`), not by position.
+- Pixel per-location metrics (19) use the stats window (lead months 2–7) for exposure/FAFR; site maps
+  (11) use the whole forecast.
