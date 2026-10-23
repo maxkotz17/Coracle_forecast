@@ -34,8 +34,17 @@ region_map.to_csv("data/meow_region_map.csv")
 sites["region_meow"]=sites.ECOREGION.map(region_map.region)
 print("Sites with the same region from MEOW: " + str((sites.region_meow==sites.region).sum()) + " of " + str(len(sites)))
 
+#Coral Triangle split by MEOW ecoregion into a high-exposure southern part (Sunda Shelf, Andaman,
+#Java Transitional provinces and the southern Western Coral Triangle ecoregions) and a low-exposure
+#northern & eastern part (Philippines/northern Borneo, Bismarck Sea, West Caroline Islands)
+CT_S=["Andaman Sea Coral Coast","Gulf of Thailand","Malacca Strait","Southern Java","Sunda Shelf/Java Sea",
+	"Southern Vietnam","Sulawesi Sea/Makassar Strait","Lesser Sunda","Banda Sea","Papua"]
+CT_NE=["Palawan/North Borneo","Eastern Philippines","Bismarck Sea","West Caroline Islands"]
+
 #All forecast locations
 locs=join_meow(pd.read_csv(sys.argv[1]),"lon","lat")
 locs["region"]=locs.ECOREGION.map(region_map.region).fillna("Other")
+locs.loc[(locs.region=="Coral_Triangle")&locs.ECOREGION.isin(CT_S),"region"]="Coral_Triangle_S"
+locs.loc[(locs.region=="Coral_Triangle")&locs.ECOREGION.isin(CT_NE),"region"]="Coral_Triangle_NE"
 locs.to_csv("data/location_regions.csv",index=False)
 print(locs.region.value_counts())
