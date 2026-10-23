@@ -6,6 +6,7 @@ import xarray as xr
 CORACLE_DIR="/home/bsc/bsc400019/Coracle/"
 FORECAST_DIR="/esarchive/Coracle/forecast_sst/"
 OUT_DIR="/esarchive/Coracle/forecast_attr/"
+PIXEL_DIR=OUT_DIR + "pixels/"
 HOTSPOT_OBS_DIR="/esarchive/obs/noaa/coraltemp/daily/hotspot/"
 CORALTEMP_DAILY_DIR="/esarchive/Coracle/climate_data/coraltemp_hs/original/"
 SLOPES_FILE="/esarchive/Coracle/GMT_attr_stats/slopes.nc"
