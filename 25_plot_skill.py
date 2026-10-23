@@ -33,8 +33,11 @@ def style(ax,ylabel,ylim=None,zero=False):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
 
-def letter(ax,i):
-	ax.text(-0.02,1.04,"abcdefghijklmnop"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+def letter(ax,i,x=-0.02,y=1.04,ha="right"):
+	#a-z, then aa, ab, ...
+	az="abcdefghijklmnopqrstuvwxyz"
+	lab=az[i] if i<26 else az[i//26-1]+az[i%26]
+	ax.text(x,y,lab,transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha=ha,va="bottom")
 
 #### Global skill vs lead ####
 G=S[(S.level=="region")&(S.unit=="Global")&(S.ens=="m25")]
@@ -101,32 +104,57 @@ fig.tight_layout(rect=(0,0.06,1,1))
 fig.savefig("figs/skill_regions.png",dpi=300)
 plt.close(fig)
 
-#### Per El Nino event, and 25 vs 51 members ####
+#### Per El Nino event and region ####
+#Rows: Global and regions; columns: anomaly correlation of the regional % of cells >= DHW 4 across
+#initializations in the event window, then cell-level hit rate, false alarm ratio, frequency bias and
+#Brier skill score vs climatology (DHW >= 4)
 events=["El Nino 1997/98","El Nino 2009/10","El Nino 2015/16","El Nino 2023/24"]
 ecol=dict(zip(events,["#2a78d6","#1baf7a","#eb6834","#e87ba4"]))
-E=S[(S.level=="region")&(S.unit=="Global")&(S.ens=="m25")&(S.threshold==4)]
-fig,axs=plt.subplots(1,4,figsize=(WIDTH,2.3))
-for i,(m,ylabel,ylim) in enumerate([("hit_rate","Hit rate",(0,1)),("false_alarm_ratio","False alarm ratio",(0,1)),
-		("freq_bias","Frequency bias",(0,3))]):
-	ax=axs[i]
-	for ev in events:
-		d=E[E.stratum==ev].sort_values("lead_month")
-		ax.plot(d.lead_month,d[m],color=ecol[ev],lw=1.5,marker="o",ms=2.5,label=ev.replace("El Nino ",""))
-	if m=="freq_bias":
-		ax.axhline(1,color="0.6",lw=0.6)
-	style(ax,ylabel,ylim)
-	letter(ax,i)
-axs[0].legend(frameon=False,loc="upper right")
-#Ensemble size, 2023/24 window
-ax=axs[3]
+ev_regions=["Global","Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific"]
+E=S[(S.level=="region")&(S.ens=="m25")&(S.threshold==4)]
+RA=R[R.threshold==4]
+cols=[("anom_corr","Anomaly\ncorrelation",(-1,1),RA),("hit_rate","Hit rate",(0,1),E),
+	("false_alarm_ratio","False alarm\nratio",(0,1),E),("freq_bias","Frequency\nbias",(0,4),E),
+	("bss_clim","Brier skill\nscore",(-1.7,1),E)]
+fig,axs=plt.subplots(len(ev_regions),len(cols),figsize=(WIDTH,8.8),sharex=True)
+k=0
+for i,reg in enumerate(ev_regions):
+	for j,(m,ylabel,ylim,src) in enumerate(cols):
+		ax=axs[i,j]
+		ucol="unit" if "unit" in src else "region"
+		for ev in events:
+			d=src[(src[ucol]==reg)&(src.stratum==ev)].sort_values("lead_month")
+			ax.plot(d.lead_month,d[m],color=ecol[ev],lw=1.3,marker="o",ms=2,label=ev.replace("El Nino ",""))
+		if m=="freq_bias":
+			ax.axhline(1,color="0.6",lw=0.6)
+		if m in ["anom_corr","bss_clim"]:
+			ax.axhline(0,color="0.6",lw=0.6)
+		style(ax,"",ylim)
+		if i<len(ev_regions)-1:
+			ax.set_xlabel("")
+		if m in ["hit_rate","false_alarm_ratio"]:
+			ax.set_yticks([0,0.5,1])
+		if i==0:
+			ax.set_title(ylabel,pad=8)
+		#Letters left of the tick labels (dense grid)
+		letter(ax,k,x=-0.42,y=1.0,ha="left")
+		k+=1
+	axs[i,0].set_ylabel(labels[reg].replace("N. & E. ","N. & E.\n").replace("Southern ","Southern\n").replace("Great Barrier Reef","Great Barrier\nReef"))
+h,l=axs[0,0].get_legend_handles_labels()
+fig.legend(h,l,loc="lower center",ncol=4,frameon=False,bbox_to_anchor=(0.5,0),title="El Niño event")
+fig.tight_layout(rect=(0,0.03,1,1))
+fig.savefig("figs/skill_events.png",dpi=300)
+plt.close(fig)
+
+#### Ensemble size, 2023/24 window ####
 W=S[(S.level=="region")&(S.unit=="Global")&(S.stratum=="2023/24 window")&(S.threshold==4)]
+fig,ax=plt.subplots(figsize=(WIDTH/3,2.2))
 for ens,c,l in [("m25","0.4","25 members"),("m51","k","51 members")]:
 	d=W[W.ens==ens].sort_values("lead_month")
 	ax.plot(d.lead_month,d.bss_clim,color=c,lw=1.5,marker="o",ms=2.5,label=l,ls="-" if ens=="m51" else "--")
-style(ax,"Brier skill score (2023/24)",(0,1))
+style(ax,"Brier skill score",(0,1))
 ax.legend(frameon=False,loc="upper right")
-letter(ax,3)
 fig.tight_layout()
-fig.savefig("figs/skill_events.png",dpi=300)
+fig.savefig("figs/skill_ensemble_size.png",dpi=300)
 plt.close(fig)
-print("Saved figs/skill_global.png, figs/skill_regions.png, figs/skill_events.png")
+print("Saved figs/skill_global.png, figs/skill_regions.png, figs/skill_events.png, figs/skill_ensemble_size.png")
