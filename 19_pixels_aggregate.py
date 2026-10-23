@@ -1,0 +1,121 @@
+import numpy as np
+import pandas as pd
+import xarray as xr
+import sys
+from coracle_utils import *
+
+#Combine the per-part forecast DHW files for all forecast locations (05 with locset pixels1-8) into:
+# - per-location metrics (as 06 + 08 + 11 + 13): peak month/DHW of the ensemble-median curve, peak
+#   heat-driven bleaching, attributable peak DHW and bleaching, exceedance probabilities, exposure
+#   and fraction of attributable forecast risk (FAFR) for DHW>=4/8 and bleaching>=10/20%
+# - regional time series of the % of locations exceeding each threshold, forecast and counterfactual,
+#   from counts summed over parts within each member/realisation before taking quantiles
+# - summary table and FAFR curves over a window of lead months (as 13)
+#Bleaching: global impact model, one coefficient draw per realisation (same draws for all parts),
+#zero-DHW baseline. Usage: python 19_pixels_aggregate.py <tag> [first lead, default 2] [last lead, default 7]
+
+tag=sys.argv[1]
+l0=int(sys.argv[2]) if len(sys.argv)>2 else 2
+l1=int(sys.argv[3]) if len(sys.argv)>3 else 7
+parts=range(1,9)
+regions=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific","Red_Sea","Eastern_Indo_Pacific","Other"]
+thresholds=[("DHW",4),("DHW",8),("Bleaching",10),("Bleaching",20)]
+
+#Global impact model coefficient draws, one per realisation
+rng=np.random.default_rng(42)
+coefs=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
+vcov=pd.read_csv("model_outputs/global_linear_lat_vcov.csv",index_col=0).loc[coefs.index,coefs.index]
+g=rng.multivariate_normal(coefs.values,vcov.values,size=N_REAL)
+
+rows=[]
+counts={}
+nloc={}
+for p in parts:
+	D=xr.open_dataset(OUT_DIR + "DHW_pixels" + str(p) + "_" + tag + ".nc")
+	if p==1:
+		attrs=D.attrs
+		months=pd.DatetimeIndex(D.month.values)
+		nlead=D.sizes["lead_month"]
+	region=D.region.values
+	slope=xr.DataArray(g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:],dims=("real","Site_ID"))
+	f_mem=D.DHW_fact
+	f_real=D.DHW_fact.isel(member=D.member_idx)
+	c_real=D.DHW_cf
+	B_f=(slope*f_real).clip(min=0)
+	B_c=(slope*c_real).clip(min=0)
+	fields={("DHW","fact"):f_mem,("DHW","cf"):c_real,("Bleaching","fact"):B_f,("Bleaching","cf"):B_c}
+
+	#Per-location metrics: whole forecast for maps, window l0-l1 for exposure/FAFR
+	med=f_mem.median("member")
+	peak=med.max("lead_month")
+	peak_lead=med.argmax("lead_month")+1
+	win=dict(lead_month=slice(l0,l1))
+	out=pd.DataFrame({"coord_id":D.Site_ID.values,"region":region,"lat":D.lat.values,"lon":D.lon.values,
+		"peak_DHW":peak.values,"peak_lead_month":np.where(peak.values>0,peak_lead.values,0),
+		"peak_bleach":np.clip((coefs["DHW"]+coefs["DHW:abs_lat"]*D.abs_lat.values)*peak.values,0,100)})
+	dDHW=f_real.max("lead_month")-c_real.max("lead_month")
+	dB=(B_f-B_c).max("lead_month")
+	out["dDHW_median"]=dDHW.median("real").values
+	out["dDHW_p05"]=dDHW.quantile(0.05,"real").values
+	out["dBleach_median"]=dB.median("real").values
+	out["dBleach_p05"]=dB.quantile(0.05,"real").values
+	for var,t in thresholds:
+		fdim="member" if var=="DHW" else "real"
+		p_f=(fields[(var,"fact")].sel(**win).max("lead_month")>=t).mean(fdim).values
+		p_c=(fields[(var,"cf")].sel(**win).max("lead_month")>=t).mean("real").values
+		k=var + str(t)
+		out["P_" + k + "_fact"]=p_f
+		out["P_" + k + "_cf"]=p_c
+		out["exposed_" + k + "_fact"]=p_f>=0.5
+		out["exposed_" + k + "_cf"]=p_c>=0.5
+		with np.errstate(divide="ignore",invalid="ignore"):
+			out["FAFR_" + k]=np.where(p_f>=0.1,1-p_c/p_f,np.nan)
+	rows.append(out)
+
+	#Regional exceedance counts per member/realisation and month
+	for reg in regions:
+		sel=np.ones(len(region),bool) if reg=="Global" else region==reg
+		nloc[reg]=nloc.get(reg,0)+int(sel.sum())
+		for var,t in thresholds:
+			for scen in ["fact","cf"]:
+				c=(fields[(var,scen)].isel(Site_ID=sel)>=t).sum("Site_ID").transpose(...,"lead_month").values
+				key=(reg,var,t,scen)
+				counts[key]=counts.get(key,0)+c
+	print("Part " + str(p) + " done")
+
+P=pd.concat(rows,ignore_index=True)
+P.to_csv(OUT_DIR + "pixel_metrics_" + tag + ".csv",index=False)
+
+#Regional time series
+ts=[]
+for (reg,var,t,scen),c in counts.items():
+	pct=100*c/max(nloc[reg],1)
+	for l in range(nlead):
+		x=pct[:,l]
+		ts.append(dict(region=reg,nlocations=nloc[reg],variable=var,threshold=t,scenario=scen,lead_month=l+1,
+			month=months[l],median=np.median(x),p05=np.quantile(x,0.05),p95=np.quantile(x,0.95)))
+pd.DataFrame(ts).to_csv(OUT_DIR + "region_timeseries_pixels_" + tag + ".csv",index=False)
+
+#Summary table and FAFR curves (window l0-l1)
+window=months[l0-1].strftime("%b %Y") + "-" + months[l1-1].strftime("%b %Y")
+far_thresholds=np.round(np.arange(0,1.0001,0.01),2)
+table=[]
+curves=[]
+for var,t in thresholds:
+	k=var + str(t)
+	for reg in regions:
+		s=P if reg=="Global" else P[P.region==reg]
+		n=len(s)
+		e=s["exposed_" + k + "_fact"]
+		a=e & ~s["exposed_" + k + "_cf"]
+		table.append(dict(window=window,region=reg,nlocations=n,metric=var + " >= " + str(t) + ("%" if var=="Bleaching" else ""),
+			pct_exposed=100*e.mean(),pct_of_exposed_attributable=100*a.sum()/max(e.sum(),1),
+			pct_attributable=100*a.mean(),pct_FAFR_gt_0p5=100*(s["FAFR_" + k]>0.5).sum()/n))
+		for x in far_thresholds:
+			curves.append(dict(region=reg,variable=var,threshold=t,FAFR_threshold=x,pct_sites=100*(s["FAFR_" + k]>=x).sum()/n))
+table=pd.DataFrame(table)
+table.to_csv(OUT_DIR + "forecast_stats_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + ".csv",index=False)
+pd.DataFrame(curves).to_csv(OUT_DIR + "FAFR_curves_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + ".csv",index=False)
+print(attrs)
+pd.set_option("display.width",250)
+print(table.drop(columns="window").round(1).to_string(index=False))
