@@ -55,11 +55,11 @@ for j,reg in enumerate(regions):
 		ax.tick_params(labelsize=7)
 	axs[1,j].xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
 	axs[1,j].xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=[1,4,7,10]))
-axs[0,0].set_ylabel(unit + " exceeding DHW threshold (%)",fontsize=8)
+axs[0,0].set_ylabel(("Exceeding DHW threshold (%)" if pixels else unit + " exceeding DHW threshold (%)"),fontsize=8)
 handles=[Line2D([],[],color=col["fact"],lw=1.5,label="Forecast"),
 	Line2D([],[],color=col["cf"],lw=1.5,label="Counterfactual forecast")]
 if pixels:
-	axs[1,0].set_ylabel(unit + " exceeding bleaching threshold (%)",fontsize=8)
+	axs[1,0].set_ylabel("Exceeding bleaching threshold (%)",fontsize=8)
 	handles+=[Line2D([],[],color="0.3",ls="-",lw=1.5,label="DHW ≥ 4 / bleaching ≥ 10%"),
 		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8 / bleaching ≥ 20%")]
 else:
