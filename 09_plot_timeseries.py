@@ -77,7 +77,7 @@ else:
 	handles+=[Line2D([],[],color="0.3",ls="-",lw=1.5,label="DHW ≥ 4 / global impact model"),
 		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8"),
 		Line2D([],[],color="0.3",ls=":",lw=1.5,label="Regional impact model")]
-fig.legend(handles=handles,loc="lower center",ncol=min(len(handles),3),fontsize=8,frameon=False,bbox_to_anchor=(0.5,-0.01))
+fig.legend(handles=handles,loc="lower center",ncol=(4 if pixels else 3),fontsize=8,frameon=False,bbox_to_anchor=(0.5,-0.01))
 fig.tight_layout(rect=(0,0.06,1,1))
 fname="figs/timeseries_" + ("pixels_" if pixels else "") + tag + ".png"
 fig.savefig(fname,dpi=300,bbox_inches="tight")
