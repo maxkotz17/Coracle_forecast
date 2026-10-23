@@ -117,7 +117,7 @@ cols=[("anom_corr","Anomaly\ncorrelation",(-1,1),RA),("hit_rate","Hit rate",(0,1
 	("false_alarm_ratio","False alarm\nratio",(0,1),E),("freq_bias","Frequency\nbias",(0,4),E),
 	("bss_clim","Brier skill\nscore",(-1.7,1),E)]
 fig,axs=plt.subplots(len(ev_regions),len(cols),figsize=(WIDTH,8.8),sharex=True)
-k=0
+#No panel letters (35 panels): panels are identified by row (region) and column (metric)
 for i,reg in enumerate(ev_regions):
 	for j,(m,ylabel,ylim,src) in enumerate(cols):
 		ax=axs[i,j]
@@ -136,9 +136,6 @@ for i,reg in enumerate(ev_regions):
 			ax.set_yticks([0,0.5,1])
 		if i==0:
 			ax.set_title(ylabel,pad=8)
-		#Letters left of the tick labels (dense grid)
-		letter(ax,k,x=-0.42,y=1.0,ha="left")
-		k+=1
 	axs[i,0].set_ylabel(labels[reg].replace("N. & E. ","N. & E.\n").replace("Southern ","Southern\n").replace("Great Barrier Reef","Great Barrier\nReef"))
 h,l=axs[0,0].get_legend_handles_labels()
 fig.legend(h,l,loc="lower center",ncol=4,frameon=False,bbox_to_anchor=(0.5,0),title="El Niño event")
