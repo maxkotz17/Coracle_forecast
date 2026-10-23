@@ -50,7 +50,8 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 22_obs_dhw_pixels.py | HPC | Verification: observed monthly DHW, persistence baseline, climatology per part |
 | 23_hindcast_counts.py | HPC | Verification counts per year (provided forecast DHW vs obs) per ecoregion/lead, m25 + m51 |
 | 24_skill_metrics.py → 25_plot_skill.py | HPC → local | Skill metrics by region/ecoregion/stratum (El Niño windows +6 months) and figures |
-| 26_survey_forecast_dhw.py → 27_bleaching_r2.R → 28_plot_bleaching_r2.py | HPC → local | Bleaching validation: forecast DHW at panel surveys; within R² and DHW coefficient of the impact model with observed vs forecast DHW by lead |
+| 26_survey_forecast_dhw.py [panel\|allpop] → 27_bleaching_r2.R → 28_plot_bleaching_r2.py | HPC → local | Bleaching validation: forecast DHW at panel surveys; within R² and DHW coefficient of the impact model with observed vs forecast DHW by lead |
+| 29_bleaching_case_studies.py → 30_plot_bleaching_case_studies.py | local | Bleaching case studies (all population surveys): ROC area, hit rate, FAR for >=10% bleaching, observed vs forecast DHW by lead |
 
 `submission_scripts/run_forecast_sites.sh <init> [dGMT end year]` runs 05→06→08→09 at the sites.
 All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `pixels<k>`), then
