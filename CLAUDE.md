@@ -81,6 +81,8 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
 ## Terminology and figures
 - "Fraction of attributable forecast risk" (FAFR) = 1 − P_cf/P_f, computed where P_f ≥ 0.1 — a
   term we are coining; "Attributable peak bleaching"; "current warming" for the removed ΔGMT.
+- All figures 183 mm wide (Nature double column), 7 pt text, 8 pt bold panel letters: use
+  `figstyle.py` (`WIDTH`, `LETTER`, `apply()`). Maps are stacked 4 x 1 with legends below each map.
 - In-figure text is limited to axis, colourbar and legend labels and panel letters; explanations go
   in captions. Hollow markers on maps flag a caveat (observed carry-over / non-robust change).
 
