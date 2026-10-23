@@ -14,7 +14,8 @@ apply_figstyle()
 # b: anomaly correlation of the global % of cells with DHW >= 4 (member median vs observed), El Nino vs
 #    non-El Nino target months; dashed: persistence (no heat after initialization; undefined from lead 4, when the
 #    84-day window holds no observed heat) (24_skill_metrics.py)
-# c: ROC area of forecast DHW >= 4 (cell level), each El Nino window and non-El Nino months (32_dhw_roc.py)
+# c: ROC area of forecast DHW >= 4 (cell level, all reef cells), all / El Nino / non-El Nino target months (32_dhw_roc.py);
+#    per El Nino event in a separate SI figure (figs/dhw_roc_events.png)
 # d: ROC area of modelled heat-driven bleaching for surveys with >= 10% bleaching, all / El Nino / non-El Nino
 #    (31_bleaching_roc_pooled.py)
 # e: as d, per region, all years pooled within each region (temporal skill)
@@ -68,6 +69,7 @@ cb.set_label("Forecast lead month")
 #### b: anomaly correlation ####
 scol={"El Nino":"#eb6834","non El Nino":"#1baf7a","non-El Nino":"#1baf7a","All":"k"}
 slab={"El Nino":"El Niño","non El Nino":"Non-El Niño","non-El Nino":"Non-El Niño","All":"All surveys"}
+slab_c=dict(slab,All="All months")
 for k in ["El Nino","non El Nino"]:
 	d=A[A.stratum==k].sort_values("lead_month")
 	axb.plot(d.lead_month,d.anom_corr,color=scol[k],lw=1.4,marker="o",ms=2.5,label=slab[k])
@@ -102,15 +104,17 @@ def roc_panel(ax,series,ylabel,with_obs=True):
 	ax.set_xlabel("Forecast lead month")
 	ax.set_ylabel(ylabel)
 
-#### c: DHW ROC area per El Nino event ####
-ecol={"El Nino 1997/98":"#2a78d6","El Nino 2009/10":"#6250d6","El Nino 2015/16":"#eb6834","El Nino 2023/24":"#e87ba4","non-El Nino":"0.5"}
-series=[]
-for k in ["El Nino 1997/98","El Nino 2009/10","El Nino 2015/16","El Nino 2023/24","non-El Nino"]:
-	f=Rd[(Rd.source=="fc")&(Rd.stratum==k)].sort_values("lead_month")
-	c=Rd[(Rd.source=="clim")&(Rd.stratum==k)&(Rd.lead_month==1)].iloc[0]
-	series.append((k.replace("El Nino ","") if k!="non-El Nino" else "Non-El Niño",ecol[k],c.auc,None,f))
-roc_panel(axc,series,"ROC area (DHW ≥ 4)",with_obs=False)
-axc.legend(frameon=False,loc="lower right",ncol=2)
+#### c: DHW ROC area pooled (all / El Nino / non-El Nino, as d) ####
+def dhw_series(strata,col,lab):
+	series=[]
+	for k in strata:
+		f=Rd[(Rd.source=="fc")&(Rd.stratum==k)].sort_values("lead_month")
+		c=Rd[(Rd.source=="clim")&(Rd.stratum==k)&(Rd.lead_month==1)].iloc[0]
+		series.append((lab[k],col[k],c.auc,None,f))
+	return series
+roc_panel(axc,dhw_series(["All","El Nino","non-El Nino"],scol,slab_c),"ROC area (DHW ≥ 4)",with_obs=False)
+axc.set_ylim(0.86,1.0)
+axc.legend(frameon=False,loc="upper right")
 
 #### d: bleaching ROC area pooled ####
 series=[]
@@ -143,3 +147,17 @@ for i,ax in enumerate([axa,axb,axc,axd,axe]):
 	ax.text(-0.02 if i>0 else -0.01,1.04,"abcde"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 fig.savefig("figs/skill_overview.png",dpi=300)
 print("Saved figs/skill_overview.png")
+
+#SI: DHW ROC area per El Nino event
+ecol={"El Nino 1997/98":"#2a78d6","El Nino 2009/10":"#6250d6","El Nino 2015/16":"#eb6834","El Nino 2023/24":"#e87ba4","non-El Nino":"0.5"}
+elab={k:k.replace("El Nino ","") for k in ecol}
+elab["non-El Nino"]="Non-El Niño"
+fig,ax=plt.subplots(figsize=(WIDTH/2,2.6))
+roc_panel(ax,dhw_series(list(ecol),ecol,elab),"ROC area (DHW ≥ 4)",with_obs=False)
+ax.set_ylim(0.84,1.0)
+ax.legend(frameon=False,loc="lower left",ncol=3)
+ax.spines[["top","right"]].set_visible(False)
+ax.grid(axis="y",color="0.92",lw=0.5)
+fig.tight_layout()
+fig.savefig("figs/dhw_roc_events.png",dpi=300)
+print("Saved figs/dhw_roc_events.png")
