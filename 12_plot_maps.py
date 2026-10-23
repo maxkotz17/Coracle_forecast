@@ -15,10 +15,33 @@ import os
 #observed heat), b ensemble probability of DHW>=4, c peak DHW, d peak heat-driven bleaching.
 #Attribution figure: a attributable dDHW, b exposure to DHW>=4 with/without current warming,
 #c fraction of attributable forecast risk of DHW>=8, d attributable peak bleaching. Hollow: 5th percentile <= 0.
-#Usage: python 12_plot_maps.py <tag, e.g. 2026-10_dGMT2025_coraltemp>
+#Usage: python 12_plot_maps.py <tag, e.g. 2026-10_dGMT2025_coraltemp> [pixels: all forecast locations,
+#binned to 0.25 deg, from 19_pixels_aggregate.py]
 
 tag=sys.argv[1]
-D=pd.read_csv("data/map_data_" + tag + ".csv")
+pixels=len(sys.argv)>2 and sys.argv[2]=="pixels"
+MS=1.2 if pixels else 5
+
+def bin_pixels(P,res=0.25):
+	"""All forecast locations (19_pixels_aggregate.py) aggregated to res-degree cells: medians of
+	continuous fields, majority of flags; renamed to the site map-data columns."""
+	P=P.rename(columns={"P_DHW4_fact":"P4_fact","P_DHW8_fact":"P8_fact","exposed_DHW4_fact":"exposed4_fact",
+		"exposed_DHW4_cf":"exposed4_cf","FAFR_DHW8":"FAR8"})
+	P["lat"]=np.floor(P.lat/res)*res+res/2
+	P["lon"]=np.floor(P.lon/res)*res+res/2
+	cols=["peak_DHW","peak_bleach","P4_fact","P8_fact","dDHW_median","dDHW_p05","FAR8","dBleach_median","dBleach_p05"]
+	G=P.groupby(["lat","lon"])
+	B=G[cols].median()
+	B["peak_lead_month"]=G.peak_lead_month.median().round()
+	for c in ["exposed4_fact","exposed4_cf"]:
+		B[c]=G[c].mean()>=0.5
+	return B.reset_index()
+
+if pixels:
+	D=bin_pixels(pd.read_csv("data/pixel_metrics_" + tag + ".csv"))
+	tag="pixels_" + tag
+else:
+	D=pd.read_csv("data/map_data_" + tag + ".csv")
 proj=ccrs.PlateCarree(central_longitude=160)
 data_crs=ccrs.PlateCarree()
 
@@ -29,7 +52,7 @@ def base_map(ax):
 	for y in [-23.5,0,23.5]:
 		ax.plot([-180,180],[y,y],transform=data_crs,color="0.7",lw=0.3,ls=":",zorder=0)
 
-def scatter(ax,df,col,cmap,norm,hollow=None,s=5):
+def scatter(ax,df,col,cmap,norm,hollow=None,s=MS):
 	"""Sites coloured by col, highest values on top; hollow markers where hollow is True."""
 	df=df.sort_values(col)
 	h=np.zeros(len(df),bool) if hollow is None else hollow.loc[df.index].values
@@ -68,7 +91,7 @@ leads=np.arange(1,8)
 months=pd.date_range(tag[:7] + "-01",periods=7,freq="MS").strftime("%b")
 cmap=mcolors.ListedColormap(plt.get_cmap("Purples")(np.linspace(0.45,1,7)))
 norm=mcolors.BoundaryNorm(np.arange(0.5,8.5),7)
-axs[0].scatter(D.lon[none],D.lat[none],color=grey,s=3,lw=0,transform=data_crs,zorder=1)
+axs[0].scatter(D.lon[none],D.lat[none],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1)
 scatter(axs[0],D[~none],"peak_lead_month",cmap,norm,hollow=(D.peak_lead_month==1))
 colorbar(fig,axs[0],cmap,norm,"Month of peak DHW",ticks=leads,ticklabels=months)
 axs[0].legend(handles=[Line2D([],[],marker="o",ls="",mfc="none",mec="0.3",ms=4,label="Peak in first month (observed heat)"),
@@ -113,8 +136,8 @@ ccol={0:grey,1:"#eb6834",2:"#2a78d6"}
 clab={2:"Exposed without current warming",1:"Exposed only due to current warming",0:"Not exposed"}
 for k in [0,2,1]:
 	m=cats==k
-	axs[1].scatter(D.lon[m],D.lat[m],color=ccol[k],s=5,lw=0,transform=data_crs,zorder=2+k,
-		label=clab[k] + " (" + str(m.sum()) + ")")
+	axs[1].scatter(D.lon[m],D.lat[m],color=ccol[k],s=MS,lw=0,transform=data_crs,zorder=2+k,
+		label=clab[k] + ("" if pixels else " (" + str(m.sum()) + ")"))
 axs[1].legend(markerscale=2,title="Exposure to DHW ≥ 4",title_fontsize=7,alignment="left",**LEG)
 #Empty colourbar slot keeps the panel aligned with the others
 colorbar(fig,axs[1],cmap,norm,"")
@@ -125,7 +148,7 @@ low=D.P8_fact<0.1
 FAR=D.FAR8.clip(lower=0)
 cmap=plt.get_cmap("Reds")
 norm=mcolors.Normalize(0,1)
-axs[2].scatter(D.lon[low],D.lat[low],color=grey,s=3,lw=0,transform=data_crs,zorder=1)
+axs[2].scatter(D.lon[low],D.lat[low],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1)
 scatter(axs[2],D[~low].assign(FAR=FAR[~low]),"FAR",cmap,norm)
 colorbar(fig,axs[2],cmap,norm,"Fraction of attributable forecast risk, DHW ≥ 8")
 axs[2].legend(handles=[Line2D([],[],marker="o",ls="",color=grey,ms=4,label="Forecast probability < 0.1")],
