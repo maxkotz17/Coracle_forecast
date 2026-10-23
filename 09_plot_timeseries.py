@@ -34,41 +34,51 @@ labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triang
 	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific"}
 col={"fact":"#eb6834","cf":"#2a78d6"}
 
-fig,axs=plt.subplots(2,len(regions),figsize=(2.6*len(regions),5.2),sharex=True,sharey="row")
+#4 x 3 layout: two bands of three regions, each region a DHW panel above a bleaching panel
+ncol=3
+fig,grid=plt.subplots(4,ncol,figsize=(9,9),sharex=True)
 for j,reg in enumerate(regions):
+	r0=2*(j//ncol)
+	ax_d=grid[r0,j%ncol]
+	ax_b=grid[r0+1,j%ncol]
 	for scen in ["fact","cf"]:
 		for t,ls in [(4,"-"),(8,"--")]:
 			d=dhw[(dhw.region==reg)&(dhw.scenario==scen)&(dhw.threshold==t)].sort_values("month")
-			axs[0,j].plot(d.month,d["median"],color=col[scen],ls=ls,lw=1.5)
+			ax_d.plot(d.month,d["median"],color=col[scen],ls=ls,lw=1.5)
 			if t==4:
-				axs[0,j].fill_between(d.month,d.p05,d.p95,color=col[scen],alpha=0.15,lw=0)
+				ax_d.fill_between(d.month,d.p05,d.p95,color=col[scen],alpha=0.15,lw=0)
 		for model,ls in bl_series:
 			d=bl[(bl.region==reg)&(bl.scenario==scen)&(bl.model==model)].sort_values("month")
-			axs[1,j].plot(d.month,d["median"],color=col[scen],ls=ls,lw=1.5)
+			ax_b.plot(d.month,d["median"],color=col[scen],ls=ls,lw=1.5)
 			if model=="global":
-				axs[1,j].fill_between(d.month,d.p05,d.p95,color=col[scen],alpha=0.15,lw=0)
+				ax_b.fill_between(d.month,d.p05,d.p95,color=col[scen],alpha=0.15,lw=0)
 	n=int(dhw.loc[dhw.region==reg,"nsites"].iloc[0])
-	axs[0,j].text(0.03,0.97,labels[reg] + " (n=" + format(n,",") + ")",transform=axs[0,j].transAxes,va="top",fontsize=8)
-	for ax in axs[:,j]:
+	ax_d.text(0.03,0.97,labels[reg] + " (n=" + format(n,",") + ")",transform=ax_d.transAxes,va="top",fontsize=8)
+	for ax in [ax_d,ax_b]:
+		ax.set_ylim(-3,103)
 		ax.spines[["top","right"]].set_visible(False)
 		ax.grid(axis="y",color="0.9",lw=0.5)
 		ax.tick_params(labelsize=7)
-	axs[1,j].xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
-	axs[1,j].xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=[1,4,7,10]))
-axs[0,0].set_ylabel(("Exceeding DHW threshold (%)" if pixels else unit + " exceeding DHW threshold (%)"),fontsize=8)
+		if j%ncol>0:
+			ax.tick_params(labelleft=False)
+	#Month labels under each band of regions
+	ax_b.tick_params(labelbottom=True)
+	ax_b.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
+	ax_b.xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=[1,4,7,10]))
+for r in [0,2]:
+	grid[r,0].set_ylabel(("Exceeding DHW threshold (%)" if pixels else unit + " exceeding DHW threshold (%)"),fontsize=8)
+	grid[r+1,0].set_ylabel(("Exceeding bleaching threshold (%)" if pixels else unit + " with bleaching ≥10% (%)"),fontsize=8)
 handles=[Line2D([],[],color=col["fact"],lw=1.5,label="Forecast"),
 	Line2D([],[],color=col["cf"],lw=1.5,label="Counterfactual forecast")]
 if pixels:
-	axs[1,0].set_ylabel("Exceeding bleaching threshold (%)",fontsize=8)
 	handles+=[Line2D([],[],color="0.3",ls="-",lw=1.5,label="DHW ≥ 4 / bleaching ≥ 10%"),
 		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8 / bleaching ≥ 20%")]
 else:
-	axs[1,0].set_ylabel(unit + " with bleaching ≥10% (%)",fontsize=8)
 	handles+=[Line2D([],[],color="0.3",ls="-",lw=1.5,label="DHW ≥ 4 / global impact model"),
 		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8"),
 		Line2D([],[],color="0.3",ls=":",lw=1.5,label="Regional impact model")]
-fig.legend(handles=handles,loc="lower center",ncol=len(handles),fontsize=8,frameon=False,bbox_to_anchor=(0.5,-0.01))
-fig.tight_layout(rect=(0,0.05,1,1))
+fig.legend(handles=handles,loc="lower center",ncol=min(len(handles),3),fontsize=8,frameon=False,bbox_to_anchor=(0.5,-0.01))
+fig.tight_layout(rect=(0,0.06,1,1))
 fname="figs/timeseries_" + ("pixels_" if pixels else "") + tag + ".png"
 fig.savefig(fname,dpi=300,bbox_inches="tight")
 print("Saved " + fname)
