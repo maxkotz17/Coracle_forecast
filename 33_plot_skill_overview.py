@@ -12,12 +12,13 @@ apply_figstyle()
 # a: global % of reef cells with DHW >= 4: observed CoralTemp (black) and each forecast initialization's
 #    7-month trajectory (% of cells where >= 50% of members 0-24 reach DHW >= 4), segments coloured by lead month
 # b: anomaly correlation of the global % of cells with DHW >= 4 (member median vs observed), El Nino vs
-#    non-El Nino target months; dashed: persistence (24_skill_metrics.py)
+#    non-El Nino target months; dashed: persistence (no heat after initialization; undefined from lead 4, when the
+#    84-day window holds no observed heat) (24_skill_metrics.py)
 # c: ROC area of forecast DHW >= 4 (cell level), each El Nino window and non-El Nino months (32_dhw_roc.py)
 # d: ROC area of modelled heat-driven bleaching for surveys with >= 10% bleaching, all / El Nino / non-El Nino
 #    (31_bleaching_roc_pooled.py)
 # e: as d, per region, all years pooled within each region (temporal skill)
-# c-e: "Clim." = climatological reference; "Obs." = observed DHW; 95% intervals from resampling target months (c)
+# c-e: dashed = climatological reference; "Obs." = observed DHW; 95% intervals from resampling target months (c)
 #    or sites (d, e)
 
 D="data/skill/"
@@ -31,13 +32,11 @@ Bp=pd.read_csv("model_outputs/bleaching_roc_pooled.csv")
 Br=pd.read_csv("model_outputs/bleaching_roc_by_region.csv")
 
 leads=np.arange(1,8)
-#x positions for c-e: climatology, observed, leads
-xc,xo=-2.0,-0.8
-xt=[xc,xo]+list(leads)
-xl=["Clim.","Obs."]+[str(l) for l in leads]
+#x position of the observed-DHW benchmark in d, e
+xo=-0.6
 
-fig=plt.figure(figsize=(WIDTH,8.4))
-gs=gridspec.GridSpec(3,2,figure=fig,height_ratios=[1.05,1,1],hspace=0.55,wspace=0.28,left=0.08,right=0.98,top=0.97,bottom=0.1)
+fig=plt.figure(figsize=(WIDTH,7.6))
+gs=gridspec.GridSpec(3,2,figure=fig,height_ratios=[1.0,1,1],hspace=0.42,wspace=0.28,left=0.08,right=0.93,top=0.97,bottom=0.07)
 axa=fig.add_subplot(gs[0,:])
 axb,axc=fig.add_subplot(gs[1,0]),fig.add_subplot(gs[1,1])
 axd,axe=fig.add_subplot(gs[2,0]),fig.add_subplot(gs[2,1])
@@ -63,7 +62,7 @@ axa.set_ylim(0,None)
 axa.set_ylabel("Reef cells with DHW ≥ 4 (%)")
 axa.legend(frameon=False,loc="upper left")
 sm=plt.cm.ScalarMappable(cmap=cmap,norm=matplotlib.colors.BoundaryNorm(np.arange(0.5,8.5),7))
-cb=fig.colorbar(sm,ax=axa,fraction=0.025,pad=0.01,ticks=leads)
+cb=fig.colorbar(sm,ax=axa,fraction=0.02,pad=0.01,ticks=leads,aspect=15)
 cb.set_label("Forecast lead month")
 
 #### b: anomaly correlation ####
@@ -77,23 +76,29 @@ axb.plot([],[],color="0.4",lw=0.9,ls="--",label="Persistence")
 axb.set_xticks(leads)
 axb.set_xlabel("Forecast lead month")
 axb.set_ylabel("Anomaly correlation (% cells DHW ≥ 4)")
-axb.set_ylim(-0.2,1.02)
-axb.axhline(0,color="0.6",lw=0.6)
+axb.set_ylim(0,1.02)
 axb.legend(frameon=False,loc="lower left")
 
-def roc_panel(ax,series,ylabel):
-	"""series: list of (label, colour, clim (auc,lo,hi), obs (auc,lo,hi) or None, leads DataFrame with auc/lo/hi)."""
-	for lab,col,clim,obs,d in series:
-		ax.errorbar([xc],[clim[0]],yerr=[[clim[0]-clim[1]],[clim[2]-clim[0]]],fmt="o",mfc="white",mec=col,ecolor=col,ms=3.5,elinewidth=1)
+def roc_panel(ax,series,ylabel,with_obs=True):
+	"""series: list of (label, colour, clim AUC, obs (auc,lo,hi) or None, leads DataFrame with auc/lo/hi).
+	Climatological reference as a dashed line; observed points offset slightly per series so they do not overlap."""
+	n=len(series)
+	for j,(lab,col,clim,obs,d) in enumerate(series):
+		dx=(j-(n-1)/2)*0.12
+		ax.axhline(clim,color=col,lw=0.8,ls="--",zorder=0)
 		if obs is not None:
-			ax.errorbar([xo],[obs[0]],yerr=[[obs[0]-obs[1]],[obs[2]-obs[0]]],fmt="o",color=col,ms=3.5,elinewidth=1)
+			ax.errorbar([xo+dx],[obs[0]],yerr=[[obs[0]-obs[1]],[obs[2]-obs[0]]],fmt="o",color=col,ms=3,elinewidth=0.9)
 		ax.fill_between(leads,d.auc_lo,d.auc_hi,color=col,alpha=0.1,lw=0)
 		ax.plot(leads,d.auc,color=col,lw=1.3,marker="o",ms=2.5,label=lab)
 	ax.axhline(0.5,color="0.6",lw=0.6,ls=":")
-	ax.axvline(0.2,color="0.85",lw=0.6)
-	ax.set_xticks(xt)
-	ax.set_xticklabels(xl)
-	ax.set_xlim(xc-0.6,7.4)
+	if with_obs:
+		ax.axvline(0.2,color="0.85",lw=0.6)
+		ax.set_xticks([xo]+list(leads))
+		ax.set_xticklabels(["Obs."]+[str(l) for l in leads])
+		ax.set_xlim(xo-0.6,7.4)
+	else:
+		ax.set_xticks(leads)
+		ax.set_xlim(0.6,7.4)
 	ax.set_xlabel("Forecast lead month")
 	ax.set_ylabel(ylabel)
 
@@ -103,17 +108,18 @@ series=[]
 for k in ["El Nino 1997/98","El Nino 2009/10","El Nino 2015/16","El Nino 2023/24","non-El Nino"]:
 	f=Rd[(Rd.source=="fc")&(Rd.stratum==k)].sort_values("lead_month")
 	c=Rd[(Rd.source=="clim")&(Rd.stratum==k)&(Rd.lead_month==1)].iloc[0]
-	series.append((k.replace("El Nino ","") if k!="non-El Nino" else "Non-El Niño",ecol[k],(c.auc,c.auc_lo,c.auc_hi),None,f))
-roc_panel(axc,series,"ROC area (DHW ≥ 4)")
+	series.append((k.replace("El Nino ","") if k!="non-El Nino" else "Non-El Niño",ecol[k],c.auc,None,f))
+roc_panel(axc,series,"ROC area (DHW ≥ 4)",with_obs=False)
 axc.legend(frameon=False,loc="lower right",ncol=2)
 
 #### d: bleaching ROC area pooled ####
 series=[]
 for k in ["All","El Nino","non-El Nino"]:
 	d=Bp[Bp.stratum==k].set_index("lead")
-	series.append((slab[k],scol[k],tuple(d.loc[-1,["auc","auc_lo","auc_hi"]]),tuple(d.loc[0,["auc","auc_lo","auc_hi"]]),d.loc[1:7]))
+	series.append((slab[k],scol[k],d.loc[-1,"auc"],tuple(d.loc[0,["auc","auc_lo","auc_hi"]]),d.loc[1:7]))
 roc_panel(axd,series,"ROC area (bleaching ≥ 10%)")
-axd.legend(frameon=False,loc="lower right")
+axd.set_ylim(0.48,0.83)
+axd.legend(frameon=False,loc="upper center",ncol=3,bbox_to_anchor=(0.55,1.02))
 
 #### e: bleaching ROC area per region ####
 regions=["Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific"]
@@ -123,9 +129,10 @@ rcol=dict(zip(regions,["#2a78d6","#1baf7a","#eb6834","#eda100","#e87ba4","#6250d
 series=[]
 for k in regions:
 	d=Br[Br.region==k].set_index("lead")
-	series.append((rlab[k],rcol[k],tuple(d.loc[-1,["auc","auc_lo","auc_hi"]]),tuple(d.loc[0,["auc","auc_lo","auc_hi"]]),d.loc[1:7]))
+	series.append((rlab[k],rcol[k],d.loc[-1,"auc"],tuple(d.loc[0,["auc","auc_lo","auc_hi"]]),d.loc[1:7]))
 roc_panel(axe,series,"ROC area (bleaching ≥ 10%)")
-axe.legend(frameon=False,loc="lower right",ncol=2)
+axe.set_ylim(0.3,1.0)
+axe.legend(frameon=False,loc="upper center",ncol=3,fontsize=6,columnspacing=0.8,handlelength=1.5,bbox_to_anchor=(0.55,1.02))
 
 for ax in [axb,axc,axd,axe]:
 	ax.spines[["top","right"]].set_visible(False)
