@@ -100,8 +100,8 @@ def colorbar_h(fig,ax,cmap,norm,label,ticks=None,ticklabels=None,left=False):
 		cb.set_ticklabels(ticklabels)
 	return cb
 
-#Small legends inside the map, over southern South America and the SE Pacific (no reef locations), excluded from the layout
-LEG_IN=dict(frameon=False,loc="upper left",bbox_to_anchor=(0.69,0.28),borderaxespad=0,handletextpad=0.2,handlelength=0.8,
+#Small legends inside the map, in the South Pacific east of New Zealand (no reef locations), excluded from the layout
+LEG_IN=dict(frameon=False,loc="lower left",bbox_to_anchor=(0.53,0.025),borderaxespad=0,handletextpad=0.2,handlelength=0.8,
 	labelspacing=0.4,fontsize=5.5)
 
 fig,axs=plt.subplots(4,2,figsize=(WIDTH,7.0),subplot_kw={"projection":proj},layout="constrained")
