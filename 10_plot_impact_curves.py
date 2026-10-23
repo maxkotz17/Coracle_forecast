@@ -37,10 +37,10 @@ colors={"Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","East_Africa":"#1baf7a"
 x=np.linspace(0,8,50)
 z=1.96
 
-fig=plt.figure(figsize=(WIDTH,4.6))
-gs=fig.add_gridspec(2,4,width_ratios=[1.6,1,1,1])
-ax0=fig.add_subplot(gs[:,0])
-axs=[fig.add_subplot(gs[i//3,1+i%3]) for i in range(len(order))]
+#2 x 3 grid: overview (a) and five regions (b-f)
+fig,grid=plt.subplots(2,3,figsize=(WIDTH,4.4))
+ax0=grid[0,0]
+axs=list(grid.ravel()[1:])
 
 #a: overview
 b13,se13=global_slope(13)
@@ -60,7 +60,7 @@ for ax,reg in zip(axs,order):
 	ax.plot(x,bg*x,color="k",lw=1.5,label="Global, " + str(int(round(r.mean_abs_lat))) + "°")
 	ax.fill_between(x,(r.regional_slope-z*r.regional_se)*x,(r.regional_slope+z*r.regional_se)*x,
 		color=colors[reg],alpha=0.2,lw=0)
-	ax.plot(x,r.regional_slope*x,color=colors[reg],lw=1.5,ls="--",label=labels[reg] + " (n=" + str(int(r.n)) + ")")
+	ax.plot(x,r.regional_slope*x,color=colors[reg],lw=1.5,ls="--",label=labels[reg])
 	d=DF.loc[DF.region==reg,"dhw"]
 	ax.plot(d.clip(upper=8),np.full(len(d),-4),"|",color="0.4",ms=4,alpha=0.3)
 	ax.legend(fontsize=7,frameon=False,loc="upper left")
@@ -72,10 +72,9 @@ for i,ax in enumerate([ax0]+axs):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.tick_params(labelsize=7)
 	ax.text(-0.02,1.02,"abcdef"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
-	if ax is ax0 or ax in axs[2:]:
+	if ax in grid[1]:
 		ax.set_xlabel("Degree heating weeks (°C-weeks)",fontsize=7)
-axs[0].set_ylabel("Coral bleaching (%)",fontsize=7)
-axs[3].set_ylabel("Coral bleaching (%)",fontsize=7)
+grid[1,0].set_ylabel("Coral bleaching (%)",fontsize=7)
 
 fig.tight_layout()
 os.makedirs("figs",exist_ok=True)
