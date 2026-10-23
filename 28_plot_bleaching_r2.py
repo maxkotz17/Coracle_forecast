@@ -13,16 +13,21 @@ apply_figstyle()
 # b: DHW coefficient at the median |lat| (95% interval from Conley 200 km standard errors)
 # c: ROC area of predicted heat-driven bleaching for surveys with >= 10% bleaching, all population-level
 #    surveys, all / El Nino windows / non-El Nino (31_bleaching_roc_pooled.py; 95% interval from resampling sites)
+# d: ROC area within events (mean over region-years; 95% interval from resampling region-years)
+# c, d: dashed lines = climatological reference (site x calendar-month mean DHW, no year-specific
+#    information) per stratum; grey dotted = 0.5 (no skill)
 
 R=pd.read_csv("model_outputs/bleaching_r2_forecast.csv").set_index("dhw")
 order=["obs_cell"] + ["lead" + str(l) for l in range(1,8)]
 R=R.loc[order]
 C=pd.read_csv("model_outputs/bleaching_roc_pooled.csv")
+W=pd.read_csv("model_outputs/bleaching_roc_within_event.csv")
 #Gap between the observed benchmark and the forecast leads
 xpos=np.array([-0.6]+list(range(1,8)),dtype=float)
 labels=["Observed"] + [str(l) for l in range(1,8)]
 
-fig,axs=plt.subplots(1,3,figsize=(WIDTH,2.5))
+fig,axs=plt.subplots(2,2,figsize=(WIDTH,4.8))
+axs=axs.ravel()
 col=["k"] + ["tab:red"]*7
 for i,(m,lo,hi,ylabel) in enumerate([("r2_within","r2_within_lo","r2_within_hi","Within R²"),
 		("slope_med_lat","slope_conley_lo","slope_conley_hi","DHW coefficient (% per °C-week)")]):
@@ -39,16 +44,29 @@ ax=axs[2]
 scol={"All":"k","El Nino":"#eb6834","non-El Nino":"#1baf7a"}
 slab={"All":"All surveys","El Nino":"El Niño","non-El Nino":"Non-El Niño"}
 for k,dx in [("All",0),("El Nino",-0.12),("non-El Nino",0.12)]:
-	d=C[C.stratum==k].sort_values("lead")
+	d=C[(C.stratum==k)&(C.lead>=0)].sort_values("lead")
 	x=xpos+dx
+	ax.axhline(C[(C.stratum==k)&(C.lead==-1)].auc.iloc[0],color=scol[k],lw=0.8,ls="--",zorder=0)
 	ax.fill_between(x[1:],d.auc_lo.values[1:],d.auc_hi.values[1:],color=scol[k],alpha=0.12,lw=0)
 	ax.plot(x[1:],d.auc.values[1:],color=scol[k],lw=1.3,marker="o",ms=2.5,label=slab[k])
 	ax.errorbar(x[0],d.auc.values[0],yerr=[[d.auc.values[0]-d.auc_lo.values[0]],[d.auc_hi.values[0]-d.auc.values[0]]],
 		fmt="o",color=scol[k],ms=3.5,elinewidth=1.2,capsize=0)
-ax.axhline(0.5,color="0.6",lw=0.6,ls="--",zorder=0)
+ax.axhline(0.5,color="0.6",lw=0.6,ls=":",zorder=0)
 ax.set_ylim(0.45,0.85)
-ax.set_ylabel("ROC area (bleaching ≥ 10%)")
-ax.legend(frameon=False,loc="lower right")
+ax.set_ylabel("ROC area, all surveys")
+ax.legend(frameon=False,loc="lower right",ncol=1)
+
+#d: within-event ROC area
+ax=axs[3]
+d=W[W.lead>=0].sort_values("lead")
+ax.axhline(W[W.lead==-1].auc.iloc[0],color="k",lw=0.8,ls="--",zorder=0)
+ax.fill_between(xpos[1:],d.auc_lo.values[1:],d.auc_hi.values[1:],color="k",alpha=0.12,lw=0)
+ax.plot(xpos[1:],d.auc.values[1:],color="k",lw=1.3,marker="o",ms=2.5)
+ax.errorbar(xpos[0],d.auc.values[0],yerr=[[d.auc.values[0]-d.auc_lo.values[0]],[d.auc_hi.values[0]-d.auc.values[0]]],
+	fmt="o",color="k",ms=3.5,elinewidth=1.2,capsize=0)
+ax.axhline(0.5,color="0.6",lw=0.6,ls=":",zorder=0)
+ax.set_ylim(0.45,0.85)
+ax.set_ylabel("ROC area, within events")
 
 for i,ax in enumerate(axs):
 	ax.axvline(0.2,color="0.85",lw=0.6)
@@ -57,7 +75,7 @@ for i,ax in enumerate(axs):
 	ax.set_xlabel("Forecast lead month")
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
-	ax.text(-0.02,1.04,"abc"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	ax.text(-0.02,1.04,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 fig.tight_layout()
 fig.savefig("figs/bleaching_r2_forecast.png",dpi=300)
 print("Saved figs/bleaching_r2_forecast.png")

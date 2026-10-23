@@ -131,6 +131,10 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   products (bleaching >= 10/20%) are thresholds on MODELLED heat-driven bleaching — say so in captions.
 - figs/bleaching_r2_forecast.png = compact validation figure: a within R², b DHW coefficient (panel, refit
   per lead), c pooled ROC area (all / El Niño / non-El Niño). Forecasts retain the observed-DHW skill to
-  ~lead 5 (R², coefficient) and ROC 0.68-0.69 vs 0.70 (El Niño 0.74-0.76 vs 0.77) out to lead 7.
+  ~lead 5 (R², coefficient) and ROC 0.68-0.69 vs 0.70 (El Niño 0.74-0.76 vs 0.77) out to lead 7;
+  d within-event ROC (27 region-years). Dashed = climatological reference (site x calendar-month mean DHW):
+  pooled 0.61 (El Niño 0.675, non 0.56), within-event 0.633. Message (user): skill is at the level of WHICH
+  YEARS AND REGIONS bleach (pooled, ~83% of the year-specific gain kept at lead 7); reef-by-reef skill
+  within events decays beyond ~lead 3 -> read maps as regional patterns, not individual-reef predictions.
 - Case studies (29/30) kept as supplementary; "Other 2016" excluded (heterogeneous region).
 
