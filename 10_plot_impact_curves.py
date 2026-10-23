@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
 import matplotlib
+from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+apply_figstyle()
 import os
 
 #Regional vs global DHW-bleaching impact models, in the style of Coracle Fig. 1b:
@@ -35,7 +37,7 @@ colors={"Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","East_Africa":"#1baf7a"
 x=np.linspace(0,8,50)
 z=1.96
 
-fig=plt.figure(figsize=(10,6.4))
+fig=plt.figure(figsize=(WIDTH,4.6))
 gs=fig.add_gridspec(2,4,width_ratios=[1.6,1,1,1])
 ax0=fig.add_subplot(gs[:,0])
 axs=[fig.add_subplot(gs[i//3,1+i%3]) for i in range(len(order))]
@@ -48,7 +50,7 @@ for reg in order:
 	r=comp.set_index("region").loc[reg]
 	ax0.plot(x,r.regional_slope*x,color=colors[reg],lw=1.5,ls="--",label=labels[reg])
 ax0.legend(fontsize=7,frameon=False,loc="upper left")
-ax0.set_ylabel("Coral bleaching (%)",fontsize=8)
+ax0.set_ylabel("Coral bleaching (%)",fontsize=7)
 
 #b-f: per region
 for ax,reg in zip(axs,order):
@@ -69,11 +71,11 @@ for i,ax in enumerate([ax0]+axs):
 	ax.axhline(0,color="0.6",lw=0.5)
 	ax.spines[["top","right"]].set_visible(False)
 	ax.tick_params(labelsize=7)
-	ax.text(-0.02,1.02,"abcdef"[i],transform=ax.transAxes,fontweight="bold",fontsize=9)
+	ax.text(-0.02,1.02,"abcdef"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
 	if ax is ax0 or ax in axs[2:]:
-		ax.set_xlabel("Degree heating weeks (°C-weeks)",fontsize=8)
-axs[0].set_ylabel("Coral bleaching (%)",fontsize=8)
-axs[3].set_ylabel("Coral bleaching (%)",fontsize=8)
+		ax.set_xlabel("Degree heating weeks (°C-weeks)",fontsize=7)
+axs[0].set_ylabel("Coral bleaching (%)",fontsize=7)
+axs[3].set_ylabel("Coral bleaching (%)",fontsize=7)
 
 fig.tight_layout()
 os.makedirs("figs",exist_ok=True)

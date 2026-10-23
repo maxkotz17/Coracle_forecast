@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
 import matplotlib
+from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+apply_figstyle()
 import sys
 import os
 
@@ -28,7 +30,7 @@ col_thr={0:"#2a78d6",1:"#eb6834"}
 os.makedirs("figs",exist_ok=True)
 
 for reg in regions:
-	fig,axs=plt.subplots(2,2,figsize=(8,6.4))
+	fig,axs=plt.subplots(2,2,figsize=(WIDTH,5.8))
 	for j,(var,xlabel,thresholds,unit) in enumerate([("DHW","Peak DHW (°C-weeks)",[4,8],""),
 			("Bleaching","Peak heat-driven bleaching (% of colonies)",[10,20],"%")]):
 		#Exceedance curves
@@ -40,7 +42,7 @@ for reg in regions:
 			ax.fill_between(d.level,d.p025,d.p975,color=col_scen[scen],alpha=0.2 if scen=="fact" else 0.25,lw=0)
 			ax.plot(d.level,d["median"],color=col_scen[scen],lw=2,label=lab_scen[scen])
 		ax.set_xlim(d.level.min(),d.level.max())
-		ax.set_xlabel(xlabel,fontsize=8)
+		ax.set_xlabel(xlabel,fontsize=7)
 
 		#FAFR curves
 		ax=axs[1,j]
@@ -61,18 +63,18 @@ for reg in regions:
 			ax.annotate(str(round(y)) + "%",(0.5,y),xytext=(6,4 if above else -11),textcoords="offset points",fontsize=7,color="0.2")
 		ax.axvline(0.5,color="0.8",lw=0.6,ls=":",zorder=0)
 		ax.set_xlim(0,1)
-		ax.set_xlabel("Fraction of attributable forecast risk threshold",fontsize=8)
+		ax.set_xlabel("Fraction of attributable forecast risk threshold",fontsize=7)
 		ax.legend(fontsize=7,frameon=False,loc="best")
 	for i,ax in enumerate(axs.ravel()):
 		ax.set_ylim(0,100)
 		ax.grid(axis="y",color="0.92",lw=0.5)
 		ax.spines[["top","right"]].set_visible(False)
 		ax.tick_params(labelsize=7)
-		ax.text(-0.02,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=10)
-	axs[0,0].set_ylabel("Reef locations exceeding level (%)",fontsize=8)
-	axs[1,0].set_ylabel("Exposed reef locations at or above threshold (%)",fontsize=8)
+		ax.text(-0.02,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
+	axs[0,0].set_ylabel("Reef locations exceeding level (%)",fontsize=7)
+	axs[1,0].set_ylabel("Exposed reef locations at or above threshold (%)",fontsize=7)
 	h,l=axs[0,0].get_legend_handles_labels()
-	fig.legend(h[::-1],l[::-1],fontsize=8,frameon=False,loc="upper center",ncol=2)
+	fig.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="upper center",ncol=2)
 	fig.tight_layout(rect=(0,0,1,0.96))
 	fig.savefig("figs/exceedance_FAFR_" + reg + "_pixels_" + tag + ".png",dpi=300)
 	plt.close(fig)

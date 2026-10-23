@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
 import matplotlib
+from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+apply_figstyle()
 import sys
 import os
 
@@ -16,7 +18,7 @@ C=pd.read_csv("data/FAFR_curves_" + tag + ".csv")
 C=C[C.region=="Global"]
 col={0:"#2a78d6",1:"#eb6834"}
 
-fig,axs=plt.subplots(1,2,figsize=(8,3.4),sharey=True)
+fig,axs=plt.subplots(1,2,figsize=(WIDTH,3.0),sharey=True)
 for ax,(var,thresholds,unit) in zip(axs,[("DHW",[4,8]," °C-weeks"),("Bleaching",[10,20],"%")]):
 	for i,t in enumerate(thresholds):
 		d=C[(C.variable==var)&(C.threshold==t)].sort_values("FAFR_threshold")
@@ -28,14 +30,14 @@ for ax,(var,thresholds,unit) in zip(axs,[("DHW",[4,8]," °C-weeks"),("Bleaching"
 	ax.axvline(0.5,color="0.8",lw=0.6,ls=":",zorder=0)
 	ax.set_xlim(0,1)
 	ax.set_ylim(0,100)
-	ax.set_xlabel("Fraction of attributable forecast risk threshold",fontsize=8)
+	ax.set_xlabel("Fraction of attributable forecast risk threshold",fontsize=7)
 	ax.legend(fontsize=7,frameon=False,loc="upper right")
 	ax.grid(axis="y",color="0.92",lw=0.5)
 	ax.spines[["top","right"]].set_visible(False)
 	ax.tick_params(labelsize=7)
 for i,ax in enumerate(axs):
-	ax.text(-0.02,1.03,"ab"[i],transform=ax.transAxes,fontweight="bold",fontsize=10)
-axs[0].set_ylabel("Sites exceeding threshold (%)",fontsize=8)
+	ax.text(-0.02,1.03,"ab"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
+axs[0].set_ylabel("Sites exceeding threshold (%)",fontsize=7)
 fig.tight_layout()
 os.makedirs("figs",exist_ok=True)
 fig.savefig("figs/FAFR_curves_" + tag + ".png",dpi=300)

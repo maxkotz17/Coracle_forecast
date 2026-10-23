@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
 import matplotlib
+from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+apply_figstyle()
 from matplotlib.lines import Line2D
 import sys
 from coracle_utils import *
@@ -36,7 +38,7 @@ col={"fact":"#eb6834","cf":"#2a78d6"}
 
 #4 x 3 layout: two bands of three regions, each region a DHW panel above a bleaching panel
 ncol=3
-fig,grid=plt.subplots(4,ncol,figsize=(9,9),sharex=True)
+fig,grid=plt.subplots(4,ncol,figsize=(WIDTH,7.6),sharex=True)
 for j,reg in enumerate(regions):
 	r0=2*(j//ncol)
 	ax_d=grid[r0,j%ncol]
@@ -53,7 +55,7 @@ for j,reg in enumerate(regions):
 			if model=="global":
 				ax_b.fill_between(d.month,d.p05,d.p95,color=col[scen],alpha=0.15,lw=0)
 	n=int(dhw.loc[dhw.region==reg,"nsites"].iloc[0])
-	ax_d.text(0.03,0.97,labels[reg] + " (n=" + format(n,",") + ")",transform=ax_d.transAxes,va="top",fontsize=8)
+	ax_d.text(0.03,0.97,labels[reg] + " (n=" + format(n,",") + ")",transform=ax_d.transAxes,va="top",fontsize=7)
 	for ax in [ax_d,ax_b]:
 		ax.set_ylim(-3,103)
 		ax.spines[["top","right"]].set_visible(False)
@@ -66,8 +68,8 @@ for j,reg in enumerate(regions):
 	ax_b.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
 	ax_b.xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=[1,4,7,10]))
 for r in [0,2]:
-	grid[r,0].set_ylabel(("Exceeding DHW threshold (%)" if pixels else unit + " exceeding DHW threshold (%)"),fontsize=8)
-	grid[r+1,0].set_ylabel(("Exceeding bleaching threshold (%)" if pixels else unit + " with bleaching ≥10% (%)"),fontsize=8)
+	grid[r,0].set_ylabel(("Exceeding DHW threshold (%)" if pixels else unit + " exceeding DHW threshold (%)"),fontsize=7)
+	grid[r+1,0].set_ylabel(("Exceeding bleaching threshold (%)" if pixels else unit + " with bleaching ≥10% (%)"),fontsize=7)
 handles=[Line2D([],[],color=col["fact"],lw=1.5,label="Forecast"),
 	Line2D([],[],color=col["cf"],lw=1.5,label="Counterfactual forecast")]
 if pixels:
@@ -77,7 +79,7 @@ else:
 	handles+=[Line2D([],[],color="0.3",ls="-",lw=1.5,label="DHW ≥ 4 / global impact model"),
 		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8"),
 		Line2D([],[],color="0.3",ls=":",lw=1.5,label="Regional impact model")]
-fig.legend(handles=handles,loc="lower center",ncol=(4 if pixels else 3),fontsize=8,frameon=False,bbox_to_anchor=(0.5,-0.01))
+fig.legend(handles=handles,loc="lower center",ncol=(4 if pixels else 3),fontsize=7,frameon=False,bbox_to_anchor=(0.5,-0.01))
 fig.tight_layout(rect=(0,0.06,1,1))
 fname="figs/timeseries_" + ("pixels_" if pixels else "") + tag + ".png"
 fig.savefig(fname,dpi=300,bbox_inches="tight")
