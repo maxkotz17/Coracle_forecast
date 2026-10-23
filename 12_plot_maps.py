@@ -171,7 +171,7 @@ norm=mcolors.BoundaryNorm(p_bounds,cmap.N)
 ax.scatter(D.lon[low],D.lat[low],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1.5)
 scatter(ax,D[~low].assign(FAR=FAR[~low]),"FAR",cmap,norm)
 colorbar_h(fig,ax,cmap,norm,"Fraction of attributable forecast risk, DHW ≥ 8",ticks=p_bounds)
-leg=ax.legend(handles=[Line2D([],[],marker="o",ls="",color=grey,ms=2.5,label="Forecast\nprobability < 0.1")],**LEG_IN)
+leg=ax.legend(handles=[Line2D([],[],marker="o",ls="",color=grey,ms=2.5,label="Forecast probability < 0.1")],**LEG_IN)
 leg.set_in_layout(False)
 
 #g: peak heat-driven bleaching; h: attributable peak bleaching (same scale, global impact model)
