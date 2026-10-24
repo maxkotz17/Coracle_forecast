@@ -14,8 +14,7 @@ apply_figstyle()
 # a: global % of reef cells with DHW >= 4: observed CoralTemp (black) and each forecast initialization's
 #    7-month trajectory (% of cells where >= 50% of members 0-24 reach DHW >= 4), segments coloured by lead month
 # b: anomaly correlation of the % of cells with DHW >= 4 (member median vs observed), globally and per region (the
-#    regions of Fig. 2 and panel e), all target months; dashed: climatology (zero anomaly, correlation 0)
-#    (24_skill_metrics.py)
+#    regions of Fig. 2 and panel e), all target months (24_skill_metrics.py)
 # c: ROC area of forecast DHW >= 4 (cell level, all reef cells), all / El Nino / non-El Nino target months (32_dhw_roc.py);
 #    per El Nino event in a separate SI figure (figs/dhw_roc_events.png)
 # d: ROC area of modelled heat-driven bleaching for surveys with >= 10% bleaching, all / El Nino / non-El Nino
@@ -76,12 +75,10 @@ for k in ["Global"]+regions:
 	d=A[(A.region==k)&(A.stratum=="all")].sort_values("lead_month")
 	axb.plot(d.lead_month,d.anom_corr,color="k" if k=="Global" else rcol[k],lw=1.8 if k=="Global" else 1.2,marker="o",ms=2.5,
 		label="Global" if k=="Global" else rlab[k],zorder=3 if k=="Global" else 2)
-#A climatology forecast has zero anomaly: anomaly correlation 0
-axb.axhline(0,color="0.4",lw=0.8,ls="--",label="Climatology")
 axb.set_xticks(leads)
 axb.set_xlabel("Forecast lead month")
 axb.set_ylabel("Anomaly correlation (% cells DHW ≥ 4)")
-axb.set_ylim(-0.05,1.02)
+axb.set_ylim(0.25,1.02)
 axb.legend(frameon=False,loc="lower left",ncol=2,fontsize=6,columnspacing=0.8,handlelength=1.5)
 
 #### c: DHW ROC area pooled (all / El Nino / non-El Nino, as d) ####
