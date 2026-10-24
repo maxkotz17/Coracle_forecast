@@ -1,3 +1,4 @@
+import sys
 import numpy as np
 import pandas as pd
 
@@ -9,6 +10,8 @@ import pandas as pd
 #calendar month (1985-2024; 26 + survey_clim_dhw.csv), i.e. no year-specific information.
 #95% intervals by resampling sites (surveys at a site are not independent).
 #Run locally on 26_survey_forecast_dhw.py allpop output.
+#Optional argument "regional": DHW slope from the regional impact models (07; one DHW slope per region, by
+#Ecoregion_Name via region_map.csv), global model elsewhere; outputs get the suffix "_regional".
 
 rng=np.random.default_rng(1)
 nboot=500
@@ -18,6 +21,19 @@ S=pd.read_csv(D + "surveys_allpop.csv",low_memory=False).merge(pd.read_csv(D + "
 F=pd.read_parquet(D + "survey_forecast_dhw_allpop.parquet")
 b=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
 S["slope"]=b["DHW"]+b["DHW:abs_lat"]*S.Latitude_Degrees.abs()
+impact=sys.argv[1] if len(sys.argv)>1 else "global"
+suffix="" if impact=="global" else "_" + impact
+if impact=="regional":
+	rmap=pd.read_csv("model_outputs/region_map.csv").drop_duplicates("Ecoregion_Name").set_index("Ecoregion_Name").region
+	rb={}
+	for r in rmap.unique():
+		try:
+			rb[r]=pd.read_csv("model_outputs/regional_" + r + "_coefs.csv",index_col=0).x["DHW"]
+		except FileNotFoundError:
+			pass
+	rs=S.Ecoregion_Name.map(rmap).map(rb)
+	print("Surveys with a regional slope: " + str(rs.notna().sum()) + " of " + str(len(S)))
+	S["slope"]=rs.fillna(S.slope)
 S["y"]=S.Percent_Bleached>=thr
 t=pd.PeriodIndex.from_fields(year=S.Date_Year,month=S.Date_Month,freq="M")
 windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
@@ -67,7 +83,7 @@ for (k,l),v in point.items():
 	rows.append(dict(stratum=k,lead=l,n=int(strata[k].sum()),n_bleached=int(S.y.values[strata[k]].sum()),
 		auc=v,auc_lo=np.quantile(boot[(k,l)],0.025),auc_hi=np.quantile(boot[(k,l)],0.975)))
 R=pd.DataFrame(rows)
-R.to_csv("model_outputs/bleaching_roc_pooled.csv",index=False)
+R.to_csv("model_outputs/bleaching_roc_pooled" + suffix + ".csv",index=False)
 print(R.round(3).to_string(index=False))
 
 #Within-group ROC, separating the temporal and spatial parts of the pooled skill:
@@ -97,7 +113,7 @@ for kind,col in [("within regions","region"),("within years","Date_Year")]:
 	rows.append(pd.DataFrame({"kind":kind,"lead":range(-1,8),"auc":point,"auc_lo":np.nanquantile(B,0.025,axis=0),
 		"auc_hi":np.nanquantile(B,0.975,axis=0),"n_groups":len(groups),"n":sum(len(g) for g in groups)}))
 W=pd.concat(rows,ignore_index=True)
-W.to_csv("model_outputs/bleaching_roc_within_groups.csv",index=False)
+W.to_csv("model_outputs/bleaching_roc_within_groups" + suffix + ".csv",index=False)
 print(W.round(3).to_string(index=False))
 print("Lead 1 minus observed DHW (paired, resampling sites):")
 print(pd.DataFrame(diffs).round(3).to_string(index=False))
@@ -119,5 +135,5 @@ for k,g in S.groupby("region"):
 	rows.append(pd.DataFrame({"region":k,"lead":range(-1,8),"auc":point,"auc_lo":np.nanquantile(B,0.025,axis=0),
 		"auc_hi":np.nanquantile(B,0.975,axis=0),"n":len(idx),"n_bleached":int(S.y.values[idx].sum())}))
 Rg=pd.concat(rows,ignore_index=True)
-Rg.to_csv("model_outputs/bleaching_roc_by_region.csv",index=False)
+Rg.to_csv("model_outputs/bleaching_roc_by_region" + suffix + ".csv",index=False)
 print(Rg[Rg.lead.isin([-1,0,1,4,7])].pivot(index="region",columns="lead",values="auc").round(3))

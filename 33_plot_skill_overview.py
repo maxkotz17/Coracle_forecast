@@ -1,3 +1,4 @@
+import sys
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -29,8 +30,10 @@ A=pd.read_csv(D + "skill_regional_pct.csv")
 A=A[(A.region=="Global")&(A.threshold==4)]
 Rd=pd.read_csv(D + "dhw_roc.csv")
 Rd=Rd[Rd.threshold==4]
-Bp=pd.read_csv("model_outputs/bleaching_roc_pooled.csv")
-Br=pd.read_csv("model_outputs/bleaching_roc_by_region.csv")
+#Optional argument "regional": d, e with the regional impact models (31_bleaching_roc_pooled.py regional)
+suffix="_" + sys.argv[1] if len(sys.argv)>1 else ""
+Bp=pd.read_csv("model_outputs/bleaching_roc_pooled" + suffix + ".csv")
+Br=pd.read_csv("model_outputs/bleaching_roc_by_region" + suffix + ".csv")
 
 leads=np.arange(1,8)
 #x position of the observed-DHW benchmark in d, e
@@ -146,8 +149,10 @@ axa.spines[["top","right"]].set_visible(False)
 axa.grid(axis="y",color="0.92",lw=0.5)
 for i,ax in enumerate([axa,axb,axc,axd,axe]):
 	ax.text(-0.02 if i>0 else -0.01,1.04,"abcde"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-fig.savefig("figs/skill_overview.png",dpi=300)
-print("Saved figs/skill_overview.png")
+fig.savefig("figs/skill_overview" + suffix + ".png",dpi=300)
+print("Saved figs/skill_overview" + suffix + ".png")
+if suffix:
+	sys.exit()
 
 #SI: DHW ROC area per El Nino event
 ecol={"El Nino 1997/98":"#2a78d6","El Nino 2009/10":"#6250d6","El Nino 2015/16":"#eb6834","El Nino 2023/24":"#e87ba4","non-El Nino":"0.5"}
