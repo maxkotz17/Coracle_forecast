@@ -18,64 +18,74 @@ import os
 #       risk is from how many locations are at risk, shown in a, b)
 #Run locally on 20_exceedance_curves.py and 19_pixels_aggregate.py output.
 #Usage: python 21_plot_exceedance_FAFR.py <tag_leads, e.g. 2026-10_dGMT2025_coraltemp_leads2-7>
+#The panel functions are also used by 35_plot_exceedance_FAFR_regions.py.
 
-tag=sys.argv[1]
-E=pd.read_csv("data/exceedance_curves_pixels_" + tag + ".csv")
-M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + ".csv")
 far_thresholds=np.round(np.arange(0,1.0001,0.01),2)
 regions=["Global","Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific"]
 col_scen={"fact":"#d62728","cf":"black"}
 lab_scen={"fact":"Forecast","cf":"Counterfactual forecast"}
 col_thr={0:"#2a78d6",1:"#eb6834"}
-os.makedirs("figs",exist_ok=True)
+variables=[("DHW","Peak DHW (°C-weeks)",[4,8]),("Bleaching","Peak heat-driven bleaching (% of colonies)",[10,20])]
 
-for reg in regions:
-	fig,axs=plt.subplots(2,2,figsize=(WIDTH,5.8))
-	for j,(var,xlabel,thresholds,unit) in enumerate([("DHW","Peak DHW (°C-weeks)",[4,8],""),
-			("Bleaching","Peak heat-driven bleaching (% of colonies)",[10,20],"%")]):
-		#Exceedance curves
-		ax=axs[0,j]
-		for scen in ["cf","fact"]:
-			d=E[(E.region==reg)&(E.variable==var)&(E.scenario==scen)].sort_values("level")
-			if scen=="cf":
-				ax.fill_between(d.level,d.p975,d.p99,color="0.85",lw=0)
-			ax.fill_between(d.level,d.p025,d.p975,color=col_scen[scen],alpha=0.2 if scen=="fact" else 0.25,lw=0)
-			ax.plot(d.level,d["median"],color=col_scen[scen],lw=2,label=lab_scen[scen])
-		ax.set_xlim(d.level.min(),d.level.max())
-		ax.set_xlabel(xlabel,fontsize=7)
+def exceedance_panel(ax,E,reg,var,lw=2):
+	"""% of locations exceeding each level: forecast and counterfactual median, 95% range and the
+	counterfactual's 99th percentile."""
+	for scen in ["cf","fact"]:
+		d=E[(E.region==reg)&(E.variable==var)&(E.scenario==scen)].sort_values("level")
+		if scen=="cf":
+			ax.fill_between(d.level,d.p975,d.p99,color="0.85",lw=0)
+		ax.fill_between(d.level,d.p025,d.p975,color=col_scen[scen],alpha=0.2 if scen=="fact" else 0.25,lw=0)
+		ax.plot(d.level,d["median"],color=col_scen[scen],lw=lw,label=lab_scen[scen])
+	ax.set_xlim(d.level.min(),d.level.max())
 
-		#FAFR curves
-		ax=axs[1,j]
-		ys=[]
-		for i,t in enumerate(thresholds):
-			k=var + str(t)
-			s=M if reg=="Global" else M[M.region==reg]
-			fafr=s.loc[s["exposed_" + k + "_fact"],"FAFR_" + k].values
-			n=len(fafr)
-			pct=np.array([100*(fafr>=x).sum()/max(n,1) for x in far_thresholds])
-			label=(("DHW ≥ " + str(t)) if var=="DHW" else ("Bleaching ≥ " + str(t) + "%")) + " (n=" + format(n,",") + ")"
-			ax.plot(far_thresholds,pct,color=col_thr[i],lw=2,label=label)
-			ys.append(pct[np.isclose(far_thresholds,0.5)][0])
-			ax.plot(0.5,ys[-1],"o",color=col_thr[i],ms=5,mec="white",mew=1)
-		#FAFR>0.5 values: label above the point for the higher curve, below for the lower
-		for i,y in enumerate(ys):
-			above=y>=max(ys) if i==0 else y>ys[0]
-			ax.annotate(str(round(y)) + "%",(0.5,y),xytext=(6,4 if above else -11),textcoords="offset points",fontsize=7,color="0.2")
-		ax.axvline(0.5,color="0.8",lw=0.6,ls=":",zorder=0)
-		ax.set_xlim(0,1)
-		ax.set_xlabel("Fraction of attributable forecast risk threshold",fontsize=7)
-		ax.legend(fontsize=7,frameon=False,loc="best")
-	for i,ax in enumerate(axs.ravel()):
-		ax.set_ylim(0,100)
-		ax.grid(axis="y",color="0.92",lw=0.5)
-		ax.spines[["top","right"]].set_visible(False)
-		ax.tick_params(labelsize=7)
-		ax.text(-0.02,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
-	axs[0,0].set_ylabel("Reef locations exceeding level (%)",fontsize=7)
-	axs[1,0].set_ylabel("Exposed reef locations at or above threshold (%)",fontsize=7)
-	h,l=axs[0,0].get_legend_handles_labels()
-	fig.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="upper center",ncol=2)
-	fig.tight_layout(rect=(0,0,1,0.96))
-	fig.savefig("figs/exceedance_FAFR_" + reg + "_pixels_" + tag + ".png",dpi=300)
-	plt.close(fig)
-print("Saved figs/exceedance_FAFR_<region>_pixels_" + tag + ".png for " + ", ".join(regions))
+def fafr_panel(ax,M,reg,var,thresholds,lw=2,fontsize=7,min_n=10):
+	"""% of exposed locations with FAFR at or above each threshold; value at FAFR 0.5 marked and labelled.
+	Thresholds with fewer than min_n exposed locations are listed in the legend but not drawn."""
+	ys=[]
+	for i,t in enumerate(thresholds):
+		k=var + str(t)
+		s=M if reg=="Global" else M[M.region==reg]
+		fafr=s.loc[s["exposed_" + k + "_fact"],"FAFR_" + k].values
+		n=len(fafr)
+		label=(("DHW ≥ " + str(t)) if var=="DHW" else ("Bleaching ≥ " + str(t) + "%")) + " (n=" + format(n,",") + ")"
+		if n<min_n:
+			ax.plot([],[],color=col_thr[i],lw=lw,label=label)
+			continue
+		pct=np.array([100*(fafr>=x).sum()/n for x in far_thresholds])
+		ax.plot(far_thresholds,pct,color=col_thr[i],lw=lw,label=label)
+		ys.append(pct[np.isclose(far_thresholds,0.5)][0])
+		ax.plot(0.5,ys[-1],"o",color=col_thr[i],ms=5 if lw>=2 else 3.5,mec="white",mew=1 if lw>=2 else 0.6)
+	#FAFR>0.5 values: label above the point for the higher curve, below for the lower
+	for i,y in enumerate(ys):
+		above=y>=max(ys) if i==0 else y>ys[0]
+		ax.annotate(str(round(y)) + "%",(0.5,y),xytext=(6,4 if above else -11) if fontsize>=7 else (4,3 if above else -8),textcoords="offset points",fontsize=fontsize,color="0.2")
+	ax.axvline(0.5,color="0.8",lw=0.6,ls=":",zorder=0)
+	ax.set_xlim(0,1)
+
+if __name__=="__main__":
+	tag=sys.argv[1]
+	E=pd.read_csv("data/exceedance_curves_pixels_" + tag + ".csv")
+	M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + ".csv")
+	os.makedirs("figs",exist_ok=True)
+	for reg in regions:
+		fig,axs=plt.subplots(2,2,figsize=(WIDTH,5.8))
+		for j,(var,xlabel,thresholds) in enumerate(variables):
+			exceedance_panel(axs[0,j],E,reg,var)
+			axs[0,j].set_xlabel(xlabel,fontsize=7)
+			fafr_panel(axs[1,j],M,reg,var,thresholds)
+			axs[1,j].set_xlabel("Fraction of attributable forecast risk threshold",fontsize=7)
+			axs[1,j].legend(fontsize=7,frameon=False,loc="best")
+		for i,ax in enumerate(axs.ravel()):
+			ax.set_ylim(0,100)
+			ax.grid(axis="y",color="0.92",lw=0.5)
+			ax.spines[["top","right"]].set_visible(False)
+			ax.tick_params(labelsize=7)
+			ax.text(-0.02,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
+		axs[0,0].set_ylabel("Reef locations exceeding level (%)",fontsize=7)
+		axs[1,0].set_ylabel("Exposed reef locations at or above threshold (%)",fontsize=7)
+		h,l=axs[0,0].get_legend_handles_labels()
+		fig.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="upper center",ncol=2)
+		fig.tight_layout(rect=(0,0,1,0.96))
+		fig.savefig("figs/exceedance_FAFR_" + reg + "_pixels_" + tag + ".png",dpi=300)
+		plt.close(fig)
+	print("Saved figs/exceedance_FAFR_<region>_pixels_" + tag + ".png for " + ", ".join(regions))

@@ -55,6 +55,7 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 32_dhw_roc.py | HPC | ROC area of forecast DHW exceedance (from 23's probability histograms) per lead/stratum vs climatology; global % of cells per init |
 | 33_plot_skill_overview.py | local | Main skill figure: a global % cells DHW>=4 obs vs forecasts by lead; b anomaly corr (persistence ends at lead 3: 84-day window holds no observed heat); c DHW ROC all / El Niño / non-El Niño (per event: figs/dhw_roc_events.png); d pooled and e per-region bleaching ROC; climatology = dashed lines |
 | 34_plot_regional_impact_SI.py | local | SI figure on regional impact models: a-f impact curves (10), g-h R² and DHW coefficient by lead (as 28 a-b), i per-region bleaching ROC with regional models (31 regional). Shared panels in `skillplots.py` |
+| 35_plot_exceedance_FAFR_regions.py | local | SI: exceedance curves and FAFR curves for all 9 non-global regions (incl. Red Sea, Eastern Indo-Pacific, "Other reefs"), DHW \| bleaching pairs, 2 regions per row; panel functions from 21 (global version = main text) |
 | 29_bleaching_case_studies.py → 30_plot_bleaching_case_studies.py | local | Bleaching case studies (all population surveys): ROC area, hit rate, FAR for >=10% bleaching, observed vs forecast DHW by lead |
 
 `submission_scripts/run_forecast_sites.sh <init> [dGMT end year]` runs 05→06→08→09 at the sites.
