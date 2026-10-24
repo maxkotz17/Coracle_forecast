@@ -7,6 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.collections import LineCollection
+from skillplots import leads,roc_panel,region_roc_series
 apply_figstyle()
 
 #Main "forecast system skill" figure (run locally on copies of the skill outputs in data/skill/ and model_outputs/):
@@ -35,9 +36,6 @@ suffix="_" + sys.argv[1] if len(sys.argv)>1 else ""
 Bp=pd.read_csv("model_outputs/bleaching_roc_pooled" + suffix + ".csv")
 Br=pd.read_csv("model_outputs/bleaching_roc_by_region" + suffix + ".csv")
 
-leads=np.arange(1,8)
-#x position of the observed-DHW benchmark in d, e
-xo=-0.6
 
 fig=plt.figure(figsize=(WIDTH,7.6))
 gs=gridspec.GridSpec(3,2,figure=fig,height_ratios=[1.0,1,1],hspace=0.42,wspace=0.28,left=0.08,right=0.93,top=0.97,bottom=0.07)
@@ -84,29 +82,6 @@ axb.set_ylabel("Anomaly correlation (% cells DHW ≥ 4)")
 axb.set_ylim(0,1.02)
 axb.legend(frameon=False,loc="lower left")
 
-def roc_panel(ax,series,ylabel,with_obs=True):
-	"""series: list of (label, colour, clim AUC, obs (auc,lo,hi) or None, leads DataFrame with auc/lo/hi).
-	Climatological reference as a dashed line; observed points offset slightly per series so they do not overlap."""
-	n=len(series)
-	for j,(lab,col,clim,obs,d) in enumerate(series):
-		dx=(j-(n-1)/2)*0.12
-		ax.axhline(clim,color=col,lw=0.8,ls="--",zorder=0)
-		if obs is not None:
-			ax.errorbar([xo+dx],[obs[0]],yerr=[[obs[0]-obs[1]],[obs[2]-obs[0]]],fmt="o",color=col,ms=3,elinewidth=0.9)
-		ax.fill_between(leads,d.auc_lo,d.auc_hi,color=col,alpha=0.1,lw=0)
-		ax.plot(leads,d.auc,color=col,lw=1.3,marker="o",ms=2.5,label=lab)
-	ax.axhline(0.5,color="0.6",lw=0.6,ls=":")
-	if with_obs:
-		ax.axvline(0.2,color="0.85",lw=0.6)
-		ax.set_xticks([xo]+list(leads))
-		ax.set_xticklabels(["Obs."]+[str(l) for l in leads])
-		ax.set_xlim(xo-0.6,7.4)
-	else:
-		ax.set_xticks(leads)
-		ax.set_xlim(0.6,7.4)
-	ax.set_xlabel("Forecast lead month")
-	ax.set_ylabel(ylabel)
-
 #### c: DHW ROC area pooled (all / El Nino / non-El Nino, as d) ####
 def dhw_series(strata,col,lab):
 	series=[]
@@ -130,15 +105,7 @@ axd.set_ylim(0.48,0.83)
 axd.legend(frameon=False,loc="upper center",ncol=3,bbox_to_anchor=(0.55,1.02))
 
 #### e: bleaching ROC area per region ####
-regions=["Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific"]
-rlab={"Caribbean":"Caribbean","East_Africa":"East Africa","Coral_Triangle_S":"S. Coral Triangle",
-	"Coral_Triangle_NE":"N. & E. Coral Triangle","GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific"}
-rcol=dict(zip(regions,["#2a78d6","#1baf7a","#eb6834","#eda100","#e87ba4","#6250d6"]))
-series=[]
-for k in regions:
-	d=Br[Br.region==k].set_index("lead")
-	series.append((rlab[k],rcol[k],d.loc[-1,"auc"],tuple(d.loc[0,["auc","auc_lo","auc_hi"]]),d.loc[1:7]))
-roc_panel(axe,series,"ROC area (bleaching ≥ 10%)")
+roc_panel(axe,region_roc_series(Br),"ROC area (bleaching ≥ 10%)")
 axe.set_ylim(0.3,1.0)
 axe.legend(frameon=False,loc="upper center",ncol=3,fontsize=6,columnspacing=0.8,handlelength=1.5,bbox_to_anchor=(0.55,1.02))
 

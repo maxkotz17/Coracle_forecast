@@ -5,6 +5,7 @@ from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
+from skillplots import r2_panels
 apply_figstyle()
 
 #Bleaching validation of the forecasts, observed CoralTemp DHW (left) vs forecast DHW by lead month:
@@ -18,27 +19,15 @@ apply_figstyle()
 # c, d: dashed lines = climatological reference (site x calendar-month mean DHW, no year-specific
 #    information) per stratum; grey dotted = 0.5 (no skill)
 
-R=pd.read_csv("model_outputs/bleaching_r2_forecast.csv").set_index("dhw")
-order=["obs_cell"] + ["lead" + str(l) for l in range(1,8)]
-R=R.loc[order]
 C=pd.read_csv("model_outputs/bleaching_roc_pooled.csv")
 W=pd.read_csv("model_outputs/bleaching_roc_within_groups.csv")
 #Gap between the observed benchmark and the forecast leads
 xpos=np.array([-0.6]+list(range(1,8)),dtype=float)
-labels=["Observed"] + [str(l) for l in range(1,8)]
+labels=["Obs."] + [str(l) for l in range(1,8)]
 
 fig,axs=plt.subplots(2,2,figsize=(WIDTH,4.8))
 axs=axs.ravel()
-col=["k"] + ["tab:red"]*7
-for i,(m,lo,hi,ylabel) in enumerate([("r2_within","r2_within_lo","r2_within_hi","Within R²"),
-		("slope_med_lat","slope_conley_lo","slope_conley_hi","DHW coefficient (% per °C-week)")]):
-	ax=axs[i]
-	ax.errorbar(xpos,R[m],yerr=[R[m]-R[lo],R[hi]-R[m]],fmt="none",ecolor=col,elinewidth=1.2,capsize=0)
-	ax.scatter(xpos,R[m],c=col,s=14,zorder=3)
-	#Observed value as a reference line across the forecast leads
-	ax.axhline(R.loc["obs_cell",m],color="0.6",lw=0.6,ls="--",zorder=0)
-	ax.set_ylabel(ylabel)
-	ax.set_ylim(bottom=0)
+r2_panels(axs[:2])
 
 #c: pooled ROC area by stratum
 ax=axs[2]
