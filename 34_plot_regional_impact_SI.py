@@ -24,7 +24,7 @@ r2_panels(axs[2,:2])
 roc_panel(axs[2,2],region_roc_series(Br),"ROC area (bleaching ≥ 10%)")
 axs[2,2].set_ylim(0.3,1.08)
 axs[2,2].legend(frameon=False,loc="upper center",ncol=2,fontsize=5.5,columnspacing=0.8,handlelength=1.5,
-	bbox_to_anchor=(0.5,1.04))
+	bbox_to_anchor=(0.62,1.04))
 for i,ax in enumerate(axs[2]):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
