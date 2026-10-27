@@ -1,6 +1,7 @@
 import sys
 import numpy as np
 import pandas as pd
+from skillplots import yesno_metrics
 
 #ROC area of heat-driven bleaching for surveys with >= 10% bleaching, pooled over all population-level
 #surveys (Coracle), using the global impact model with observed DHW (lead 0) or forecast DHW for the
@@ -16,6 +17,8 @@ import pandas as pd
 #without its own survey year (37_loyo_impact_model.R); outputs get the suffix "_loyo". Also writes
 #bleaching_binary_loyo.csv: hit rate, false alarm ratio and frequency bias of "predicted heat-driven bleaching >= 10%"
 #vs observed >= 10%, pooled per stratum, in-sample vs LOYO coefficients (slope-sensitive, unlike the ROC area).
+#Always (last, so earlier outputs are unaffected): yes/no scores incl. SEDI of "predicted heat-driven bleaching >= 10%"
+#per stratum and lead (bleaching_yesno[suffix].csv; 95% intervals by resampling sites), for 40_yesno_skill.py.
 
 rng=np.random.default_rng(1)
 nboot=500
@@ -171,3 +174,25 @@ if impact=="loyo":
 	Bn=pd.DataFrame(rows)
 	Bn.to_csv("model_outputs/bleaching_binary_loyo.csv",index=False)
 	print(Bn[Bn.lead.isin([0,1,4,7])].set_index(["stratum","lead","coefs"])[["hits","false_alarms","misses","hit_rate","false_alarm_ratio","freq_bias"]].sort_index().round(3).to_string())
+
+#Yes/no scores: predicted heat-driven bleaching >= thr vs observed >= thr, per stratum and lead (-1 climatology,
+#0 observed DHW); per-site contingency counts, sites resampled with the same weights for all strata and leads
+Wb=np.stack([np.bincount(rng.integers(0,len(usites),len(usites)),minlength=len(usites)) for i in range(nboot)]).astype(float)
+rows=[]
+for k,sel in strata.items():
+	yy=S.y.values[sel]
+	for l in range(-1,8):
+		p=M[sel,l+1]>=thr
+		cats=np.stack([p&yy,~p&yy,p&~yy,~p&~yy],axis=1).astype(float)
+		C=np.zeros((len(usites),4))
+		np.add.at(C,site_idx[sel],cats)
+		point=yesno_metrics(*C.sum(0))
+		Cb=Wb@C
+		boot=yesno_metrics(Cb[:,0],Cb[:,1],Cb[:,2],Cb[:,3])
+		for name,v in point.items():
+			rows.append(dict(stratum=k,lead=l,metric=name,value=float(v),lo=np.nanquantile(boot[name],0.025),
+				hi=np.nanquantile(boot[name],0.975)))
+Y=pd.DataFrame(rows)
+Y.to_csv("model_outputs/bleaching_yesno" + suffix + ".csv",index=False)
+print(Y[Y.lead.isin([-1,0,1,4,7])&Y.metric.isin(["hit_rate","false_alarm_ratio","freq_bias","sedi"])].pivot_table(
+	index=["metric","stratum"],columns="lead",values="value").round(3).to_string())

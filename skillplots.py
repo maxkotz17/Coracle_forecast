@@ -13,8 +13,9 @@ rlab={"Caribbean":"Caribbean","East_Africa":"East Africa","Coral_Triangle_S":"S.
 	"Coral_Triangle_NE":"N. & E. Coral Triangle","GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific"}
 rcol=dict(zip(regions,["#2a78d6","#1baf7a","#eb6834","#eda100","#e87ba4","#6250d6"]))
 
-def roc_panel(ax,series,ylabel,with_obs=True):
+def roc_panel(ax,series,ylabel,with_obs=True,ref=0.5):
 	"""series: list of (label, colour, clim AUC, obs (auc,lo,hi) or None, leads DataFrame with auc/lo/hi).
+	Also used for other scores (columns renamed to auc/auc_lo/auc_hi); ref = no-skill line.
 	Climatological reference as a dashed line; observed points offset slightly per series so they do not overlap."""
 	n=len(series)
 	for j,(lab,col,clim,obs,d) in enumerate(series):
@@ -24,7 +25,9 @@ def roc_panel(ax,series,ylabel,with_obs=True):
 			ax.errorbar([xo+dx],[obs[0]],yerr=[[obs[0]-obs[1]],[obs[2]-obs[0]]],fmt="o",color=col,ms=3,elinewidth=0.9)
 		ax.fill_between(leads,d.auc_lo,d.auc_hi,color=col,alpha=0.1,lw=0)
 		ax.plot(leads,d.auc,color=col,lw=1.3,marker="o",ms=2.5,label=lab)
-	ax.axhline(0.5,color="0.6",lw=0.6,ls=":")
+	#No-skill / unbiased reference (None: none)
+	if ref is not None:
+		ax.axhline(ref,color="0.6",lw=0.6,ls=":")
 	if with_obs:
 		ax.axvline(0.2,color="0.85",lw=0.6)
 		ax.set_xticks([xo]+list(leads))
@@ -63,3 +66,15 @@ def r2_panels(axs):
 		ax.set_xticklabels(["Obs."] + [str(l) for l in leads])
 		ax.set_xlim(xo-0.6,7.4)
 		ax.set_xlabel("Forecast lead month")
+
+def yesno_metrics(h,m,fa,cn):
+	"""Yes/no verification scores from contingency counts (scalars or arrays): hit rate H, false alarm ratio,
+	false alarm rate F, frequency bias, Peirce skill score (H - F) and the Symmetric Extremal Dependence Index
+	(SEDI; Ferro and Stephenson 2011), undefined where H or F is 0 or 1."""
+	with np.errstate(divide="ignore",invalid="ignore"):
+		H=h/(h+m)
+		F=fa/(fa+cn)
+		lH,lF,l1H,l1F=np.log(H),np.log(F),np.log(1-H),np.log(1-F)
+		sedi=(lF-lH-l1F+l1H)/(lF+lH+l1F+l1H)
+		return {"hit_rate":H,"false_alarm_ratio":fa/(h+fa),"false_alarm_rate":F,"freq_bias":(h+fa)/(h+m),
+			"peirce":H-F,"sedi":np.where(np.isfinite(sedi),sedi,np.nan)}
