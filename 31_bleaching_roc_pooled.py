@@ -18,7 +18,8 @@ from skillplots import yesno_metrics
 #bleaching_binary_loyo.csv: hit rate, false alarm ratio and frequency bias of "predicted heat-driven bleaching >= 10%"
 #vs observed >= 10%, pooled per stratum, in-sample vs LOYO coefficients (slope-sensitive, unlike the ROC area).
 #Always (last, so earlier outputs are unaffected): yes/no scores incl. SEDI of "predicted heat-driven bleaching >= 10%"
-#per stratum and lead (bleaching_yesno[suffix].csv; 95% intervals by resampling sites), for 40_yesno_skill.py.
+#per stratum and lead (bleaching_yesno[suffix].csv; 95% intervals by resampling sites), for 40_yesno_skill.py; and
+#year-resampled intervals for these and the pooled ROC area (*_yearboot.csv).
 
 rng=np.random.default_rng(1)
 nboot=500
@@ -176,23 +177,43 @@ if impact=="loyo":
 	print(Bn[Bn.lead.isin([0,1,4,7])].set_index(["stratum","lead","coefs"])[["hits","false_alarms","misses","hit_rate","false_alarm_ratio","freq_bias"]].sort_index().round(3).to_string())
 
 #Yes/no scores: predicted heat-driven bleaching >= thr vs observed >= thr, per stratum and lead (-1 climatology,
-#0 observed DHW); per-site contingency counts, sites resampled with the same weights for all strata and leads
-Wb=np.stack([np.bincount(rng.integers(0,len(usites),len(usites)),minlength=len(usites)) for i in range(nboot)]).astype(float)
-rows=[]
-for k,sel in strata.items():
-	yy=S.y.values[sel]
-	for l in range(-1,8):
-		p=M[sel,l+1]>=thr
-		cats=np.stack([p&yy,~p&yy,p&~yy,~p&~yy],axis=1).astype(float)
-		C=np.zeros((len(usites),4))
-		np.add.at(C,site_idx[sel],cats)
-		point=yesno_metrics(*C.sum(0))
-		Cb=Wb@C
-		boot=yesno_metrics(Cb[:,0],Cb[:,1],Cb[:,2],Cb[:,3])
-		for name,v in point.items():
-			rows.append(dict(stratum=k,lead=l,metric=name,value=float(v),lo=np.nanquantile(boot[name],0.025),
-				hi=np.nanquantile(boot[name],0.975)))
-Y=pd.DataFrame(rows)
+#0 observed DHW); per-unit contingency counts, units (sites, or survey years) resampled with the same weights for all
+#strata and leads
+def yesno_table(unit_idx,nunit):
+	Wb=np.stack([np.bincount(rng.integers(0,nunit,nunit),minlength=nunit) for i in range(nboot)]).astype(float)
+	rows=[]
+	for k,sel in strata.items():
+		yy=S.y.values[sel]
+		for l in range(-1,8):
+			p=M[sel,l+1]>=thr
+			cats=np.stack([p&yy,~p&yy,p&~yy,~p&~yy],axis=1).astype(float)
+			C=np.zeros((nunit,4))
+			np.add.at(C,unit_idx[sel],cats)
+			point=yesno_metrics(*C.sum(0))
+			Cb=Wb@C
+			boot=yesno_metrics(Cb[:,0],Cb[:,1],Cb[:,2],Cb[:,3])
+			for name,v in point.items():
+				rows.append(dict(stratum=k,lead=l,metric=name,value=float(v),lo=np.nanquantile(boot[name],0.025),
+					hi=np.nanquantile(boot[name],0.975)))
+	return pd.DataFrame(rows)
+Y=yesno_table(site_idx,len(usites))
 Y.to_csv("model_outputs/bleaching_yesno" + suffix + ".csv",index=False)
 print(Y[Y.lead.isin([-1,0,1,4,7])&Y.metric.isin(["hit_rate","false_alarm_ratio","freq_bias","sedi"])].pivot_table(
 	index=["metric","stratum"],columns="lead",values="value").round(3).to_string())
+
+#Alternative intervals resampling survey YEARS (surveys in the same year share the heat signal, so years rather than
+#sites are the independent units for temporal skill): yes/no scores and pooled ROC area ("_yearboot" outputs)
+uyears,year_idx=np.unique(S.Date_Year.values,return_inverse=True)
+Y=yesno_table(year_idx,len(uyears))
+Y.to_csv("model_outputs/bleaching_yesno" + suffix + "_yearboot.csv",index=False)
+boot={(k,l):[] for k in strata for l in range(-1,8)}
+for i in range(nboot):
+	w=np.bincount(rng.integers(0,len(uyears),len(uyears)),minlength=len(uyears)).astype(float)[year_idx]
+	for k,sel in strata.items():
+		for l in range(-1,8):
+			boot[(k,l)].append(auc(M[sel,l+1],S.y.values[sel],w[sel]))
+R=R.assign(auc_lo=[np.nanquantile(boot[(k,l)],0.025) for k,l in zip(R.stratum,R.lead)],
+	auc_hi=[np.nanquantile(boot[(k,l)],0.975) for k,l in zip(R.stratum,R.lead)])
+R.to_csv("model_outputs/bleaching_roc_pooled" + suffix + "_yearboot.csv",index=False)
+print("Year-resampled intervals: pooled ROC area")
+print(R[R.lead.isin([0,1,4,7])].round(3).to_string(index=False))

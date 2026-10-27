@@ -19,7 +19,8 @@ apply_figstyle()
 #as used for marine heatwave forecasts by Jacox et al. 2022), hit rate, false alarm ratio, frequency bias.
 #Significance (hollow markers = not significant): DHW, paired bootstrap of SEDI(forecast) - SEDI(climatology);
 #bleaching, SEDI > 0 (the climatological bleaching prediction never reaches 10%, so its SEDI is undefined).
-#Optional argument "loyo": bleaching row from the leave-one-year-out impact-model fits (31 loyo) -> yesno_skill_loyo.png.
+#Optional argument (output suffix): "loyo", bleaching row from the leave-one-year-out impact-model fits (31 loyo);
+#"yearboot" / "loyo_yearboot", bleaching intervals from resampling survey years instead of sites (31 *_yearboot).
 #Run locally.
 
 D="data/skill/"
@@ -122,7 +123,7 @@ for i,ax in enumerate(axs.ravel()):
 	ax.yaxis.label.set_size(7)
 	ax.text(-0.02,1.04,"abcdefghij"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 axs[0,0].set_ylim(0.85,1.0)
-axs[1,0].set_ylim(0.5,0.8)
+axs[1,0].set_ylim((0.45,0.85) if "yearboot" in suffix else (0.5,0.8))
 for ax in axs[:,1]:
 	ax.set_ylim(-0.1,1.0)
 for ax in list(axs[:,2])+list(axs[:,3]):
