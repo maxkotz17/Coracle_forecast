@@ -19,7 +19,9 @@ from skillplots import yesno_metrics
 #vs observed >= 10%, pooled per stratum, in-sample vs LOYO coefficients (slope-sensitive, unlike the ROC area).
 #Always (last, so earlier outputs are unaffected): yes/no scores incl. SEDI of "predicted heat-driven bleaching >= 10%"
 #per stratum and lead (bleaching_yesno[suffix].csv; 95% intervals by resampling sites), for 40_yesno_skill.py; and
-#year-resampled intervals for these and the pooled ROC area (*_yearboot.csv).
+#year-resampled intervals for these and the pooled ROC area (*_yearboot.csv). Pooled ROC outputs also give the paired
+#forecast-minus-climatology ROC interval (diff_lo, diff_hi). Per region (Fig. 1e regions and all surveys): ROC area
+#(with paired difference) and yes/no scores, site- and year-resampled (bleaching_scores_by_region[suffix][_yearboot].csv).
 
 rng=np.random.default_rng(1)
 nboot=500
@@ -98,9 +100,16 @@ for i in range(nboot):
 	for k,sel in strata.items():
 		for l in range(-1,8):
 			boot[(k,l)].append(auc(M[sel,l+1],S.y.values[sel],w[sel]))
+def paired_diff(boot,k,l):
+	"""95% interval of ROC(lead l) - ROC(climatology) over the same bootstrap resamples (NaN for climatology itself)."""
+	if l==-1:
+		return np.nan,np.nan
+	d=np.array(boot[(k,l)])-np.array(boot[(k,-1)])
+	return np.nanquantile(d,0.025),np.nanquantile(d,0.975)
 for (k,l),v in point.items():
+	dlo,dhi=paired_diff(boot,k,l)
 	rows.append(dict(stratum=k,lead=l,n=int(strata[k].sum()),n_bleached=int(S.y.values[strata[k]].sum()),
-		auc=v,auc_lo=np.quantile(boot[(k,l)],0.025),auc_hi=np.quantile(boot[(k,l)],0.975)))
+		auc=v,auc_lo=np.quantile(boot[(k,l)],0.025),auc_hi=np.quantile(boot[(k,l)],0.975),diff_lo=dlo,diff_hi=dhi))
 R=pd.DataFrame(rows)
 R.to_csv("model_outputs/bleaching_roc_pooled" + suffix + ".csv",index=False)
 print(R.round(3).to_string(index=False))
@@ -213,7 +222,52 @@ for i in range(nboot):
 		for l in range(-1,8):
 			boot[(k,l)].append(auc(M[sel,l+1],S.y.values[sel],w[sel]))
 R=R.assign(auc_lo=[np.nanquantile(boot[(k,l)],0.025) for k,l in zip(R.stratum,R.lead)],
-	auc_hi=[np.nanquantile(boot[(k,l)],0.975) for k,l in zip(R.stratum,R.lead)])
+	auc_hi=[np.nanquantile(boot[(k,l)],0.975) for k,l in zip(R.stratum,R.lead)],
+	diff_lo=[paired_diff(boot,k,l)[0] for k,l in zip(R.stratum,R.lead)],
+	diff_hi=[paired_diff(boot,k,l)[1] for k,l in zip(R.stratum,R.lead)])
 R.to_csv("model_outputs/bleaching_roc_pooled" + suffix + "_yearboot.csv",index=False)
 print("Year-resampled intervals: pooled ROC area")
 print(R[R.lead.isin([0,1,4,7])].round(3).to_string(index=False))
+
+#Per region (Fig. 1e regions, and all surveys): ROC area with paired forecast-minus-climatology interval, and yes/no
+#scores; units (sites or survey years) resampled with the same weights for all regions, leads and climatology
+def auc_fast(inv,nu,yy,w):
+	"""Weighted ROC area from tie-group indices inv (scores ranked into nu groups); ties count half."""
+	p=np.bincount(inv,weights=w*yy,minlength=nu)
+	n=np.bincount(inv,weights=w*(~yy),minlength=nu)
+	nb=np.cumsum(n)-n
+	return (p*(nb+0.5*n)).sum()/(p.sum()*n.sum())
+
+from skillplots import regions as fig_regions
+groups={"All":np.ones(len(S),bool)}
+for r in fig_regions:
+	sel=(S.region==r).values
+	if S.y.values[sel].sum()>=10 and (~S.y.values[sel]).sum()>=10:
+		groups[r]=sel
+for unit,(uidx,nunit) in [("",(site_idx,len(usites))),("_yearboot",(year_idx,len(uyears)))]:
+	Wu=np.stack([np.bincount(rng.integers(0,nunit,nunit),minlength=nunit) for i in range(nboot)]).astype(float)
+	rows=[]
+	for g,sel in groups.items():
+		yy=S.y.values[sel]
+		rk={l:np.unique(M[sel,l+1],return_inverse=True) for l in range(-1,8)}
+		pt={l:auc_fast(rk[l][1],len(rk[l][0]),yy,np.ones(sel.sum())) for l in range(-1,8)}
+		bt={l:np.array([auc_fast(rk[l][1],len(rk[l][0]),yy,Wu[i][uidx[sel]]) for i in range(nboot)]) for l in range(-1,8)}
+		for l in range(-1,8):
+			d=bt[l]-bt[-1]
+			rows.append(dict(group=g,lead=l,metric="roc",value=pt[l],lo=np.nanquantile(bt[l],0.025),hi=np.nanquantile(bt[l],0.975),
+				diff_lo=np.nanquantile(d,0.025) if l>-1 else np.nan,diff_hi=np.nanquantile(d,0.975) if l>-1 else np.nan,
+				n=int(sel.sum()),n_bleached=int(yy.sum())))
+			p=M[sel,l+1]>=thr
+			cats=np.stack([p&yy,~p&yy,p&~yy,~p&~yy],axis=1).astype(float)
+			C=np.zeros((nunit,4))
+			np.add.at(C,uidx[sel],cats)
+			point=yesno_metrics(*C.sum(0))
+			Cb=Wu@C
+			boot_m=yesno_metrics(Cb[:,0],Cb[:,1],Cb[:,2],Cb[:,3])
+			for name,v in point.items():
+				rows.append(dict(group=g,lead=l,metric=name,value=float(v),lo=np.nanquantile(boot_m[name],0.025),
+					hi=np.nanquantile(boot_m[name],0.975),n=int(sel.sum()),n_bleached=int(yy.sum())))
+	Q=pd.DataFrame(rows)
+	Q.to_csv("model_outputs/bleaching_scores_by_region" + suffix + unit + ".csv",index=False)
+	print("Per region" + unit + ": ROC and SEDI")
+	print(Q[Q.lead.isin([-1,0,1,4,7])&Q.metric.isin(["roc","sedi"])].pivot_table(index=["metric","group"],columns="lead",values="value").round(3).to_string())
