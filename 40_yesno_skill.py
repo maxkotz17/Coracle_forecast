@@ -1,4 +1,5 @@
 import glob
+import sys
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -18,6 +19,7 @@ apply_figstyle()
 #as used for marine heatwave forecasts by Jacox et al. 2022), hit rate, false alarm ratio, frequency bias.
 #Significance (hollow markers = not significant): DHW, paired bootstrap of SEDI(forecast) - SEDI(climatology);
 #bleaching, SEDI > 0 (the climatological bleaching prediction never reaches 10%, so its SEDI is undefined).
+#Optional argument "loyo": bleaching row from the leave-one-year-out impact-model fits (31 loyo) -> yesno_skill_loyo.png.
 #Run locally.
 
 D="data/skill/"
@@ -66,8 +68,9 @@ print(Yd[(Yd.lead.isin([1,4,7]))&Yd.metric.isin(["hit_rate","false_alarm_ratio",
 #### Figure: rows DHW / bleaching, columns ROC area, SEDI, hit rate, false alarm ratio, frequency bias ####
 Rd=pd.read_csv(D + "dhw_roc.csv")
 Rd=Rd[Rd.threshold==4]
-Rb=pd.read_csv("model_outputs/bleaching_roc_pooled.csv")
-Yb=pd.read_csv("model_outputs/bleaching_yesno.csv")
+suffix="_" + sys.argv[1] if len(sys.argv)>1 else ""
+Rb=pd.read_csv("model_outputs/bleaching_roc_pooled" + suffix + ".csv")
+Yb=pd.read_csv("model_outputs/bleaching_yesno" + suffix + ".csv")
 strata=["All","El Nino","non-El Nino"]
 scol={"All":"k","El Nino":"#eb6834","non-El Nino":"#1baf7a"}
 slab={"All":"All","El Nino":"El Niño","non-El Nino":"Non-El Niño"}
@@ -133,5 +136,5 @@ h.append(plt.Line2D([],[],color="0.4",lw=0.8,ls="--"))
 l.append("Climatology")
 fig.legend(h,l,loc="upper center",ncol=4,frameon=False,fontsize=7)
 fig.tight_layout(rect=(0.035,0,1,0.95),w_pad=0.6)
-fig.savefig("figs/yesno_skill.png",dpi=300)
-print("Saved figs/yesno_skill.png")
+fig.savefig("figs/yesno_skill" + suffix + ".png",dpi=300)
+print("Saved figs/yesno_skill" + suffix + ".png")
