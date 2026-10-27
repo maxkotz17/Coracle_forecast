@@ -1,0 +1,192 @@
+import numpy as np
+import pandas as pd
+import matplotlib
+from figstyle import WIDTH,LETTER,apply as apply_figstyle
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from skillplots import leads,yesno_metrics
+apply_figstyle()
+
+#EXPLORATORY: tuning the member-agreement level k of the yes/no bleaching forecast to correct its under-calling.
+#As in the forecast products (19_pixels_aggregate.py), predicted heat-driven bleaching is evaluated over N_REAL=1000
+#realisations, each one hindcast member (cycling over the 25 members) x one draw of the global impact-model
+#coefficients; a survey is forecast "yes" when >= k of realisations predict >= 10% bleaching (products: k = 0.5).
+#Lead 0 = observed DHW (realisations differ only in the coefficient draw).
+#Out of sample throughout:
+# - coefficients: leave-one-year-out fits (37; each survey uses the fit without its own year), drawn with the full-fit
+#   Conley covariance (the LOYO covariances are not stored)
+# - k: chosen per lead by leave-one-year-out so that frequency bias = 1 on the other years, then applied to the
+#   held-out year (the training years' predictions use fits that include the held-out year; minor leakage via the
+#   coefficients only)
+#Compared rules: ensemble mean of slope x DHW >= 10% (central LOYO coefficients; the rule of 31/40), >= 50% of
+#realisations (product rule), tuned k. Scores (SEDI reported; hit rate, false alarm ratio, frequency bias) for all /
+#El Nino / non-El Nino surveys; 95% intervals by resampling survey years (k held fixed, so tuning uncertainty is not
+#included). Writes only new files: model_outputs/bleaching_agreement_*.csv, figs/bleaching_agreement_tuning.png.
+#Run locally.
+
+N_REAL=1000
+thr=10
+nboot=500
+rng=np.random.default_rng(1)
+D="data/bleach_validation/"
+S=pd.read_csv(D + "surveys_allpop.csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw.csv"),on="survey")
+F=pd.read_parquet(D + "survey_forecast_dhw_allpop.parquet")
+#Member DHW per survey and lead: surveys x leads x 25 members (sample of 31: all leads available)
+Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")
+S=S[S.survey.isin(Fm.dropna().index)&S.obs_cell.notna()&S.clim_dhw.notna()].reset_index(drop=True)
+Fm=Fm.loc[S.survey]
+nmem=25
+DHW={l:Fm[l].values for l in leads}
+DHW[0]=S.obs_cell.values[:,None]
+y=(S.Percent_Bleached>=thr).values
+t=pd.PeriodIndex.from_fields(year=S.Date_Year,month=S.Date_Month,freq="M")
+windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
+elnino=np.any([(t>=pd.Period(a,"M"))&(t<=pd.Period(b,"M")) for a,b in windows],axis=0)
+strata={"All":np.ones(len(S),bool),"El Nino":elnino,"non-El Nino":~elnino}
+print(len(S),"surveys,",y.sum(),"with >= 10% bleaching")
+
+#Coefficients: LOYO central values per survey year + shared draws from the Conley covariance
+L=pd.read_csv("model_outputs/global_linear_lat_coefs_loyo.csv").set_index("Date_Year")
+coefs=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
+vcov=pd.read_csv("model_outputs/global_linear_lat_vcov.csv",index_col=0).loc[coefs.index,coefs.index].values
+eps=rng.multivariate_normal(np.zeros(2),vcov,size=N_REAL)
+b0=S.Date_Year.map(L.b_DHW).values
+b1=S.Date_Year.map(L.b_DHW_abs_lat).values
+alat=S.Latitude_Degrees.abs().values
+slope_central=b0+b1*alat
+slope_real=(b0[:,None]+eps[None,:,0])+(b1[:,None]+eps[None,:,1])*alat[:,None]
+member_idx=np.arange(N_REAL)%nmem
+
+#Fraction of realisations predicting >= 10%, and the ensemble-mean score, per lead
+frac,emean={},{}
+for l in [0]+list(leads):
+	dhw=DHW[l][:,member_idx] if l>0 else DHW[0]
+	frac[l]=((slope_real*dhw)>=thr).mean(1)
+	emean[l]=slope_central*DHW[l].mean(1)
+
+#k grid: yes = frac >= k
+kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
+def freq_bias_curve(f,yy):
+	return np.array([(f>=k).sum() for k in kgrid])/yy.sum()
+
+#In-sample curves of the scores against k (for the figure), all surveys
+curves=[]
+for l in [0]+list(leads):
+	for k in kgrid:
+		p=frac[l]>=k
+		m=yesno_metrics((p&y).sum(),(~p&y).sum(),(p&~y).sum(),(~p&~y).sum())
+		curves.append(dict(lead=l,k=k,**{n:float(v) for n,v in m.items()}))
+curves=pd.DataFrame(curves)
+curves.to_csv("model_outputs/bleaching_agreement_curves.csv",index=False)
+
+#Leave-one-year-out choice of k (frequency bias closest to 1 on the other years)
+years=np.sort(S.Date_Year.unique())
+tuned=[]
+yes_tuned={}
+for l in [0]+list(leads):
+	yt=np.zeros(len(S),bool)
+	for yr in years:
+		tr=S.Date_Year.values!=yr
+		k=kgrid[np.argmin(np.abs(freq_bias_curve(frac[l][tr],y[tr])-1))]
+		yt[~tr]=frac[l][~tr]>=k
+		tuned.append(dict(lead=l,held_out_year=yr,k=k))
+	yes_tuned[l]=yt
+tuned=pd.DataFrame(tuned)
+#k from all years (reported for reference, e.g. for the products)
+kall=pd.DataFrame([dict(lead=l,k_all_years=kgrid[np.argmin(np.abs(freq_bias_curve(frac[l],y)-1))]) for l in [0]+list(leads)])
+tuned.to_csv("model_outputs/bleaching_agreement_k_loyo.csv",index=False)
+ksum=tuned.groupby("lead").k.agg(["mean","min","max"]).reset_index().merge(kall,on="lead")
+print("Tuned k (LOYO folds) and k from all years")
+print(ksum.round(3).to_string(index=False))
+
+#Scores of the three rules, year-resampled intervals (same resamples for all rules, strata and leads)
+uyears,year_idx=np.unique(S.Date_Year.values,return_inverse=True)
+Wy=np.stack([np.bincount(rng.integers(0,len(uyears),len(uyears)),minlength=len(uyears)) for i in range(nboot)]).astype(float)
+rules={"Ensemble mean":lambda l:emean[l]>=thr,"50% of realisations":lambda l:frac[l]>=0.5,"Tuned k":lambda l:yes_tuned[l]}
+rows=[]
+for rule,f in rules.items():
+	for l in [0]+list(leads):
+		p=f(l)
+		for k,sel in strata.items():
+			yy=y[sel]
+			cats=np.stack([p[sel]&yy,~p[sel]&yy,p[sel]&~yy,~p[sel]&~yy],axis=1).astype(float)
+			C=np.zeros((len(uyears),4))
+			np.add.at(C,year_idx[sel],cats)
+			point=yesno_metrics(*C.sum(0))
+			Cb=Wy@C
+			boot=yesno_metrics(Cb[:,0],Cb[:,1],Cb[:,2],Cb[:,3])
+			for name,v in point.items():
+				rows.append(dict(rule=rule,lead=l,stratum=k,metric=name,value=float(v),lo=np.nanquantile(boot[name],0.025),
+					hi=np.nanquantile(boot[name],0.975),n_yes=int(p[sel].sum())))
+Q=pd.DataFrame(rows)
+Q.to_csv("model_outputs/bleaching_agreement_scores.csv",index=False)
+pd.set_option("display.width",250)
+print(Q[Q.lead.isin([0,1,4,7])&Q.metric.isin(["hit_rate","false_alarm_ratio","freq_bias","sedi"])].pivot_table(
+	index=["stratum","metric","rule"],columns="lead",values="value").round(3).to_string())
+
+#### Figure ####
+# a-d: scores against k (in-sample, all surveys; leads 0, 1, 4, 7), with the k giving frequency bias = 1
+# e: tuned k by lead (mean and range over LOYO folds)
+# f-i, k-n: scores by lead for the three rules, all surveys and El Nino surveys
+lcol={0:"k",1:"#2a78d6",4:"#eda100",7:"#e87ba4"}
+lname={0:"Obs. DHW",1:"Lead 1",4:"Lead 4",7:"Lead 7"}
+rcol={"Ensemble mean":"0.55","50% of realisations":"#6250d6","Tuned k":"#eb6834"}
+metrics=[("freq_bias","Frequency bias",1),("hit_rate","Hit rate",None),("false_alarm_ratio","False alarm ratio",None),("sedi","SEDI",0)]
+fig,axs=plt.subplots(3,5,figsize=(WIDTH,6.4))
+for j,(m,lab,ref) in enumerate(metrics):
+	ax=axs[0,j]
+	for l in lcol:
+		c=curves[curves.lead==l]
+		ax.plot(c.k,c[m],color=lcol[l],lw=1.1,label=lname[l])
+		kk=kall.set_index("lead").k_all_years[l]
+		ax.plot(kk,c.set_index("k")[m].reindex([kk]).values[0],"o",color=lcol[l],ms=3)
+	ax.axvline(0.5,color="0.8",lw=0.6,ls=":")
+	if ref is not None:
+		ax.axhline(ref,color="0.6",lw=0.6,ls=":")
+	ax.set_xlabel("Agreement level k")
+	ax.set_ylabel(lab)
+	ax.set_xlim(0,1)
+axs[0,0].set_ylim(0,3)
+axs[0,0].legend(frameon=False,fontsize=6,loc="upper right")
+ax=axs[0,4]
+ax.errorbar(np.where(ksum.lead==0,-0.6,ksum.lead),ksum["mean"],yerr=[ksum["mean"]-ksum["min"],ksum["max"]-ksum["mean"]],fmt="o",color="#eb6834",ms=3,elinewidth=0.9)
+ax.axhline(0.5,color="0.6",lw=0.6,ls=":")
+ax.set_xticks([-0.6]+list(leads))
+ax.set_xticklabels(["Obs."]+[str(l) for l in leads])
+ax.axvline(0.2,color="0.85",lw=0.6)
+ax.set_xlabel("Forecast lead month")
+ax.set_ylabel("Tuned agreement level k")
+ax.set_ylim(0,1)
+for r,st in [(1,"All"),(2,"El Nino")]:
+	for j,(m,lab,ref) in enumerate(metrics):
+		ax=axs[r,j]
+		for i,rule in enumerate(rules):
+			d=Q[(Q.rule==rule)&(Q.stratum==st)&(Q.metric==m)].sort_values("lead")
+			x=np.where(d.lead==0,-0.6,d.lead)+(i-1)*0.12
+			ax.errorbar(x,d.value,yerr=[d.value-d.lo,d.hi-d.value],fmt="o-",color=rcol[rule],ms=2.5,lw=1.0,elinewidth=0.7,label=rule)
+		if ref is not None:
+			ax.axhline(ref,color="0.6",lw=0.6,ls=":")
+		ax.axvline(0.2,color="0.85",lw=0.6)
+		ax.set_xticks([-0.6]+list(leads))
+		ax.set_xticklabels(["Obs."]+[str(l) for l in leads])
+		ax.set_xlabel("Forecast lead month")
+		ax.set_ylabel(lab)
+	axs[r,0].set_ylim(0,2)
+	for j in [1,2]:
+		axs[r,j].set_ylim(0,1)
+	axs[r,3].set_ylim(-0.1,1)
+	axs[r,4].set_visible(False)
+	axs[r,0].text(-0.62,0.5,"All surveys" if st=="All" else "El Niño",transform=axs[r,0].transAxes,rotation=90,va="center",ha="center",
+		fontsize=7,fontweight="bold")
+axs[0,0].text(-0.62,0.5,"All surveys",transform=axs[0,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
+h,l=axs[1,0].get_legend_handles_labels()
+fig.legend(h,l,loc="center",bbox_to_anchor=(0.9,0.33),frameon=False,fontsize=7,title="Yes/no rule",title_fontsize=7)
+for i,ax in enumerate([a for a in axs.ravel() if a.get_visible()]):
+	ax.spines[["top","right"]].set_visible(False)
+	ax.grid(axis="y",color="0.92",lw=0.5)
+	ax.tick_params(labelsize=6)
+	ax.xaxis.label.set_size(6)
+	ax.text(-0.02,1.04,"abcdefghijklm"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+fig.tight_layout(rect=(0.045,0,1,1),w_pad=0.5)
+fig.savefig("figs/bleaching_agreement_tuning.png",dpi=300)
+print("Saved figs/bleaching_agreement_tuning.png")
