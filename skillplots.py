@@ -25,6 +25,10 @@ def roc_panel(ax,series,ylabel,with_obs=True,ref=0.5):
 			ax.errorbar([xo+dx],[obs[0]],yerr=[[obs[0]-obs[1]],[obs[2]-obs[0]]],fmt="o",color=col,ms=3,elinewidth=0.9)
 		ax.fill_between(leads,d.auc_lo,d.auc_hi,color=col,alpha=0.1,lw=0)
 		ax.plot(leads,d.auc,color=col,lw=1.3,marker="o",ms=2.5,label=lab)
+		#Optional boolean column "sig": hollow markers where not significant
+		if "sig" in d.columns:
+			ns=~d.sig.values.astype(bool)
+			ax.plot(np.asarray(leads)[ns],d.auc.values[ns],ls="",marker="o",ms=2.5,mfc="white",mec=col,mew=0.8,zorder=4)
 	#No-skill / unbiased reference (None: none)
 	if ref is not None:
 		ax.axhline(ref,color="0.6",lw=0.6,ls=":")

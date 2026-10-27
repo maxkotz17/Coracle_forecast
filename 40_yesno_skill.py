@@ -16,6 +16,8 @@ apply_figstyle()
 #    from 31 (bleaching_yesno.csv; intervals by resampling sites)
 #Scores: ROC area, SEDI (Symmetric Extremal Dependence Index, base-rate independent; Ferro and Stephenson 2011,
 #as used for marine heatwave forecasts by Jacox et al. 2022), hit rate, false alarm ratio, frequency bias.
+#Significance (hollow markers = not significant): DHW, paired bootstrap of SEDI(forecast) - SEDI(climatology);
+#bleaching, SEDI > 0 (the climatological bleaching prediction never reaches 10%, so its SEDI is undefined).
 #Run locally.
 
 D="data/skill/"
@@ -34,17 +36,27 @@ windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("202
 t=pd.DatetimeIndex(C.target).to_period("M")
 C["elnino"]=np.any([(t>=pd.Period(a,"M"))&(t<=pd.Period(b,"M")) for a,b in windows],axis=0)
 rows=[]
-for (src,l),d in C.groupby(["source","lead_month"]):
-	X=d[["h","m","fa","cn"]].values.astype(float)
-	for k,m in [("All",np.ones(len(d),bool)),("El Nino",d.elnino.values),("non-El Nino",~d.elnino.values)]:
-		Xm=X[m]
-		point=yesno_metrics(*Xm.sum(0))
+for l,d in C.groupby("lead_month"):
+	#Forecast and climatology on the same target months, resampled with the same weights (paired bootstrap)
+	X={src:g.set_index("target").sort_index()[["h","m","fa","cn"]].astype(float) for src,g in d.groupby("source")}
+	X["clim"]=X["clim"].reindex(X["fc"].index,fill_value=0)
+	el=d.drop_duplicates("target").set_index("target").elnino.reindex(X["fc"].index).values
+	for k,m in [("All",np.ones(len(el),bool)),("El Nino",el),("non-El Nino",~el)]:
 		W=np.stack([np.bincount(rng.integers(0,m.sum(),m.sum()),minlength=m.sum()) for i in range(nboot)])
-		Xb=W@Xm
-		boot=yesno_metrics(Xb[:,0],Xb[:,1],Xb[:,2],Xb[:,3])
-		for name,v in point.items():
-			rows.append(dict(source=src,lead=l,stratum=k,metric=name,value=float(v),lo=np.nanquantile(boot[name],0.025),
-				hi=np.nanquantile(boot[name],0.975)))
+		boot,pt={},{}
+		for src in ["fc","clim"]:
+			Xm=X[src].values[m]
+			point=yesno_metrics(*Xm.sum(0))
+			pt[src]=point
+			Xb=W@Xm
+			boot[src]=yesno_metrics(Xb[:,0],Xb[:,1],Xb[:,2],Xb[:,3])
+			for name,v in point.items():
+				rows.append(dict(source=src,lead=l,stratum=k,metric=name,value=float(v),lo=np.nanquantile(boot[src][name],0.025),
+					hi=np.nanquantile(boot[src][name],0.975)))
+		#Forecast minus climatology SEDI (paired)
+		dd=boot["fc"]["sedi"]-boot["clim"]["sedi"]
+		rows.append(dict(source="fc",lead=l,stratum=k,metric="sedi_minus_clim",value=float(pt["fc"]["sedi"]-pt["clim"]["sedi"]),
+			lo=np.nanquantile(dd,0.025),hi=np.nanquantile(dd,0.975)))
 Yd=pd.DataFrame(rows)
 Yd.to_csv(D + "dhw_yesno.csv",index=False)
 pd.set_option("display.width",250)
@@ -74,6 +86,9 @@ def dhw_series(metric):
 			clim=Rd[(Rd.source=="clim")&(Rd.stratum==k)&(Rd.lead_month==1)].auc.iloc[0]
 		else:
 			f=as_auc(Yd[(Yd.source=="fc")&(Yd.stratum==k)&(Yd.metric==metric)].sort_values("lead"))
+			if metric=="sedi":
+				dd=Yd[(Yd.source=="fc")&(Yd.stratum==k)&(Yd.metric=="sedi_minus_clim")].sort_values("lead")
+				f["sig"]=((dd.lo>0)|(dd.hi<0)).values
 			c=Yd[(Yd.source=="clim")&(Yd.stratum==k)&(Yd.metric==metric)]
 			#Climatology varies little by lead (each lead pools the same target months); use the lead mean
 			clim=c.value.mean()
@@ -87,6 +102,8 @@ def bleaching_series(metric):
 			d=Rb[Rb.stratum==k].set_index("lead")
 		else:
 			d=as_auc(Yb[(Yb.stratum==k)&(Yb.metric==metric)]).set_index("lead")
+			if metric=="sedi":
+				d["sig"]=d.auc_lo>0
 		series.append((slab[k],scol[k],d.loc[-1,"auc"],tuple(d.loc[0,["auc","auc_lo","auc_hi"]]),d.loc[1:7]))
 	return series
 
