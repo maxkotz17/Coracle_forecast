@@ -59,6 +59,8 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 34_plot_regional_impact_SI.py | local | SI figure on regional impact models: a-f impact curves (10), g-h R² and DHW coefficient by lead (as 28 a-b), i per-region bleaching ROC with regional models (31 regional). Shared panels in `skillplots.py` |
 | 35_plot_exceedance_FAFR_regions.py | local | SI: exceedance curves and FAFR curves for all 9 non-global regions (incl. Red Sea, Eastern Indo-Pacific, "Other reefs"), DHW \| bleaching pairs, 2 regions per row; panel functions from 21 (global version = main text) |
 | 38_skill_by_start_month.py | local | Fig. 1b/1c stratified by START (initialization) month, 3x4: anomaly corr per region, DHW ROC all/El Niño/non (by target month) vs climatology; inputs scp'd from HPC skill/ (regional_pct_timeseries.csv, roc_hist_*.parquet) |
+| 37_loyo_impact_model.R → 31_bleaching_roc_pooled.py loyo | local | Leave-one-year-out refits of the global impact model per survey year → `global_linear_lat_coefs_loyo.csv`; 31 `loyo` scores each survey with the fit without its year (`*_loyo.csv`) plus binary hit rate / FAR / bias in-sample vs LOYO (`bleaching_binary_loyo.csv`) |
+| 39_plot_bleaching_roc_loyo.py | local | SI: Fig. 1 d, e with LOYO coefficients (solid) vs in-sample (thin dashed) → `figs/bleaching_roc_loyo.png` |
 | 29_bleaching_case_studies.py → 30_plot_bleaching_case_studies.py | local | Bleaching case studies (all population surveys): ROC area, hit rate, FAR for >=10% bleaching, observed vs forecast DHW by lead |
 
 `submission_scripts/run_forecast_sites.sh <init> [dGMT end year]` runs 05→06→08→09 at the sites.

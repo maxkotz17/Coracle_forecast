@@ -12,6 +12,10 @@ import pandas as pd
 #Run locally on 26_survey_forecast_dhw.py allpop output.
 #Optional argument "regional": DHW slope from the regional impact models (07; one DHW slope per region, by
 #Ecoregion_Name via region_map.csv), global model elsewhere; outputs get the suffix "_regional".
+#Optional argument "loyo": leave-one-year-out cross-validation; each survey's slope from the global model refitted
+#without its own survey year (37_loyo_impact_model.R); outputs get the suffix "_loyo". Also writes
+#bleaching_binary_loyo.csv: hit rate, false alarm ratio and frequency bias of "predicted heat-driven bleaching >= 10%"
+#vs observed >= 10%, pooled per stratum, in-sample vs LOYO coefficients (slope-sensitive, unlike the ROC area).
 
 rng=np.random.default_rng(1)
 nboot=500
@@ -34,6 +38,11 @@ if impact=="regional":
 	rs=S.Ecoregion_Name.map(rmap).map(rb)
 	print("Surveys with a regional slope: " + str(rs.notna().sum()) + " of " + str(len(S)))
 	S["slope"]=rs.fillna(S.slope)
+if impact=="loyo":
+	L=pd.read_csv("model_outputs/global_linear_lat_coefs_loyo.csv").set_index("Date_Year")
+	S["slope_in"]=S.slope
+	S["slope"]=S.Date_Year.map(L.b_DHW)+S.Date_Year.map(L.b_DHW_abs_lat)*S.Latitude_Degrees.abs()
+	print("LOYO slope minus in-sample slope over surveys: " + str((S.slope-S.slope_in).describe().round(3).to_dict()))
 S["y"]=S.Percent_Bleached>=thr
 t=pd.PeriodIndex.from_fields(year=S.Date_Year,month=S.Date_Month,freq="M")
 windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
@@ -46,6 +55,12 @@ G=pd.concat([S[["survey"]].assign(lead_month=-1,pred=S.slope*S.clim_dhw),S[["sur
 #Score matrix: surveys x leads (0 = observed DHW)
 M=G.pivot(index="survey",columns="lead_month",values="pred").loc[S.survey,list(range(-1,8))]
 ok=M.notna().all(axis=1).values
+if impact=="loyo":
+	#Same score with the in-sample slope (ensemble mean of slope*DHW = slope*ensemble mean DHW)
+	Gd=F.groupby(["survey","lead_month"]).dhw.mean().reset_index()
+	Gd=pd.concat([S[["survey"]].assign(lead_month=-1,dhw=S.clim_dhw),S[["survey"]].assign(lead_month=0,dhw=S.obs_cell),Gd],ignore_index=True)
+	Dm=Gd.pivot(index="survey",columns="lead_month",values="dhw").loc[S.survey,list(range(-1,8))].values
+	M_in=(Dm*S.slope_in.values[:,None])[ok]
 S=S[ok].reset_index(drop=True)
 M=M[ok].values
 
@@ -140,3 +155,19 @@ for stratum,sel,tag in [("All",np.ones(len(S),bool),""),("El Nino",S.elnino.valu
 	Rg.to_csv("model_outputs/bleaching_roc_by_region" + tag + suffix + ".csv",index=False)
 	print(stratum)
 	print(Rg[Rg.lead.isin([-1,0,1,4,7])].pivot(index="region",columns="lead",values="auc").round(3))
+
+if impact=="loyo":
+	#Binary forecast: predicted heat-driven bleaching >= thr vs observed >= thr
+	rows=[]
+	for coefs,MM in [("in-sample",M_in),("LOYO",M)]:
+		for k,sel in strata.items():
+			yy=S.y.values[sel]
+			for l in range(-1,8):
+				p=MM[sel,l+1]>=thr
+				h,fa,mi=(p&yy).sum(),(p&~yy).sum(),(~p&yy).sum()
+				rows.append(dict(coefs=coefs,stratum=k,lead=l,n=int(sel.sum()),n_bleached=int(yy.sum()),hits=int(h),
+					false_alarms=int(fa),misses=int(mi),hit_rate=h/(h+mi),false_alarm_ratio=fa/(h+fa) if h+fa>0 else np.nan,
+					freq_bias=(h+fa)/(h+mi)))
+	Bn=pd.DataFrame(rows)
+	Bn.to_csv("model_outputs/bleaching_binary_loyo.csv",index=False)
+	print(Bn[Bn.lead.isin([0,1,4,7])].set_index(["stratum","lead","coefs"])[["hits","false_alarms","misses","hit_rate","false_alarm_ratio","freq_bias"]].sort_index().round(3).to_string())
