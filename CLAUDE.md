@@ -23,6 +23,8 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 - Sync: local `main` tracks remote `hpc` (`nord4:Coracle_forecast`, `updateInstead`), so
   `git push hpc main` updates the HPC working tree. Never edit code on the HPC. Pull small outputs
   back with `scp`.
+- GitHub: `origin` = `git@github.com:maxkotz17/Coracle_forecast.git` (local `main` tracks `origin/main`);
+  push to both remotes (`git push origin main && git push hpc main`). Data, figures and `forecast-readme.docx` are gitignored.
 - SLURM: `sbatch -A bsc32 -q bsc_es ...` from a clean shell (conda not activated). Request modest
   resources (≤8 CPUs, ≤2 h); big requests sit in the queue for days. Wrappers in `submission_scripts/`.
 
