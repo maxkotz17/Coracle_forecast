@@ -21,7 +21,8 @@ apply_figstyle()
 #Compared rules: ensemble mean of slope x DHW >= 10% (central LOYO coefficients; the rule of 31/40), >= 50% of
 #realisations (product rule), tuned k. Scores (SEDI reported; hit rate, false alarm ratio, frequency bias) for all /
 #El Nino / non-El Nino surveys; 95% intervals by resampling survey years (k held fixed, so tuning uncertainty is not
-#included). Writes only new files: model_outputs/bleaching_agreement_*.csv, figs/bleaching_agreement_tuning.png.
+#included). Also per region (tuned-k rule, global k). Writes only new files: model_outputs/bleaching_agreement_*.csv,
+#figs/bleaching_agreement_tuning.png.
 #Run locally.
 
 N_REAL=1000
@@ -123,6 +124,32 @@ Q.to_csv("model_outputs/bleaching_agreement_scores.csv",index=False)
 pd.set_option("display.width",250)
 print(Q[Q.lead.isin([0,1,4,7])&Q.metric.isin(["hit_rate","false_alarm_ratio","freq_bias","sedi"])].pivot_table(
 	index=["stratum","metric","rule"],columns="lead",values="value").round(3).to_string())
+
+#Tuned-k rule per region (global k; Fig. 1e regions and all surveys), year-resampled, for 40_yesno_skill.py regions
+#tuned. Uses its own resampling draws (after the stratum scores, which are unaffected).
+from skillplots import regions as fig_regions
+S=S.merge(pd.read_csv("data/location_regions.csv")[["coord_id","region"]],on="coord_id",how="left")
+groups={"All":np.ones(len(S),bool)}
+for r in fig_regions:
+	sel=(S.region==r).values
+	if y[sel].sum()>=10 and (~y[sel]).sum()>=10:
+		groups[r]=sel
+Wr=np.stack([np.bincount(rng.integers(0,len(uyears),len(uyears)),minlength=len(uyears)) for i in range(nboot)]).astype(float)
+rows=[]
+for l in [0]+list(leads):
+	p=yes_tuned[l]
+	for g,sel in groups.items():
+		yy=y[sel]
+		cats=np.stack([p[sel]&yy,~p[sel]&yy,p[sel]&~yy,~p[sel]&~yy],axis=1).astype(float)
+		C=np.zeros((len(uyears),4))
+		np.add.at(C,year_idx[sel],cats)
+		point=yesno_metrics(*C.sum(0))
+		Cb=Wr@C
+		boot=yesno_metrics(Cb[:,0],Cb[:,1],Cb[:,2],Cb[:,3])
+		for name,v in point.items():
+			rows.append(dict(group=g,lead=l,metric=name,value=float(v),lo=np.nanquantile(boot[name],0.025),
+				hi=np.nanquantile(boot[name],0.975),n=int(sel.sum()),n_bleached=int(yy.sum())))
+pd.DataFrame(rows).to_csv("model_outputs/bleaching_agreement_scores_by_region.csv",index=False)
 
 #### Figure ####
 # a-d: scores against k (in-sample, all surveys; leads 0, 1, 4, 7), with the k giving frequency bias = 1

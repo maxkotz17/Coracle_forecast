@@ -23,8 +23,10 @@ apply_figstyle()
 #bleaching (the climatological bleaching prediction never reaches 10%, so its SEDI is undefined). Bleaching false alarm
 #ratio and SEDI blanked where fewer than 10 surveys are forecast to bleach (affects small regions).
 #Other arguments (output suffix): "loyo", bleaching from the leave-one-year-out impact-model fits (31 loyo);
-#"yearboot" / "loyo_yearboot", bleaching intervals from resampling survey years instead of sites (31 *_yearboot).
-#Usage: python 40_yesno_skill.py [regions] [loyo|yearboot|loyo_yearboot]
+#"yearboot" / "loyo_yearboot", bleaching intervals from resampling survey years instead of sites (31 *_yearboot);
+#"tuned" (exploratory), bleaching yes/no scores of the member-agreement rule tuned to frequency bias 1 (41; LOYO, year-
+#resampled), with ROC area as loyo_yearboot.
+#Usage: python 40_yesno_skill.py [regions] [loyo|yearboot|loyo_yearboot|tuned]
 #Run locally.
 
 args=sys.argv[1:]
@@ -83,12 +85,25 @@ pd.set_option("display.width",250)
 print(Yd[(Yd.lead.isin([1,4,7]))&Yd.metric.isin(["roc","roc_minus_clim","sedi","sedi_minus_clim"])&(Yd.source=="fc")].pivot_table(
 	index=["metric","group"],columns="lead",values="value").round(3).to_string())
 
-#### Bleaching (31) ####
+#### Bleaching (31; "tuned": yes/no scores of the tuned member-agreement rule from 41, ROC as loyo_yearboot) ####
+tuned=suffix=="_tuned"
+src=suffix if not tuned else "_loyo_yearboot"
 if by_region:
-	Qb=pd.read_csv("model_outputs/bleaching_scores_by_region" + suffix + ".csv")
+	Qb=pd.read_csv("model_outputs/bleaching_scores_by_region" + src + ".csv")
+	if tuned:
+		A=pd.read_csv("model_outputs/bleaching_agreement_scores_by_region.csv")
+		#Climatology (lead -1) is not defined for the agreement rule
+		A=pd.concat([A,A[A.lead==0].assign(lead=-1,value=np.nan,lo=np.nan,hi=np.nan)],ignore_index=True)
+		Qb=pd.concat([Qb[Qb.metric=="roc"],A],ignore_index=True)
 else:
-	Rb=pd.read_csv("model_outputs/bleaching_roc_pooled" + suffix + ".csv").rename(columns={"stratum":"group","auc":"value","auc_lo":"lo","auc_hi":"hi"})
-	Yb=pd.read_csv("model_outputs/bleaching_yesno" + suffix + ".csv").rename(columns={"stratum":"group"})
+	Rb=pd.read_csv("model_outputs/bleaching_roc_pooled" + src + ".csv").rename(columns={"stratum":"group","auc":"value","auc_lo":"lo","auc_hi":"hi"})
+	if tuned:
+		Yb=pd.read_csv("model_outputs/bleaching_agreement_scores.csv")
+		Yb=Yb[Yb.rule=="Tuned k"].drop(columns="rule").rename(columns={"stratum":"group"})
+		#Climatology (lead -1) is not defined for the agreement rule
+		Yb=pd.concat([Yb,Yb[Yb.lead==0].assign(lead=-1,value=np.nan,lo=np.nan,hi=np.nan)],ignore_index=True)
+	else:
+		Yb=pd.read_csv("model_outputs/bleaching_yesno" + suffix + ".csv").rename(columns={"stratum":"group"})
 	Qb=pd.concat([Rb.assign(metric="roc"),Yb],ignore_index=True)
 
 #### Figure: rows DHW / bleaching, columns ROC area, SEDI, hit rate, false alarm ratio, frequency bias ####
@@ -159,13 +174,13 @@ if by_region:
 	axs[1,0].set_ylim(0.3,1.0)
 else:
 	axs[0,0].set_ylim(0.85,1.0)
-	axs[1,0].set_ylim((0.45,0.85) if "yearboot" in suffix else (0.5,0.8))
+	axs[1,0].set_ylim((0.45,0.85) if ("yearboot" in suffix or tuned) else (0.5,0.8))
 for ax in axs[:,1]:
 	ax.set_ylim(-0.3 if by_region else -0.1,1.0)
 for ax in list(axs[:,2])+list(axs[:,3]):
 	ax.set_ylim(0,1)
 axs[0,4].set_ylim(0,1.6)
-axs[1,4].set_ylim(0,1.6)
+axs[1,4].set_ylim(0,2.2 if tuned else 1.6)
 axs[0,0].text(-0.62,0.5,"DHW ≥ 4",transform=axs[0,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
 axs[1,0].text(-0.62,0.5,"Bleaching ≥ 10%",transform=axs[1,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
 h,l=axs[0,0].get_legend_handles_labels()
