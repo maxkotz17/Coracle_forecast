@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 #Version of figs/impact_curves_regional.png (10_plot_impact_curves.py) with the impact models re-estimated on the
 #Coracle panel plus the new GBR surveys (06_impact_models_additions.R):
 # a: regional estimates and the global model at 13 deg; b-f: each regional estimate vs the global model at the region's
-#    mean |lat|, shading 95% CIs (Conley 200 km; 100 km where 200 km is not positive definite, see 06)
+#    mean |lat|, shading 95% CIs (Conley 200 km; GBR regional model clustered by survey year, see 06)
 # thin dotted lines: the same estimates from the Coracle panel only (= the original figure)
 # rugs: observed DHW of all surveys of the variant (black, every panel) and of the region's surveys (region colour, b-f)
 #Usage (from inside gbr_external/): python 07_plot_impact_curves.py [plus_transect | plus_transect_rhis]

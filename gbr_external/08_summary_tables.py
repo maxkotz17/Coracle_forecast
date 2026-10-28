@@ -186,15 +186,16 @@ Sm=pd.read_csv("data/model_outputs/summary.csv")
 body+=["\\hline","\\multicolumn{9}{l}{\\textit{Great Barrier Reef regional DHW slope (\\% bleaching per \\textdegree C-week, $\\pm$ s.e.) and observations used}} \\\\"]
 for v,lab in [("coracle","Coracle panel only"),("plus_transect","+ new transect surveys"),("plus_transect_rhis","+ new transect and RHIS surveys")]:
 	r=Sm[(Sm.variant==v)&(Sm.model=="GBR")].iloc[0]
-	se_note="" if r.se_method=="conley200" else "$^{a}$"
-	body.append("\\multicolumn{9}{l}{\\quad " + lab + ": " + format(r.estimate,".2f") + " $\\pm$ " + format(r.se,".2f") + se_note
+	body.append("\\multicolumn{9}{l}{\\quad " + lab + ": " + format(r.estimate,".2f") + " $\\pm$ " + format(r.se,".2f")
 		+ " (n = " + n(r.n_used) + ")} \\\\")
-header2=("Data & Measurement & Years & Surveys & Sites & $\\geq$ 10\\% & DHW median & DHW & DHW \\\\\n"
-	" & & & & & bleached & (range) & $\\geq$ 4 & $\\geq$ 8 \\\\")
+header2=("Data & Measurement & Years & Site- & Sites & $\\geq$ 10\\% & DHW median & DHW & DHW \\\\\n"
+	" & & & months & & bleached & (range) & $\\geq$ 4 & $\\geq$ 8 \\\\")
 caption2=("Great Barrier Reef surveys in the impact-model panel: Coracle panel and the new surveys at sites with repeat "
-	"surveys of the same type (transect or RHIS; sites = 0.5 km clusters with $\\geq$ 2 surveys), by model region. Excluded "
-	"from the new data: AIMS LTMP/MMP photo-transects (\\% of benthos), AIMS belt transects with inconsistent bleaching "
-	"classes, duplicates and surveys already in Coracle. DHW as Table 1; DHW $\\geq$ 4 and $\\geq$ 8: numbers of surveys. Slopes: linear fixed-effects model with site, year "
-	"and ecoregion $\\times$ month fixed effects, Conley 200 km standard errors. "
-	"$^{a}$ Conley 100 km (the 200 km matrix is not positive definite).")
+	"surveys of the same type (transect or RHIS; sites = 0.5 km clusters; surveys of a site in the same month averaged to "
+	"one site-month, as in the Coracle panel; sites with $\\geq$ 2 site-months), by model region. \\% bleached of live "
+	"colonies or coral. Excluded from the new data: AIMS LTMP/MMP photo-transects (\\% of benthos), AIMS belt transects "
+	"with inconsistent bleaching classes, post-peak follow-up surveys (Keppel Islands June and October 2020), duplicates "
+	"and surveys already in Coracle. DHW as Table 1; DHW $\\geq$ 4 and $\\geq$ 8: numbers of site-months. Slopes: linear "
+	"fixed-effects model with site, year and ecoregion $\\times$ month fixed effects; standard errors clustered by survey "
+	"year (Conley 200 km is not positive definite for the Great Barrier Reef fits with the new data).")
 write("table_gbr_panel",caption2,"p{4.6cm}lllrrrlrr",header2,body,"20cm",number=2)

@@ -17,8 +17,36 @@ Coracle data. Nothing here changes the main pipeline.
 | `06_impact_models_additions.R` | Global and regional impact models as `../07_regional_impact_models.R` for the Coracle panel (`coracle`, reproduces 07), `+ transect` and `+ transect and RHIS` → `data/model_outputs/<variant>/`, `data/model_outputs/summary.csv`. Conley 200 km SEs; 100 km where 200 km is not positive definite (GBR with RHIS). |
 | `07_plot_impact_curves.py <variant>` | Version of `figs/impact_curves_regional.png` per variant, Coracle-only estimates dotted → `figs/impact_curves_regional_<variant>.png`. |
 | `08_summary_tables.py` | LaTeX → PDF/JPG summary tables: `tables/table_gbr_sources` (Coracle panel and every new source by measurement type: years, observations, sites, observations at new sites, ≥ 10% bleached, DHW median/range/% ≥ 4; needs `05_extract_obs_dhw.py all` on the HPC) and `tables/table_gbr_panel` (surveys in the 06 refits by model region, GBR regional slopes). |
+| `09_record_checksums.py` | SHA-256 of the derived data files (incl. the HPC DHW outputs) → `checksums.sha256` (tracked). |
 
-Python: pandas, numpy, scipy, geopandas (shapefiles), openpyxl and requests.
+Python: pandas, numpy, scipy, geopandas (shapefiles), openpyxl and requests; versions used in `requirements.txt` (pandas
+>= 2.2 is needed). R 4.1.2 with fixest 0.14.2 and dplyr 1.2.1 for 06. `09_record_checksums.py` writes the SHA-256 of
+the derived data files (including the HPC-produced DHW files) to the tracked `checksums.sha256`; check a rerun with
+`sha256sum -c checksums.sha256` from inside `gbr_external/`.
+
+## Decisions for the panel additions (04-06; agreed with the user after an external review)
+- **Overlap with Coracle**: only literal copies of Coracle records are excluded (`likely_in_coracle`: same year-month,
+  within 5 km, identical %). Other surveys near Coracle sites, including same-year surveys within 5 km (about a fifth of
+  the additions), are genuinely separate observations and are kept; spatial dependence is handled by the standard
+  errors, not by exclusion.
+- **Same reef-month surveyed by two programmes** (e.g. an AIMS transect and an Eye on the Reef RHIS) falls in two
+  sites, because sites are built per survey type: kept, not flagged (independent teams, methods and patches).
+- **Peak bleaching only**: documented post-peak follow-up surveys (`post_peak`: Keppel June / October 2020) are
+  excluded, as Coracle models peak bleaching.
+- **% of live colonies**: where colony / point counts are given (AIMS, Frade, EcoRRAP), recently dead colonies are
+  excluded from the denominator, consistent with Reef Check (% of the coral population bleached) and RHIS (% of
+  living coral bleached).
+- **AIMS 2017 in-water**: the 32 of 40 rows whose bleaching classes do not sum to 100 are dropped (the 2017 layer is
+  internally inconsistent; its BLEACH_PER also correlates only 0.34 with 100 - CAT.1). Worth querying with AIMS.
+- **RHIS visual estimates** are kept in the pooled variant: random error in the outcome does not bias the OLS slope
+  (it widens the uncertainty; attenuation comes from error in DHW), and the RHIS values are site means over several
+  plots. Systematic differences (pale colonies counted as bleached) remain a caveat.
+- **One observation per site-month**: surveys of the same site in the same year-month (separate spots, habitats or
+  depths, often the same day; they share DHW and all fixed effects) are averaged, as in the Coracle panel. This
+  removes most former transect "repeats" (they were replicate habitats/depths in one month).
+- **Standard errors**: Conley 200 km for the global and regional models; the GBR regional model is clustered by survey
+  year in every variant (Conley is not positive definite for the GBR fits with the new data at 200-500 km, and the
+  region has only 2 Coracle ecoregions).
 
 ## Data types (`data_type`)
 - **transect**: in-water quantitative survey along transects, quadrats or plots, giving the % of colonies, or of
@@ -64,11 +92,14 @@ Python: pandas, numpy, scipy, geopandas (shapefiles), openpyxl and requests.
   them because they have no `Bleaching_Level`. The GCBE3 Reef Check Australia rows for 2014-2015 are Coracle
   records.
 - The new sources overlap each other. The GCBE3 AIMS (Cantin) rows duplicate the Cantin et al. AIMS in-water
-  layers, and the Eye on the Reef and GBRMPA RHIS rows overlap: 200 of the 309 GBRMPA 2016 sites match an Eye on the Reef site
-  on the same day within 500 m with identical site-mean % (the GBRMPA file is a subset of Eye on the Reef).
-  Deduplicate before any pooled use.
+  layers, and the Eye on the Reef and GBRMPA RHIS rows overlap: 200 of the 309 GBRMPA 2016 sites have an Eye on the Reef
+  site on the same day within 500 m and are dropped by 04 (the Eye on the Reef value is kept). For 148 of them the
+  closest-valued Eye on the Reef site mean is identical (within 0.05 points); for the rest the layers differ (up to
+  78 points), so the choice of Eye on the Reef there is a convention. Deduplicate before any pooled use.
 - AIMS in-water 2016/2017 (Cantin et al.): the class %s do not sum to 100 in 2 of 57 rows (2016) and 32 of 40 rows
-  (2017, mostly inshore MMP stations); there they are renormalised to their sum (flagged in `percent_bleached_definition`).
+  (2017, mostly inshore MMP stations); flagged "renormalised" in `percent_bleached_definition` and not used by 04.
+- Baird 2016 in-water rows have `data_type` transect but only a category converted to the aerial scale
+  (`percent_bleached_converted`); filter on `percent_bleached` (measured %), not on `data_type` alone.
 - GCBE3 rows contributed by Angus Thompson (AIMS; 2 m / 5 m = MMP inshore, 6 m = LTMP offshore photo-transects) are
   most likely bleached coral as % of ALL benthic points, not % of coral: values are multiples of 1/1600 or 1/3000 and
   10-50x below co-located in-water surveys in 2016. Do not pool them with % of coral without coral cover; verify with AIMS.
