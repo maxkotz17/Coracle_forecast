@@ -34,13 +34,13 @@ for init in inits:
 	s=np.zeros(nb)
 	n=np.zeros(nb,np.int64)
 	for B in ds.dataset(f).to_batches(columns=["coord_id","member","date","sst"],filter=ds.field("member")<NMEM,batch_size=4_000_000):
-		ci=lookup[B.column("coord_id").to_numpy()]
-		mem=B.column("member").to_numpy()
-		tm=B.column("date").to_numpy().astype("datetime64[D]").astype("datetime64[M]").astype(np.int64)
+		ci=lookup[B.column("coord_id").to_numpy(zero_copy_only=False)]
+		mem=B.column("member").to_numpy(zero_copy_only=False)
+		tm=B.column("date").to_numpy(zero_copy_only=False).astype("datetime64[D]").astype("datetime64[M]").astype(np.int64)
 		lm=tm-(init.year-1970)*12-(init.month-1)
 		ok=(lm>=0)&(lm<NLEAD)&(ci>=0)
 		key=(lm[ok]*nc+ci[ok])*NMEM+mem[ok]
-		s+=np.bincount(key,weights=B.column("sst").to_numpy()[ok],minlength=nb)
+		s+=np.bincount(key,weights=B.column("sst").to_numpy(zero_copy_only=False)[ok],minlength=nb)
 		n+=np.bincount(key,minlength=nb)
 	s=s.reshape(NLEAD,nc,NMEM)
 	n=n.reshape(NLEAD,nc,NMEM)
