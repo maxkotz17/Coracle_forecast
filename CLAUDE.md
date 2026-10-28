@@ -14,6 +14,15 @@ slope(site, day-of-year) × ΔGMT, where slopes are Coracle's regressions of Cor
 conservative). Bleaching: linear FE impact model (Percent_Bleached ~ DHW + DHW:|lat| | Site + Year +
 Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 
+## Study design: hindcast vs forecast split (user decision)
+- The 2026/27 El Niño starts in **May 2026**. Hindcast validation uses only target months up to **2026-04**
+  (`coracle_utils.HINDCAST_END`, `hindcast_only()`; applied in 23 and defensively in 24/32/33/38/40/47); the
+  bleaching validation surveys end in 2024. The paper forecasts the current El Niño's impacts from initializations
+  2026-05 onwards (May-October 2026 runs of 05 → 19 → 09, tags `<init>_dGMT2025_coraltemp`).
+- Figures: `figs/hindcast_validation/` (skill, verification, bleaching validation, exploratory skill scripts) and
+  `figs/Nino_forecast/` (time series, maps, FAFR/exceedance curves, impact curves, East Africa diagnostics);
+  `figstyle.py` creates both. gbr_external keeps its own `figs/`.
+
 ## Where things run
 - **Local** (`~/Documents/projects/Coracle_forecast`, source of truth for code): R impact models
   (07), all map/curve/table plotting (10, 12, 14), LaTeX tables.
@@ -26,7 +35,9 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 - GitHub: `origin` = `git@github.com:maxkotz17/Coracle_forecast.git` (local `main` tracks `origin/main`);
   push to both remotes (`git push origin main && git push hpc main`). Data, figures and `forecast-readme.docx` are gitignored.
 - SLURM: `sbatch -A bsc32 -q bsc_es ...` from a clean shell (conda not activated). Request modest
-  resources (≤8 CPUs, ≤2 h); big requests sit in the queue for days. Wrappers in `submission_scripts/`.
+  resources (≤8 CPUs, ≤2 h); big requests sit in the queue for days. Wrappers in `submission_scripts/`. Memory is
+  1.88 GB per CPU, so CPUs are often requested for memory: 05 pixels needs ~13 GB (8 CPUs) but only ~3 min per part
+  (request 20 min); keep time limits tight so jobs backfill.
 
 ## Pipeline (per initialization, e.g. `2026-10`)
 | Script | Where | What |
