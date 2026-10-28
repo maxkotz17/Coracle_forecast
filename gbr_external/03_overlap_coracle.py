@@ -23,6 +23,7 @@ from scipy.stats import spearmanr
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 C="/home/mkotz/Documents/projects/Coracle/bleaching_data_final/"
+assert os.path.exists(C + "Final_Panel_Data_allDHW_01July.csv"),"Coracle bleaching data not found at " + C
 R=5.0
 H=pd.read_csv("data/gbr_bleaching_harmonised.csv",low_memory=False)
 H=H[[c for c in H.columns if not c.startswith(("coracle_","gcbd_","possible_dup","likely_in"))]]
@@ -42,7 +43,6 @@ for name,d in [("coracle_panel",panel),("coracle_all_levels",allv)]:
 	for (eco,lev),x in d.groupby(["Ecoregion_Name","Bleaching_Level"],dropna=False):
 		cnt.append(dict(set=name,ecoregion=eco,level=lev,n_obs=len(x),n_sites=x.Site_ID.nunique(),years=str(x.Date_Year.min()) + "-" + str(x.Date_Year.max())))
 	cnt.append(dict(set=name,ecoregion="ALL",level="ALL",n_obs=len(d),n_sites=d.Site_ID.nunique(),years=str(d.Date_Year.min()) + "-" + str(d.Date_Year.max())))
-gc_src=gc.Site_ID.map(gc.drop_duplicates("Site_ID").set_index("Site_ID").Data_Source)
 for name,d in [("coracle_panel",panel),("coracle_all_levels",allv)]:
 	src=d.Site_ID.map(gc.drop_duplicates("Site_ID").set_index("Site_ID").Data_Source).fillna("not in GCBD (e.g. MERMAID)")
 	for s,n in src.value_counts().items():
@@ -85,6 +85,7 @@ for name,d,idcol in [("coracle_panel",panel,"Site_ID"),("coracle_all",allv,"Site
 	for i in np.where(sy.any(axis=1))[0]:
 		k=np.where(sy[i])[0]
 		dm=np.abs(d.Date_Month.values[k]-H.month.values[i]) if pd.notna(H.month.values[i]) else np.zeros(len(k))
+		dm=np.minimum(dm,12-dm)
 		dm=np.where(np.isnan(dm.astype(float)),99,dm)
 		kk=k[np.lexsort((Do[i,k],dm))[0]]
 		r=d.iloc[kk]

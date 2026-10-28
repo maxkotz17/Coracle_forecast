@@ -14,6 +14,10 @@ import geopandas as gpd
 #                              colony / point counts (definition in percent_bleached_definition)
 #  percent_bleached_converted  only for categorical measures, using a DOCUMENTED category -> % mapping
 #                              (conversion_reference); empty where no documented mapping exists
+#Colony / point counts give % of LIVE colonies (points) bleached: recently dead colonies are excluded from the
+#denominator (as Reef Check's % of the coral population bleached and the RHIS % of living coral bleached).
+#post_peak: True for documented post-peak follow-up surveys of an event (Keppel June / October 2020), which are not
+#used for the impact model (Coracle models peak bleaching)
 #Run from inside gbr_external/: python 02_harmonise.py
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -65,7 +69,7 @@ LIC={
 COLS=["source","sub_source","source_id","dataset_doi_or_url","citation","licence","data_type","method_detail",
 	"reef_or_site_name","site_id_source","lat","lon","coord_note","year","month","day","date_note","depth_m",
 	"bleaching_measure_original","bleaching_units","percent_bleached","percent_bleached_definition","bleach_cat_0_4",
-	"percent_bleached_converted","conversion_reference"]
+	"percent_bleached_converted","conversion_reference","post_peak"]
 rows=[]
 
 def add(df,source,**const):
@@ -90,7 +94,7 @@ def aerial_conv(df,cat="bleach_cat_0_4"):
 #--- 1. AIMS aerial surveys 1998 and 2002 (Berkelmans et al. 2004) ------------------------------------------------
 #Raw rating 1-5 (1 >60% ... 5 <1%; About file and Cantin et al. 2021 recoding table) -> 0-4 = 5 - rating.
 #Positions are reef label points given to 0.01 deg. Some reefs have 2 ratings in a year (kept: separate rows of
-#the source file) and 29 rows have no reef ID (position only); source_id = year + row number of bleach9802.csv.
+#the source file) and 30 rows have no reef ID (position only); source_id = year + row number of bleach9802.csv.
 b=pd.read_csv(RAW + "berkelmans_aerial_1998_2002/bleaching_1998_2002/bleach9802.csv")
 b["bleach_cat_0_4"]=5-b.bleach
 b["source_id"]="Berk_" + b.year.astype(str) + "_row" + (b.index+1).astype(str)
@@ -104,7 +108,7 @@ b["date_note"]=np.where(b.year==1998,"aerial survey window 1998-03-09 to 1998-04
 b["bleaching_measure_original"]="rating " + b.bleach.astype(str)
 b["bleaching_units"]="Berkelmans 5-point aerial rating (1 >60%, 2 30-60%, 3 10-30%, 4 1-10%, 5 <1% of coral bleached); bleach_cat_0_4 = 5 - rating"
 b=aerial_conv(b)
-add(b,"berkelmans_aerial_1998_2002",data_type="aerial",
+add(b,"berkelmans_aerial_1998_2002",sub_source="aerial 1998/2002",data_type="aerial",
 	method_detail="aerial survey, whole-reef visual estimate from ~160 m (fixed wing/helicopter), AIMS/GBRMPA",
 	coord_note="reef label point, 0.01 deg precision")
 
@@ -240,15 +244,17 @@ for f in ["AIMS2016_inwater","AIMS2017_inwater"]:
 	x["depth_m"]=x.DEPTH
 	x["bleaching_measure_original"]="BLEACH_PER=" + x.BLEACH_PER.round(2).astype(str) + "; CAT1/3/4/5/6=" + x[["CAT.1","CAT.3","CAT.4","CAT.5","CAT.6"]].round(1).astype(str).agg("/".join,axis=1)
 	x["bleaching_units"]="% of hard coral colonies per bleaching class (1 healthy, 3 pale/1-50%, 4 51-90%, 5 100% white, 6 recently dead); BLEACH_PER = 100 - CAT.1"
-	#The class %s do not sum to 100 in some rows (2 of 57 in 2016, e.g. 141% at Davies NE Front slope; 32 of 40 in
-	#2017, mostly inshore MMP stations, where BLEACH_PER also differs from 100 - CAT.1): there the classes are
-	#renormalised to their sum (flagged in percent_bleached_definition)
+	#% of live colonies bleached: classes 3+4+5 of the live classes 1+3+4+5 (recently dead excluded). The class %s do
+	#not sum to 100 in some rows (2 of 57 in 2016, e.g. 141% at Davies NE Front slope; 32 of 40 in 2017, mostly inshore
+	#MMP stations, where BLEACH_PER also differs from 100 - CAT.1): flagged "renormalised" and not used by 04 (the
+	#2017 layer is internally inconsistent; worth querying with AIMS)
 	csum=x[["CAT.1","CAT.3","CAT.4","CAT.5","CAT.6"]].sum(axis=1)
 	off=(csum-100).abs()>1
-	x["percent_bleached"]=100*(x["CAT.3"] + x["CAT.4"] + x["CAT.5"])/csum
-	x["percent_bleached_definition"]=np.where(off,"% of colonies bleached (classes 3+4+5 of all classes incl. recently dead); classes in the source sum to "
-		+ csum.round(1).astype(str) + "%, renormalised to 100 (source inconsistent; BLEACH_PER=" + x.BLEACH_PER.round(1).astype(str) + ")",
-		"% of colonies bleached (classes 3+4+5; recently dead colonies in the denominator, not the numerator); source BLEACH_PER also counts recently dead")
+	live=x["CAT.1"] + x["CAT.3"] + x["CAT.4"] + x["CAT.5"]
+	x["percent_bleached"]=100*(x["CAT.3"] + x["CAT.4"] + x["CAT.5"])/live
+	x["percent_bleached_definition"]=np.where(off,"% of live colonies bleached (classes 3+4+5 of 1+3+4+5); classes in the source sum to "
+		+ csum.round(1).astype(str) + "%, renormalised (source inconsistent; BLEACH_PER=" + x.BLEACH_PER.round(1).astype(str) + ")",
+		"% of live colonies bleached (classes 3+4+5 of 1+3+4+5; recently dead excluded); source BLEACH_PER also counts recently dead")
 	x["bleach_cat_0_4"]=x.bleachCat
 	add(x,"nesp_twq_5_7_cantin",sub_source=f,data_type="transect",
 		method_detail="AIMS in-water 1 m belt transects (flat 2 m, crest 3 m, slope 7-9 m), colonies > 5 cm",
@@ -273,7 +279,7 @@ add(x,"nesp_twq_5_7_cantin",sub_source="Baird2016_inwater",data_type="transect",
 
 #6d Frade et al. 2018 (UQ): 1 m x 75 m belt transects at 5/10/25/40 m, counts of colonies > 10 cm per class
 x=gpd.read_file(NESP + "Frade2016_inwater.shp")
-tot=x.Cat_1 + x.Cat_3 + x["Cat4+5"] + x.Cat_6
+tot=x.Cat_1 + x.Cat_3 + x["Cat4+5"]
 x["year"]=2016
 x["month"]=5
 x["source_id"]="Frade2016_" + x.location + "_" + x.depth.astype(str) + "m"
@@ -289,7 +295,7 @@ x["bleach_cat_0_4"]=x.bleachCat
 add(x,"nesp_twq_5_7_cantin",sub_source="Frade2016_inwater",data_type="transect",
 	method_detail="UQ in-water 1 m x 75 m belt transects at 5-40 m depth, colonies > 10 cm (Frade et al. 2018)",
 	coord_note="site position",date_note="14-23 May 2016",
-	percent_bleached_definition="% of colonies bleached (Cat_3 + Cat4+5) of all counted colonies incl. recently dead")
+	percent_bleached_definition="% of live colonies bleached (Cat_3 + Cat4+5 of Cat_1 + Cat_3 + Cat4+5; recently dead excluded)")
 
 #6e GBRMPA field management RHIS 2016 (Reef Health and Impact Surveys, 5 m radius plots; site = 3+ RHIS)
 x=gpd.read_file(NESP + "GBRMPA2016_inwater.shp")
@@ -367,7 +373,7 @@ e["reef_or_site_name"]=(e.LOCATION.astype(str) + " - " + e.SITE_NAME.fillna("").
 e["lat"]=e.LATITUDE
 e["lon"]=e.LONGITUDE
 e["depth_m"]=pd.to_numeric(e.MAX_DEPTH,errors="coerce")
-e["sub_source"]=e.DATA_POINT_OF_CONTACT.str.rstrip(", ") + " / " + e.SOURCE.fillna("").astype(str)
+e["sub_source"]=e.DATA_POINT_OF_CONTACT.fillna("unspecified contributor").str.rstrip(", ") + " / " + e.SOURCE.fillna("").astype(str)
 e["bleaching_measure_original"]=e.PERCENT_BLEACHED.astype(str) + " (severity code " + e.BLEACHING_SEVERITY_CODE.astype(str) + ")"
 e["bleaching_units"]="% of coral bleached as contributed to GCBE3 (number or range); severity code 0 none, 1 1-10%, 2 11-50%, 3 >50%"
 e["percent_bleached"]=pd.to_numeric(e.PERCENT_BLEACHED,errors="coerce")
@@ -407,11 +413,11 @@ g["reef_or_site_name"]=g.Reef.map({"OCCH":"Chicken Reef","OCDA":"Davies Reef","O
 g["depth_m"]=np.where(g.Zone=="S",5.5,12.0)
 g["bleaching_measure_original"]="colony counts score1/2-4/5/6=" + g[["n1","n24","n5","n6"]].astype(str).agg("/".join,axis=1)
 g["bleaching_units"]="colony bleaching score (1 none, 2 1-50%, 3 51-95%, 4 96-100% of colony bleached, 5 partial mortality, 6 dead); counts per site"
-g["percent_bleached"]=100*g.n24/g.n
-add(g,"ecorrap_2022_alvareznoriega",data_type="transect",
+g["percent_bleached"]=100*g.n24/(g.n-g.n6)
+add(g,"ecorrap_2022_alvareznoriega",sub_source="EcoRRAP 2022",data_type="transect",
 	method_detail="photogrammetry of 4 x 12 m x 6 m plots per site, colony-level scores for 13 taxa (EcoRRAP, AIMS)",
 	coord_note="site position",date_note="bleaching survey date (Mar/Apr 2022); depth zone S 3-8 m / D 9-15 m (depth_m = zone mid-point)",
-	percent_bleached_definition="% of scored colonies (13 taxa) with bleaching score 2-4, of all scored colonies incl. partial/whole mortality")
+	percent_bleached_definition="% of live scored colonies (13 taxa) with bleaching score 2-4, of scores 1-5 (whole-colony mortality, score 6, excluded; partial mortality, score 5, is alive)")
 
 #--- 9. Keppel Islands 2020 (Page et al. 2023): photo-transects, hard-coral points classified bleached / partially
 #bleached / not bleached (AIMS LTMP photo-transect method); aggregated per station and survey month --------------
@@ -427,6 +433,7 @@ s["lat"]=[env.Latitude.get((c_,d_),np.nan) for c_,d_ in zip(s.code,s.depth)]
 s["lon"]=[env.Longitude.get((c_,d_),np.nan) for c_,d_ in zip(s.code,s.depth)]
 s["year"]=2020
 s["month"]=s.MONTH.map({"April":4,"June":6,"October":10})
+assert s.month.notna().all(),s.MONTH.unique()
 s["source_id"]="Keppel2020_" + s.STATION_NAME.str.replace(r"\s+","_",regex=True) + "_" + s.MONTH
 s["site_id_source"]=s.STATION_NAME
 s["reef_or_site_name"]=s.STATION_NAME
@@ -434,7 +441,8 @@ s["bleaching_measure_original"]="HC points bleached/partially bleached/not bleac
 s["bleaching_units"]="counts of hard-coral points (photo-transects) classified bleached, partially bleached (pale) or not bleached"
 s["percent_bleached"]=100*(s.B + s.PB)/s.tot
 s["date_note"]=np.where(s.month==4,"April 2020 (peak of bleaching)","post-peak follow-up survey (" + s.MONTH + " 2020)")
-add(s,"aims_keppel_2020_page",data_type="transect",
+s["post_peak"]=s.month!=4
+add(s,"aims_keppel_2020_page",sub_source="Keppel 2020",data_type="transect",
 	method_detail="photo-transects (AIMS LTMP method, Jonker et al. 2008), points on hard coral classified bleached/pale/not bleached; shallow/deep stations",
 	coord_note="station position from the 'Enviro' sheet (matched by island code and depth)",
 	percent_bleached_definition="% of hard-coral points bleached or partially bleached (pale)")
@@ -443,6 +451,7 @@ H=pd.concat(rows,ignore_index=True)
 for c_ in ["year","month","day"]:
 	H[c_]=pd.to_numeric(H[c_],errors="coerce").astype("Int64")
 H["sub_source"]=H.sub_source.fillna("")
+H["post_peak"]=H.post_peak.fillna(False).astype(bool)
 dup=H.source_id.duplicated(keep=False)
 print("Rows with non-unique source_id (suffix added): " + str(dup.sum()) + " " + str(H[dup].source.value_counts().to_dict()))
 H.loc[dup,"source_id"]=H.source_id[dup] + "_" + H[dup].groupby("source_id").cumcount().astype(str)

@@ -12,9 +12,17 @@ from scipy.cluster.hierarchy import fcluster,linkage
 # rhis:     GBRMPA Reef Health and Impact Surveys (Eye on the Reef RHIS site means, observer's total % of living coral
 #           bleached; GBRMPA 2016 campaign sites not already in Eye on the Reef). Other GCBE3 in-situ rows of
 #           unspecified method are not used
-#Sites: single-linkage clusters of survey positions within SITE_KM, per survey type; sites with >= 2 surveys are kept
-#(repeat surveys in the same year included). Each survey gets Coracle's ecoregion and realm of the nearest Coracle site
-#(sites with >= 2 surveys of the same type). Ecoregion: MEOW ecoregion of the nearest forecast location (coord_id),
+# Both: documented post-peak follow-up surveys (post_peak, Keppel June / October 2020) are excluded (Coracle models
+#           peak bleaching), and % bleached is % of LIVE colonies / coral where counts are given (02)
+#Overlap policy (decided with the user): only literal copies of Coracle records are excluded (likely_in_coracle: same
+#year-month, within 5 km, identical %). Other surveys near Coracle sites (17.5% of additions within 5 km of a Coracle
+#site with a same-year survey), and surveys of the same reef-month by another programme (e.g. AIMS transect and Eye on
+#the Reef RHIS, which fall in different same-type sites), are genuinely separate observations and kept; spatial
+#dependence is handled by the standard errors (Conley / clustering in 06), not by exclusion.
+#Sites: single-linkage clusters of survey positions within SITE_KM, per survey type. Surveys of the same site in the
+#same year-month (separate spots, habitats or depths, often on the same day; they share DHW and all fixed effects) are
+#averaged to one observation, as in the Coracle panel (one survey per site-month); sites with >= 2 site-months are kept
+#(repeat site-months in the same year included). Ecoregion: MEOW ecoregion of the nearest forecast location (coord_id),
 #mapped to Coracle's (Veron-type) ecoregion names: MEOW Coral Sea -> Coral Sea; MEOW Torres Strait / Central and
 #Southern GBR -> "Central and northern Great Barrier Reef" north of 20.5S, "Southern Great Barrier Reef" south of it
 #(Coracle's sites split at 20.35S / 20.74S; Swains and Capricorn-Bunker reefs go to Southern GBR); Tweed-Moreton ->
@@ -32,7 +40,8 @@ dup=H.possible_dup_other_source.fillna("")
 in_coracle=H.likely_in_coracle.fillna(False).astype(bool)
 #GCBE3 rows duplicating another new source (e.g. the AIMS Cantin in-water rows)
 gcbe3_copy=(H.source=="eakin2026_gcbe3")&dup.str.contains("nesp_twq|jcu_|ecorrap|aims_keppel")
-transect=((H.data_type=="transect")&~sub.str.startswith("Angus Thompson")
+post_peak=H.post_peak.fillna(False).astype(bool)
+transect=((H.data_type=="transect")&~sub.str.startswith("Angus Thompson")&~post_peak
 	&~H.percent_bleached_definition.astype(str).str.contains("renormalised")&~gcbe3_copy&~in_coracle&H.percent_bleached.notna())
 
 #GBRMPA 2016 campaign sites that are also in Eye on the Reef (same day, within 500 m): keep the Eye on the Reef row
@@ -55,11 +64,19 @@ def clusters(d):
 	xy=np.c_[d.lat*111.2,d.lon*111.2*np.cos(np.deg2rad(d.lat))]
 	return pd.Series(fcluster(linkage(xy,"single"),SITE_KM,"distance"),index=d.index)
 A["site_k"]=A.groupby("survey_type",group_keys=False)[["lat","lon"]].apply(clusters)
+#Average surveys of the same site and year-month
+A["sub_source"]=A.sub_source.fillna("").astype(str)
+G=A.groupby(["survey_type","site_k","year","month"])
+A=G.agg(day=("day","min"),percent_bleached=("percent_bleached","mean"),lat=("lat","mean"),lon=("lon","mean"),
+	depth_m=("depth_m","mean"),n_surveys=("percent_bleached","size"),source=("source",lambda v:"; ".join(sorted(set(v)))),
+	sub_source=("sub_source",lambda v:"; ".join(sorted(set(v)))),source_ids=("source_id",lambda v:";".join(v))).reset_index()
+print("Site-months:",len(A),"; with > 1 survey averaged:",int((A.n_surveys>1).sum()))
 A["n_site"]=A.groupby(["survey_type","site_k"]).lat.transform("size")
 A=A[A.n_site>=2].copy()
 keys=A[["survey_type","site_k"]].drop_duplicates().sort_values(["survey_type","site_k"]).reset_index(drop=True)
 keys["Site_ID"]=SITE_ID0 + np.arange(len(keys))
 A=A.merge(keys,on=["survey_type","site_k"])
+A["source_id"]=A.Site_ID.astype(str) + "_" + A.year.astype(int).astype(str) + A.month.astype(int).astype(str).str.zfill(2)
 site_pos=A.groupby("Site_ID")[["lat","lon"]].mean()
 A["site_lat"]=A.Site_ID.map(site_pos.lat)
 A["site_lon"]=A.Site_ID.map(site_pos.lon)
@@ -82,11 +99,12 @@ A["Realm_Name"]="Central Indo-Pacific"
 out=pd.DataFrame(dict(Site_ID=A.Site_ID,Latitude_Degrees=A.site_lat,Longitude_Degrees=A.site_lon,Date_Year=A.year,
 	Date_Month=A.month,Date_Day=A.day,Percent_Bleached=A.percent_bleached,Ecoregion_Name=A.Ecoregion_Name,
 	Realm_Name=A.Realm_Name,Country_Name="Australia",Source="GBR_external_" + A.survey_type,Bleaching_Level="Population",
-	survey_type=A.survey_type,source=A.source,sub_source=A.sub_source,source_id=A.source_id,survey_lat=A.lat,survey_lon=A.lon,
+	survey_type=A.survey_type,source=A.source,sub_source=A.sub_source,source_id=A.source_id,n_surveys=A.n_surveys,
+	source_ids=A.source_ids,survey_lat=A.lat,survey_lon=A.lon,
 	depth_m=A.depth_m,coord_id=A.coord_id,coord_km=A.coord_km,meow_ecoregion=A.meow))
 out=out.sort_values(["survey_type","Site_ID","Date_Year","Date_Month"]).reset_index(drop=True)
 out.to_csv("data/coracle_additions_surveys.csv",index=False)
-print(out.groupby("survey_type").agg(surveys=("Site_ID","size"),sites=("Site_ID","nunique"),
+print(out.groupby("survey_type").agg(site_months=("Site_ID","size"),surveys=("n_surveys","sum"),sites=("Site_ID","nunique"),
 	bleached10=("Percent_Bleached",lambda v:(v>=10).sum()),years=("Date_Year",lambda v:str(v.min()) + "-" + str(v.max()))))
 print(out.groupby(["survey_type","Ecoregion_Name"]).size())
 print("Max distance to forecast location (km):",round(out.coord_km.max(),2))

@@ -4,8 +4,12 @@
 ###   coracle            Coracle panel only (reproduces 07)
 ###   plus_transect      + transect surveys
 ###   plus_transect_rhis + transect and RHIS surveys
-### New surveys: Bleaching_Level Population, own Site_IDs (>= 900000), ecoregions mapped to Coracle's names (04),
-### DHW = observed CoralTemp monthly max at the nearest forecast location (05).
+### New surveys: Bleaching_Level Population, own Site_IDs (>= 900000), one per site-month (04), ecoregions mapped to
+### Coracle's names (04), DHW = observed CoralTemp monthly max at the nearest forecast location (05).
+### Standard errors (decided with the user): Conley 200 km for the global model and the regional models (residual
+### correlation decays by ~200 km in Coracle's tests), except the GBR regional model, which is clustered by survey year
+### in every variant (Conley is not positive definite for the GBR fits with the new data at 200-500 km, and ecoregion
+### clustering has only 2 clusters there). se_method records the choice.
 ### Outputs (data/model_outputs/<variant>/): global_linear_lat_coefs.csv, global_linear_lat_vcov.csv,
 ###   regional_comparison.csv (as 07), panel.csv (data used: region, DHW, survey source);
 ###   data/model_outputs/summary.csv (coefficients of all variants)
@@ -15,6 +19,7 @@ library(dplyr)
 library(fixest)
 
 coracle_dir <- "~/Documents/projects/Coracle/"
+stopifnot(file.exists(paste0(coracle_dir, "bleaching_data_final/Final_Panel_Data_allDHW_01July.csv")))
 out_dir     <- "data/model_outputs/"
 
 DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Panel_Data_allDHW_01July.csv"))
@@ -58,17 +63,14 @@ assign_region <- function(eco, realm) {
 
 fml_global   <- Percent_Bleached ~ DHW + DHW:abs_lat | Site_ID + Date_Year + Ecoregion_Name^Date_Month
 fml_regional <- Percent_Bleached ~ DHW | Site_ID + Date_Year + Ecoregion_Name^Date_Month
-# Conley 200 km as 07; where that matrix is not positive definite (the GBR fit with RHIS: SE ~ 0 after fixest's
-# fix), 100 km is used instead (se_method records which)
-conley_km <- function(m, km) vcov_conley(m, lat = "Latitude_Degrees", lon = "Longitude_Degrees",
-                                         cutoff = km, distance = "spherical")
+# Conley 200 km as 07 (stops if the matrix is not positive definite); GBR regional model: clustered by survey year
 conley <- function(m) {
-  V <- suppressWarnings(conley_km(m, 200))
-  if (min(eigen(V, only.values = TRUE)$values) < 1e-8 * max(diag(V)) || min(diag(V)) < 1e-12) {
-    V <- conley_km(m, 100); attr(V, "se_method") <- "conley100"
-  } else attr(V, "se_method") <- "conley200"
+  V <- suppressWarnings(vcov_conley(m, lat = "Latitude_Degrees", lon = "Longitude_Degrees", cutoff = 200, distance = "spherical"))
+  stopifnot(min(eigen(V, only.values = TRUE)$values) > 1e-8 * max(diag(V)))
+  attr(V, "se_method") <- "conley200"
   V
 }
+year_cluster <- function(m) { V <- vcov(m, cluster = ~Date_Year); attr(V, "se_method") <- "year_cluster"; V }
 regions <- c("Caribbean", "Coral_Triangle", "East_Africa", "GBR", "SW_Pacific")
 
 variants <- list(coracle            = prep(DF),
@@ -90,7 +92,7 @@ for (v in names(variants)) {
   for (reg in regions) {
     sub <- d %>% filter(region == reg)
     m <- feols(fml_regional, data = sub, notes = FALSE)
-    vr <- conley(m)
+    vr <- if (reg == "GBR") year_cluster(m) else conley(m)
     lat_bar <- mean(sub$abs_lat)
     g <- c(1, lat_bar)
     comparison[[reg]] <- data.frame(region = reg, n = nrow(sub), n_used = nobs(m), mean_abs_lat = lat_bar,

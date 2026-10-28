@@ -1,0 +1,305 @@
+================================================================================
+REVIEW OF THE gbr_external BLEACHING-DATA PIPELINE
+================================================================================
+Date:        28 October 2026
+Scope:       01_download.py, 02_harmonise.py, 03_overlap_coracle.py,
+             04_coracle_additions.py (primary); 05_extract_obs_dhw.py,
+             06_impact_models_additions.R, 07/08 (secondary)
+Method:      Full re-run of 01-04 in the FAIR conda env
+             (/home/mkotz/anaconda3/envs/FAIR/bin/python) with all 8 data
+             outputs backed up first (sha256), followed by byte-level diff;
+             re-run of 06 (Rscript 4.1.2 + fixest) and 07/08; plus targeted
+             re-derivations and data checks against the raw sources.
+Reviewed     Instructions given to the building agent: (i) bleaching extent
+against:     (% corals/colonies), not intensity; (ii) check overlap with the
+             Coracle data by location (5 km) and timing; (iii) prefer
+             in-water surveys over aerial; (iv) make it reproducible.
+
+VERDICT (summary)
+- The pipeline is unusually well documented and the data-checking logic is
+  largely sound. Instructions (i) and (iii) are satisfied for the panel
+  additions; (ii) is *checked* exhaustively but the *exclusion* policy is far
+  narrower than "5 km + timing" (see A1); (iv) holds on this machine
+  (byte-identical re-run of 01-04) but is fragile: no pinned environment,
+  HPC step manual, outputs not version-controlled.
+- No correctness bug was found that changes the additions file. The issues
+  below are documentation inaccuracies, robustness gaps, and scientific
+  assumptions that need an explicit decision, several of which affect the
+  impact-model results that consume these data.
+
+================================================================================
+A. REPRODUCIBILITY (instruction iv)
+================================================================================
+VERIFIED
+- 01, 02, 03, 04 all re-ran to exit 0 in the FAIR env and all 8 data outputs
+  (download_log, gbr_bleaching_harmonised [7,789 rows], sources,
+  gbr_overlap_summary[_by_source], gbr_overlap_pairs, coracle_gbr_counts,
+  coracle_additions_surveys [1,164 rows]) are BYTE-IDENTICAL (sha256) to the
+  pre-re-run state.
+- 06 re-ran under R 4.1.2/fixest (GBR plus_transect_rhis: DHW coef 4.620,
+  n=1,462; Conley SEs) and 07/08 re-ran without error.
+- 01 records checksums, landing pages and licences per source; restricted
+  (CC BY-NC) sources are documented as such.
+
+LIMITATIONS (not fully verified, and why)
+- 01 was re-run against already-downloaded raw files: it verifies recorded
+  checksums but does not prove that fresh downloads still match (upstream
+  files can change; this is inherent and reasonably mitigated by the log).
+- 05 runs on the HPC with manual copy-in/copy-out (documented in its header).
+  The HPC step is not scripted end-to-end and its output
+  (coracle_additions_dhw.csv) has no recorded checksum anywhere in the repo,
+  so it cannot be verified the way 01's downloads can.
+- 07/08 outputs are gitignored (*.png, gbr_external/tables/, gbr_external/
+  data/), so I could not byte-diff the regenerated figures/tables against
+  the agent's originals (process slip on my side: I re-ran 07/08 before
+  realising the outputs were not in my backup). They are deterministic
+  transforms of the verified data outputs, but this is asserted, not proven.
+
+FRAGILITIES (reproducibility risks)
+- R1 (MEDIUM): No pinned environment. 03 uses groupby.apply(...,
+  include_groups=False), which requires pandas >= 2.2 (TypeError on older
+  pandas). No requirements.txt / environment.yml exists for the Python side,
+  and nothing pins R/fixest versions.
+- R2 (MEDIUM): The FAIR env emits "ERROR 1: PROJ: proj_create_from_database:
+  Open of .../FAIR/share/proj failed" during shapefile reads and during 02's
+  to_crs(3577) centroid step (non-fatal here; outputs identical). On a
+  machine where PROJ resolves differently, the GBR-feature centroid
+  positions used for 24 JCU 2016 reefs could shift.
+- R3 (LOW-MEDIUM): Derived outputs are unversioned (gitignored). Raw data
+  being excluded from git is defensible (CC BY-NC layers), but the small
+  derived CSVs (harmonised, additions, overlap summaries) carry the
+  scientific record and are only regenerable given a matching environment.
+- R4 (LOW): Hardcoded absolute path to the Coracle data
+  (/home/mkotz/Documents/projects/Coracle/bleaching_data_final/) in 03/04/06;
+  README documents it, but nothing checks it exists with the expected
+  content (e.g. a row-count or checksum assertion).
+
+================================================================================
+B. CODING ERRORS / ROBUSTNESS ISSUES
+================================================================================
+None of these change the current additions file; all are real defects or
+traps for future use.
+
+- B1 (MEDIUM, documentation vs code): README claims "200 of the 309 GBRMPA
+  2016 sites match an Eye on the Reef site on the same day within 500 m with
+  identical site-mean %". The code (04, gbrmpa_dup) matches on same day +
+  <500 m ONLY - there is no percentage criterion - and flags 208 of 309
+  rows, not 200. Recomputed from the data: of the 208 dropped rows, only
+  ~150 have an EoR match within 0.05 pp; for the remainder the best same-day
+  EoR value differs (mean 1.47 pp, max 22.2 pp; median 0). The dedup design
+  (keep EoR, drop GBRMPA) is defensible since the layers are largely the
+  same surveys, but (a) the README overstates the agreement, and (b) ~58
+  rows are discarded in favour of an EoR number that differs by up to 22 pp
+  - i.e. the two layers conflict at those sites and the choice of EoR is
+  arbitrary. Worth: fix the README numbers, and keep the GBRMPA value as a
+  documented alternative for the conflicting subset.
+
+- B2 (LOW): 03_overlap_coracle.py contains dead code: variable gc_src is
+  assigned once and never used (the loop recomputes the source mapping
+  internally).
+
+- B3 (LOW): sub_source is never set for four sources (02 does not pass the
+  const): Berkelmans aerial (1,299 rows), EcoRRAP (26), Keppel (30), and 8
+  GCBE3 rows where DATA_POINT_OF_CONTACT/SOURCE is NaN. Consequence: 52 of
+  the 1,164 additions rows have blank sub_source. Current downstream code
+  handles this defensively (03 keys on fillna(""), 08 fills ""), but the
+  provenance column is incomplete and any future groupby('sub_source')
+  without fillna will silently drop these rows.
+
+- B4 (NIT): 02 comment says "29 rows have no reef ID" for Berkelmans; the
+  harmonised file has 30 rows with NaN site_id_source.
+
+- B5 (NIT): 03's pair tie-break uses |month_new - month_ref| without
+  wraparound (Dec vs Jan scores 11, not 1). Only affects ordering inside
+  gbr_overlap_pairs.csv.
+
+- B6 (NIT): 02 Keppel maps month strings via a dict; an unmapped MONTH value
+  would silently become NaN month (none are present: April/June/October
+  only).
+
+- B7 (NIT, for future users): Baird 2016 in-water rows carry
+  data_type='transect' while their only value is a category converted via
+  the aerial mid-points (percent_bleached_converted). 04 correctly excludes
+  them (requires measured percent_bleached), but anyone filtering the
+  harmonised file on data_type=='transect' will mix converted categories
+  into measured % unless they also check the definition columns.
+
+================================================================================
+C. PROBLEMATIC ASSUMPTIONS (scientific judgment calls)
+================================================================================
+Context: the additions file is 1,164 surveys at 355 sites (98 transect /
+257 RHIS), years 2015-2022 (2015: 215, 2016: 535, 2017: 362, 2020: 30,
+2022: 22). Composition: RHIS 872 (EoR 2015/16/17: 197/331/298; GBRMPA 2016:
+46); transect 292 (GCBE3-derived 152; AIMS 2016: 50; AIMS 2017: 7; Frade
+2016: 31; EcoRRAP 2022: 22; Keppel 2020: 30).
+
+- A1 (HIGH relevance to instruction ii): The overlap CHECK is thorough
+  (nearest-site distance, same-year and same-year-month flags at 5 km
+  against three Coracle references, pair-level evidence file), but the
+  EXCLUSION in 04 (likely_in_coracle) requires same year-month, within
+  5 km, AND % equal within 0.05 pp - i.e. it removes only literal copies
+  (verified: the 55 excluded candidate rows are all GCBE3 Reef Check
+  Australia; 0 of the 1,164 added surveys carry the flag). Consequence,
+  quantified: 204 added surveys (17.5%) are within 5 km of a Coracle panel
+  site with a same-year survey (195 of them EoR 2015-17); 27 are same
+  year-month within 5 km; 88 of the 355 new sites sit within 5 km of a
+  Coracle panel site. In the pooled panel these become separate Site_IDs at
+  the same reef, so a single reef-year event is counted as multiple
+  pseudo-independent sites. Counterpoint: Coracle's own panel already has
+  multiple sites per reef, and a same-year (but different-month) survey is a
+  genuinely different observation given monthly DHW. This is a defensible
+  but UNDOCUMENTED-AS-A-CHOICE policy: the instruction said "check whether
+  data is already covered ... within 5 km and timing", and the effective
+  exclusion radius is "5 km + same month + identical %", not "5 km +
+  timing". Recommend: an explicit decision + a sensitivity variant that
+  drops same-year 5 km overlaps (or merges them into the Coracle Site_ID).
+
+- A2 (MEDIUM): Internal duplication across programmes WITHIN the additions.
+  54 added surveys have a different-sub_source survey within 1 km in the
+  same year-month (AIMS2016: 27, EoR2016: 25, GBRMPA2016: 2) - e.g. an AIMS
+  LTMP transect mean and an EoR Reef Health visual estimate of the same
+  reef-month, kept as separate sites. 04 dedups only GCBE3-vs-new
+  (gcbe3_copy, via possible_dup_other_source) and GBRMPA-vs-EoR (same day);
+  the same-reef-month overlap between AIMS transects and EoR RHIS is not
+  deduplicated or flagged in the additions file (the flag exists in the
+  harmonised file but is not applied).
+
+- A3 (MEDIUM): Keppel 2020 post-peak follow-ups. All 10 stations were
+  surveyed in April, June AND October 2020; all three rounds are in the
+  additions (30 rows). June/October are post-peak recovery/mortality
+  surveys: % bleached is low because the event ended (or bleached colonies
+  died), not because heat stress was low, while accumulated DHW is still
+  elevated. With Site + Year FE these rows actively shape the within-site
+  DHW-bleaching slope (bias direction: attenuation). The date_note
+  documents them as follow-ups, but 04 neither excludes nor flags them.
+  Recommend: peak-only (April) variant, or an explicit post-peak flag
+  column.
+
+- A4 (MEDIUM-HIGH): Definitional heterogeneity pooled into one
+  Percent_Bleached. The added "extent" measures differ systematically:
+    - AIMS 2016/17 + Frade 2016: % of colonies bleached incl. paling
+      (CAT.3 = 1-50% bleached counts as bleached), recently-dead colonies
+      in the denominator;
+    - EcoRRAP 2022: % of scored colonies (13 taxa) with score 2-4, over ALL
+      scored colonies incl. scores 5 (partial mortality) and 6 (dead) - a
+      live+dead denominator understates % bleached where mortality is high;
+    - Keppel 2020: % of hard-coral POINTS bleached or partially bleached;
+    - EoR/GBRMPA RHIS: observer's visual estimate of total % of living
+      coral bleached (5 m radius site means);
+    - GCBE3 contributors (152 of 292 transect rows): contributed values of
+      unstated per-contributor method.
+  All qualify as "extent" per instruction (i), and per-row definitions are
+  documented in the harmonised file (good), but 06 pools them into one
+  outcome with no definition-level fixed effect or sensitivity split
+  (the transect/rhis variant split is partial mitigation). The same
+  criticism applies to GCBD itself, so this may be acceptable - but it
+  should be tested, not assumed.
+
+- A5 (MEDIUM): AIMS 2017 in-water is 80% discarded. 32 of 40 rows (2017,
+  mostly inshore MMP stations) have class percentages that do not sum to
+  100 (sums 41-139%) and are renormalised then EXCLUDED from the additions
+  (04 drops rows whose definition contains "renormalised"). I verified this
+  is a genuine source-data problem, not an agent bug: in the 2016 file the
+  classes sum to ~100 and BLEACH_PER == 100 - CAT.1 exactly (corr 1.00),
+  while in the 2017 file BLEACH_PER correlates only 0.34 with 100 - CAT.1 -
+  the 2017 file is internally inconsistent in two independent ways. Still,
+  dropping 32 of 40 rows of a key LTMP source in a major bleaching year is
+  heavy. Recommend: sensitivity run including the renormalised rows, and/or
+  query AIMS about the 2017 file (also note the source's own BLEACH_PER
+  counts recently-dead colonies as bleached - the agent's choice to compute
+  CAT.3+4+5 renormalised instead is correct for 2016 and better-documented
+  than the source field).
+
+- A6 (MEDIUM): The weakest measurement type dominates. 826 of 1,164 added
+  surveys (71%) are EoR Reef Health RHIS observer visual estimates, not
+  measured proportions. Measurement error in the outcome attenuates the
+  DHW-bleaching slope in the rhis and pooled variants relative to transect
+  variants. 06's variant structure (transect-only vs +rhis) makes this
+  visible - good - but the pooled headline uses both.
+
+- A7 (LOW-MEDIUM): 06 does not aggregate repeated surveys of the same
+  site-year-month: 261 of 799 site-year-month cells contain >1 survey (max
+  6). These rows share Site + Year + Ecoregion x Month FE and (usually)
+  identical DHW, and enter as independent observations - overstating the
+  effective n and re-weighting well-surveyed cells. Also Conley-200km SEs
+  are not positive definite for the GBR + rhis fit, falling back to 100 km
+  (documented in the script and recorded in se_method, but the headline GBR
+  SEs are fragile).
+
+- A8 (LOW): Site construction for additions: 0.5 km single-linkage clusters
+  per survey type across all sources and years (chaining can merge surveys
+  >0.5 km apart); site position = unweighted mean of survey positions; DHW
+  extracted at the forecast location nearest the site mean (max offset
+  3.71 km - acceptable at CoralTemp's 5 km resolution). Note 02 uses a
+  different scale (300 m) for EoR plot-to-site clustering; both documented.
+
+- A9 (NON-ISSUE, verified): The Coracle ecoregion split is approximated at
+  20.5 S vs the true Veron boundaries (20.35/20.74 S). Zero added sites
+  fall in the ambiguous band, so no site is mis-assigned in the current
+  data. Site_IDs >= 900000 cannot collide with Coracle's (max 20,882).
+
+- A10 (LOW): 1998 aerial surveys get month = NaN while 2002 gets month = 3
+  (1998's window spans Mar-Apr, 2002's is March-only). Inconsistent but
+  documented, and irrelevant to the additions (aerial excluded); it only
+  means 1998 aerial rows can never match on year-month in the overlap
+  flags.
+
+================================================================================
+D. CHECKS RUN THAT PASSED (for completeness)
+================================================================================
+- Instruction (i): all 1,164 added surveys use MEASURED percent_bleached
+  (0 use converted category mid-points; range 0-100). Category-derived
+  values are isolated in percent_bleached_converted with a documented
+  conversion_reference, and are excluded from the additions.
+- Instruction (iii): additions contain only transect and RHIS in-water
+  surveys; aerial, manta and citizen-science rows are harmonised for
+  overlap documentation only and excluded from the additions.
+- Keppel aggregation: Totalcount == B + PB + NB in all 4,014 raw rows (the
+  % is genuinely "% of hard-coral points").
+- Berkelmans recode: raw ratings are strictly 1-5 (566/257/156/171/149), so
+  5 - rating -> 0-4 is valid.
+- GCBE3 "Angus Thompson" prefix exclusion: the raw DATA_POINT_OF_CONTACT
+  values literally begin "Angus Thompson" (325 in-situ rows in the GBR
+  box); 0 Thompson rows reach the additions.
+- DHW coverage: 100% of additions have observed DHW (no silent drops at
+  the 05/06 boundary; 08 also asserts coverage).
+- GBRMPA/EoR dedup direction (keep EoR, drop GBRMPA) is consistent and
+  the surviving GBRMPA rows (46) are those without a same-day EoR twin.
+- 06 region assignment: the 6 Moreton Bay RHIS rows fall to "Other"
+  (excluded from regional fits), consistent with how Coracle's own
+  Moreton Bay rows are treated.
+- README claims verified where checkable: 383 Population surveys at 94
+  Coracle panel sites 2003-2017 (coracle_gbr_counts.csv); 2/57 and 32/40
+  AIMS renormalised rows; aerial mid-points and the GCBD Donner 5.5/30.5/75
+  correspondence (03's crosstab).
+
+================================================================================
+E. RECOMMENDATIONS (prioritised)
+================================================================================
+ 1. Decide the overlap-exclusion policy explicitly (A1) and add a
+    sensitivity variant (drop same-year 5 km overlaps / merge with Coracle
+    Site_IDs). State the chosen policy in the README.
+ 2. Dedup or flag the 54 cross-programme same-reef-month rows (A2) -
+    e.g. extend the possible_dup-based exclusion beyond GCBE3 rows, or
+    aggregate additions to reef-month.
+ 3. Exclude or sensitivity-test the Keppel June/October follow-ups (A3).
+ 4. Aggregate (or weight) repeated site-year-month cells in 06, and treat
+    the GBR + rhis Conley SEs as fragile (A7).
+ 5. Add a definition-level sensitivity split for the pooled outcome (A4)
+    and one including AIMS 2017 renormalised rows (A5).
+ 6. Fix documentation/code nits: README GBRMPA numbers and "identical %"
+    claim (B1), "29 rows" -> 30 (B4), remove dead gc_src (B2), set
+    sub_source for EcoRRAP/Keppel (B3).
+ 7. Reproducibility hardening (R1-R4): pin the Python and R environments,
+    record a checksum for the HPC-produced coracle_additions_dhw.csv,
+    consider committing the small derived CSVs to git, and make the
+    Coracle-data path configurable or asserted.
+
+================================================================================
+Overall: a careful, well-documented piece of work. The main scientific
+exposures are (a) the effective overlap-exclusion policy being much narrower
+than the stated 5 km + timing criterion, (b) unflagged post-peak Keppel
+surveys, and (c) pooling heterogeneous "extent" definitions. No coding error
+was found that invalidates the current outputs; the byte-identical re-run of
+01-04 on this machine is a genuinely strong reproducibility result.
+================================================================================

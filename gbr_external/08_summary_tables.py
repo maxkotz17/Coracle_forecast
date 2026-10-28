@@ -16,6 +16,7 @@ import pandas as pd
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs("tables",exist_ok=True)
 CORACLE="/home/mkotz/Documents/projects/Coracle/bleaching_data_final/"
+assert os.path.exists(CORACLE + "Final_Panel_Data_allDHW_01July.csv"),"Coracle bleaching data not found at " + CORACLE
 
 H=pd.read_csv("data/gbr_bleaching_harmonised.csv",low_memory=False)
 H=H.merge(pd.read_csv("data/harmonised_obs_dhw.csv")[["source_id","dhw","dhw_basis"]],on="source_id",how="left")
