@@ -4,9 +4,9 @@
 #SBATCH --job-name="sstvar"
 #SBATCH --output=temp/%x_%j.out
 #SBATCH --error=temp/%x_%j.err
-#SBATCH --cpus-per-task=4
+#SBATCH --cpus-per-task=1
 #SBATCH --ntasks=1
-#SBATCH --time=02:00:00
+#SBATCH --time=01:15:00
 
 module load CONDA-FORGE/miniforge3-23.3.1-1
 eval "$(conda shell.bash hook)"

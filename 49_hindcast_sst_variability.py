@@ -29,17 +29,21 @@ inits=[pd.Period(str(y) + "-" + str(m).zfill(2),"M") for y in range(1985,2024) f
 t0=time.time()
 for init in inits:
 	f=FORECAST_DIR + "sst/initialization=" + str(init) + "/part-0" + str(part) + ".parquet"
-	T=ds.dataset(f).to_table(columns=["coord_id","member","date","sst"],filter=ds.field("member")<NMEM)
-	ci=lookup[T.column("coord_id").to_numpy()]
-	mem=T.column("member").to_numpy()
-	tm=T.column("date").to_numpy().astype("datetime64[D]").astype("datetime64[M]").astype(np.int64)
-	sst=T.column("sst").to_numpy()
-	lm=tm-(init.year-1970)*12-(init.month-1)
-	ok=(lm>=0)&(lm<NLEAD)&(ci>=0)
-	key=(lm[ok]*nc+ci[ok])*NMEM+mem[ok]
+	#Read in record batches (low memory: 1 CPU suffices)
 	nb=NLEAD*nc*NMEM
-	s=np.bincount(key,weights=sst[ok],minlength=nb).reshape(NLEAD,nc,NMEM)
-	n=np.bincount(key,minlength=nb).reshape(NLEAD,nc,NMEM)
+	s=np.zeros(nb)
+	n=np.zeros(nb,np.int64)
+	for B in ds.dataset(f).to_batches(columns=["coord_id","member","date","sst"],filter=ds.field("member")<NMEM,batch_size=4_000_000):
+		ci=lookup[B.column("coord_id").to_numpy()]
+		mem=B.column("member").to_numpy()
+		tm=B.column("date").to_numpy().astype("datetime64[D]").astype("datetime64[M]").astype(np.int64)
+		lm=tm-(init.year-1970)*12-(init.month-1)
+		ok=(lm>=0)&(lm<NLEAD)&(ci>=0)
+		key=(lm[ok]*nc+ci[ok])*NMEM+mem[ok]
+		s+=np.bincount(key,weights=B.column("sst").to_numpy()[ok],minlength=nb)
+		n+=np.bincount(key,minlength=nb)
+	s=s.reshape(NLEAD,nc,NMEM)
+	n=n.reshape(NLEAD,nc,NMEM)
 	#Days per target month: complete months only
 	ndays=np.array([(init+l).days_in_month for l in range(NLEAD)])
 	full=n==ndays[:,None,None]
