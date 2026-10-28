@@ -19,7 +19,10 @@ from scipy.cluster.hierarchy import fcluster,linkage
 #site with a same-year survey), and surveys of the same reef-month by another programme (e.g. AIMS transect and Eye on
 #the Reef RHIS, which fall in different same-type sites), are genuinely separate observations and kept; spatial
 #dependence is handled by the standard errors (Conley / clustering in 06), not by exclusion.
-#Sites: single-linkage clusters of survey positions within SITE_KM, per survey type. Surveys of the same site in the
+#Sites: single-linkage clusters of survey positions within SITE_KM, per survey type, split by programme (RHIS: Eye on
+#the Reef and the GBRMPA 2016 campaign count as one programme; transect sources separately) and depth band (<= DEPTH_SPLIT
+#m vs deeper), so that a site is a fixed spot, depth zone and method that is resurveyed (one rule for both types; without
+#the split, deeper transects in hotter months correlated 0.34 with DHW within sites). Surveys of the same site in the
 #same year-month (separate spots, habitats or depths, often on the same day; they share DHW and all fixed effects) are
 #averaged to one observation, as in the Coracle panel (one survey per site-month); sites with >= 2 site-months are kept
 #(repeat site-months in the same year included). Ecoregion: MEOW ecoregion of the nearest forecast location (coord_id),
@@ -32,6 +35,7 @@ from scipy.cluster.hierarchy import fcluster,linkage
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 SITE_KM=0.5
+DEPTH_SPLIT=6
 SITE_ID0=900000
 
 H=pd.read_csv("data/gbr_bleaching_harmonised.csv",low_memory=False)
@@ -64,18 +68,21 @@ def clusters(d):
 	xy=np.c_[d.lat*111.2,d.lon*111.2*np.cos(np.deg2rad(d.lat))]
 	return pd.Series(fcluster(linkage(xy,"single"),SITE_KM,"distance"),index=d.index)
 A["site_k"]=A.groupby("survey_type",group_keys=False)[["lat","lon"]].apply(clusters)
-#Average surveys of the same site and year-month
 A["sub_source"]=A.sub_source.fillna("").astype(str)
-G=A.groupby(["survey_type","site_k","year","month"])
+A["programme"]=np.where(A.survey_type=="rhis","RHIS",A.sub_source.str.replace(r"AIMS20\d\d_inwater","AIMS in-water",regex=True))
+A["depth_band"]=np.select([A.depth_m.isna(),A.depth_m>DEPTH_SPLIT],["unknown","deep"],"shallow")
+#Average surveys of the same site and year-month
+G=A.groupby(["survey_type","site_k","programme","depth_band","year","month"])
 A=G.agg(day=("day","min"),percent_bleached=("percent_bleached","mean"),lat=("lat","mean"),lon=("lon","mean"),
 	depth_m=("depth_m","mean"),n_surveys=("percent_bleached","size"),source=("source",lambda v:"; ".join(sorted(set(v)))),
 	sub_source=("sub_source",lambda v:"; ".join(sorted(set(v)))),source_ids=("source_id",lambda v:";".join(v))).reset_index()
 print("Site-months:",len(A),"; with > 1 survey averaged:",int((A.n_surveys>1).sum()))
-A["n_site"]=A.groupby(["survey_type","site_k"]).lat.transform("size")
+SK=["survey_type","site_k","programme","depth_band"]
+A["n_site"]=A.groupby(SK).lat.transform("size")
 A=A[A.n_site>=2].copy()
-keys=A[["survey_type","site_k"]].drop_duplicates().sort_values(["survey_type","site_k"]).reset_index(drop=True)
+keys=A[SK].drop_duplicates().sort_values(SK).reset_index(drop=True)
 keys["Site_ID"]=SITE_ID0 + np.arange(len(keys))
-A=A.merge(keys,on=["survey_type","site_k"])
+A=A.merge(keys,on=SK)
 A["source_id"]=A.Site_ID.astype(str) + "_" + A.year.astype(int).astype(str) + A.month.astype(int).astype(str).str.zfill(2)
 site_pos=A.groupby("Site_ID")[["lat","lon"]].mean()
 A["site_lat"]=A.Site_ID.map(site_pos.lat)
@@ -99,7 +106,7 @@ A["Realm_Name"]="Central Indo-Pacific"
 out=pd.DataFrame(dict(Site_ID=A.Site_ID,Latitude_Degrees=A.site_lat,Longitude_Degrees=A.site_lon,Date_Year=A.year,
 	Date_Month=A.month,Date_Day=A.day,Percent_Bleached=A.percent_bleached,Ecoregion_Name=A.Ecoregion_Name,
 	Realm_Name=A.Realm_Name,Country_Name="Australia",Source="GBR_external_" + A.survey_type,Bleaching_Level="Population",
-	survey_type=A.survey_type,source=A.source,sub_source=A.sub_source,source_id=A.source_id,n_surveys=A.n_surveys,
+	survey_type=A.survey_type,programme=A.programme,depth_band=A.depth_band,source=A.source,sub_source=A.sub_source,source_id=A.source_id,n_surveys=A.n_surveys,
 	source_ids=A.source_ids,survey_lat=A.lat,survey_lon=A.lon,
 	depth_m=A.depth_m,coord_id=A.coord_id,coord_km=A.coord_km,meow_ecoregion=A.meow))
 out=out.sort_values(["survey_type","Site_ID","Date_Year","Date_Month"]).reset_index(drop=True)
