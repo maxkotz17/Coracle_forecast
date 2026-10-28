@@ -194,13 +194,13 @@ rb.to_csv("model_outputs/baseline_bleaching_by_region.csv",index=False)
 print("Frequency bias per region, lead 4")
 print(rb[rb.lead==4].pivot(index="region",columns="rule",values="freq_bias").round(2).to_string())
 
-#### Figure: rows all / El Nino surveys; columns ROC area, SEDI, hit rate, false alarm ratio, frequency bias ####
+#### Figure: rows all / El Nino surveys; columns ROC area, SEDI, hit rate, false alarm ratio, false alarm rate, frequency bias ####
 rcol={"Zero baseline, 50%":"#6250d6","Zero baseline, tuned k":"#eb6834","Ecoregion baseline, 50%":"#1baf7a",
 	"Own-site baseline, 50%":"#2a78d6","Ecoregion baseline, tuned k":"0.55"}
 roc_col={"Zero baseline":"#6250d6","Ecoregion baseline":"#1baf7a","Own site baseline":"#2a78d6"}
-metrics=[("roc","ROC area",0.5),("sedi","SEDI",0),("hit_rate","Hit rate",None),("false_alarm_ratio","False alarm ratio",None),
+metrics=[("roc","ROC area",0.5),("sedi","SEDI",0),("hit_rate","Hit rate",None),("false_alarm_ratio","False alarm ratio",None),("false_alarm_rate","False alarm rate",None),
 	("freq_bias","Frequency bias",1)]
-fig,axs=plt.subplots(2,5,figsize=(WIDTH,4.4))
+fig,axs=plt.subplots(2,6,figsize=(WIDTH*6/5,4.4))
 for r,st in enumerate(["All","El Nino"]):
 	for j,(m,lab,ref) in enumerate(metrics):
 		ax=axs[r,j]
@@ -224,7 +224,8 @@ for r,st in enumerate(["All","El Nino"]):
 	axs[r,1].set_ylim(-0.1,1)
 	axs[r,2].set_ylim(0,1)
 	axs[r,3].set_ylim(0,1)
-	axs[r,4].set_ylim(0,2)
+	axs[r,4].set_ylim(bottom=0)
+	axs[r,5].set_ylim(0,2)
 	axs[r,0].text(-0.62,0.5,"All surveys" if st=="All" else "El Niño",transform=axs[r,0].transAxes,rotation=90,va="center",
 		ha="center",fontsize=7,fontweight="bold")
 for i,ax in enumerate(axs.ravel()):
@@ -232,7 +233,7 @@ for i,ax in enumerate(axs.ravel()):
 	ax.grid(axis="y",color="0.92",lw=0.5)
 	ax.tick_params(labelsize=6)
 	ax.xaxis.label.set_size(6)
-	ax.text(-0.02,1.04,"abcdefghij"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	ax.text(-0.02,1.04,"abcdefghijkl"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h,l=axs[0,1].get_legend_handles_labels()
 fig.legend(h,l,loc="upper center",ncol=3,frameon=False,fontsize=6.5)
 fig.tight_layout(rect=(0.035,0,1,0.91),w_pad=0.5)

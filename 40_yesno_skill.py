@@ -106,7 +106,7 @@ else:
 		Yb=pd.read_csv("model_outputs/bleaching_yesno" + suffix + ".csv").rename(columns={"stratum":"group"})
 	Qb=pd.concat([Rb.assign(metric="roc"),Yb],ignore_index=True)
 
-#### Figure: rows DHW / bleaching, columns ROC area, SEDI, hit rate, false alarm ratio, frequency bias ####
+#### Figure: rows DHW / bleaching, columns ROC area, SEDI, hit rate, false alarm ratio, false alarm rate, frequency bias ####
 if by_region:
 	gnames=["All"] + regions
 	gcol=dict(rcol,All="k")
@@ -115,7 +115,7 @@ else:
 	gnames=["All","El Nino","non-El Nino"]
 	gcol={"All":"k","El Nino":"#eb6834","non-El Nino":"#1baf7a"}
 	glab={"All":"All","El Nino":"El Niño","non-El Nino":"Non-El Niño"}
-metrics=[("roc","ROC area",0.5),("sedi","SEDI",0),("hit_rate","Hit rate",None),("false_alarm_ratio","False alarm ratio",None),
+metrics=[("roc","ROC area",0.5),("sedi","SEDI",0),("hit_rate","Hit rate",None),("false_alarm_ratio","False alarm ratio",None),("false_alarm_rate","False alarm rate",None),
 	("freq_bias","Frequency bias",1)]
 
 def as_auc(d):
@@ -158,7 +158,7 @@ def bleaching_series(metric):
 		series.append((glab[g],gcol[g],d.loc[-1,"auc"],tuple(d.loc[0,["auc","auc_lo","auc_hi"]]),d.loc[1:7]))
 	return series
 
-fig,axs=plt.subplots(2,5,figsize=(WIDTH,4.4 if by_region else 4.2))
+fig,axs=plt.subplots(2,6,figsize=(WIDTH*6/5,4.4 if by_region else 4.2))
 for j,(metric,label,ref) in enumerate(metrics):
 	roc_panel(axs[0,j],dhw_series(metric),label,with_obs=False,ref=ref)
 	roc_panel(axs[1,j],bleaching_series(metric),label,ref=ref)
@@ -168,7 +168,7 @@ for i,ax in enumerate(axs.ravel()):
 	ax.tick_params(labelsize=6)
 	ax.xaxis.label.set_size(6)
 	ax.yaxis.label.set_size(7)
-	ax.text(-0.02,1.04,"abcdefghij"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	ax.text(-0.02,1.04,"abcdefghijkl"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 if by_region:
 	axs[0,0].set_ylim(0.75,1.0)
 	axs[1,0].set_ylim(0.3,1.0)
@@ -179,8 +179,10 @@ for ax in axs[:,1]:
 	ax.set_ylim(-0.3 if by_region else -0.1,1.0)
 for ax in list(axs[:,2])+list(axs[:,3]):
 	ax.set_ylim(0,1)
-axs[0,4].set_ylim(0,1.6)
-axs[1,4].set_ylim(0,2.2 if tuned else 1.6)
+for ax in axs[:,4]:
+	ax.set_ylim(bottom=0)
+axs[0,5].set_ylim(0,1.6)
+axs[1,5].set_ylim(0,2.2 if tuned else 1.6)
 axs[0,0].text(-0.62,0.5,"DHW ≥ 4",transform=axs[0,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
 axs[1,0].text(-0.62,0.5,"Bleaching ≥ 10%",transform=axs[1,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
 h,l=axs[0,0].get_legend_handles_labels()

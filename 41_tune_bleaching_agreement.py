@@ -152,14 +152,14 @@ for l in [0]+list(leads):
 pd.DataFrame(rows).to_csv("model_outputs/bleaching_agreement_scores_by_region.csv",index=False)
 
 #### Figure ####
-# a-d: scores against k (in-sample, all surveys; leads 0, 1, 4, 7), with the k giving frequency bias = 1
-# e: tuned k by lead (mean and range over LOYO folds)
-# f-i, k-n: scores by lead for the three rules, all surveys and El Nino surveys
+# a-e: scores against k (in-sample, all surveys; leads 0, 1, 4, 7), with the k giving frequency bias = 1
+# f: tuned k by lead (mean and range over LOYO folds)
+# g-k, l-p: scores by lead for the three rules, all surveys and El Nino surveys
 lcol={0:"k",1:"#2a78d6",4:"#eda100",7:"#e87ba4"}
 lname={0:"Obs. DHW",1:"Lead 1",4:"Lead 4",7:"Lead 7"}
 rcol={"Ensemble mean":"0.55","50% of realisations":"#6250d6","Tuned k":"#eb6834"}
-metrics=[("freq_bias","Frequency bias",1),("hit_rate","Hit rate",None),("false_alarm_ratio","False alarm ratio",None),("sedi","SEDI",0)]
-fig,axs=plt.subplots(3,5,figsize=(WIDTH,6.4))
+metrics=[("freq_bias","Frequency bias",1),("hit_rate","Hit rate",None),("false_alarm_ratio","False alarm ratio",None),("false_alarm_rate","False alarm rate",None),("sedi","SEDI",0)]
+fig,axs=plt.subplots(3,6,figsize=(WIDTH*6/5,6.4))
 for j,(m,lab,ref) in enumerate(metrics):
 	ax=axs[0,j]
 	for l in lcol:
@@ -175,7 +175,7 @@ for j,(m,lab,ref) in enumerate(metrics):
 	ax.set_xlim(0,1)
 axs[0,0].set_ylim(0,3)
 axs[0,0].legend(frameon=False,fontsize=6,loc="upper right")
-ax=axs[0,4]
+ax=axs[0,5]
 ax.errorbar(np.where(ksum.lead==0,-0.6,ksum.lead),ksum["mean"],yerr=[ksum["mean"]-ksum["min"],ksum["max"]-ksum["mean"]],fmt="o",color="#eb6834",ms=3,elinewidth=0.9)
 ax.axhline(0.5,color="0.6",lw=0.6,ls=":")
 ax.set_xticks([-0.6]+list(leads))
@@ -201,19 +201,20 @@ for r,st in [(1,"All"),(2,"El Nino")]:
 	axs[r,0].set_ylim(0,2)
 	for j in [1,2]:
 		axs[r,j].set_ylim(0,1)
-	axs[r,3].set_ylim(-0.1,1)
-	axs[r,4].set_visible(False)
+	axs[r,3].set_ylim(bottom=0)
+	axs[r,4].set_ylim(-0.1,1)
+	axs[r,5].set_visible(False)
 	axs[r,0].text(-0.62,0.5,"All surveys" if st=="All" else "El Niño",transform=axs[r,0].transAxes,rotation=90,va="center",ha="center",
 		fontsize=7,fontweight="bold")
 axs[0,0].text(-0.62,0.5,"All surveys",transform=axs[0,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
 h,l=axs[1,0].get_legend_handles_labels()
-fig.legend(h,l,loc="center",bbox_to_anchor=(0.9,0.33),frameon=False,fontsize=7,title="Yes/no rule",title_fontsize=7)
+fig.legend(h,l,loc="center",bbox_to_anchor=(0.92,0.33),frameon=False,fontsize=7,title="Yes/no rule",title_fontsize=7)
 for i,ax in enumerate([a for a in axs.ravel() if a.get_visible()]):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
 	ax.tick_params(labelsize=6)
 	ax.xaxis.label.set_size(6)
-	ax.text(-0.02,1.04,"abcdefghijklm"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	ax.text(-0.02,1.04,"abcdefghijklmnop"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 fig.tight_layout(rect=(0.045,0,1,1),w_pad=0.5)
 fig.savefig("figs/bleaching_agreement_tuning.png",dpi=300)
 print("Saved figs/bleaching_agreement_tuning.png")

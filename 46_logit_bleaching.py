@@ -157,9 +157,9 @@ Q=pd.concat([Q,L.replace({"rule":{"Zero baseline":"Linear, zero baseline","Zero 
 rcol={"Linear, zero baseline, 50%":"#6250d6","Linear, zero baseline, tuned k":"#eb6834","Linear, ecoregion baseline, 50%":"0.6",
 	"Logit, ecoregion-month, P >= 0.5":"#1baf7a","Logit, ecoregion-month, tuned":"#e87ba4","Logit, own site, P >= 0.5":"#2a78d6"}
 roc_col={"Linear, zero baseline":"#6250d6","Logit, ecoregion-month":"#1baf7a","Logit, own site":"#2a78d6"}
-metrics=[("roc","ROC area",0.5),("sedi","SEDI",0),("hit_rate","Hit rate",None),("false_alarm_ratio","False alarm ratio",None),
+metrics=[("roc","ROC area",0.5),("sedi","SEDI",0),("hit_rate","Hit rate",None),("false_alarm_ratio","False alarm ratio",None),("false_alarm_rate","False alarm rate",None),
 	("freq_bias","Frequency bias",1)]
-fig,axs=plt.subplots(2,6,figsize=(WIDTH,4.4))
+fig,axs=plt.subplots(2,7,figsize=(WIDTH*7/6,4.4))
 for r,st in enumerate(["All","El Nino"]):
 	for j,(m,lab,ref) in enumerate(metrics):
 		ax=axs[r,j]
@@ -183,22 +183,23 @@ for r,st in enumerate(["All","El Nino"]):
 	axs[r,1].set_ylim(-0.1,1)
 	axs[r,2].set_ylim(0,1)
 	axs[r,3].set_ylim(0,1)
-	axs[r,4].set_ylim(0,2)
+	axs[r,4].set_ylim(bottom=0)
+	axs[r,5].set_ylim(0,2)
 	axs[r,0].text(-0.75,0.5,"All surveys" if st=="All" else "El Niño",transform=axs[r,0].transAxes,rotation=90,va="center",
 		ha="center",fontsize=7,fontweight="bold")
 #Calibration: reliability (all surveys) and expected / observed bleached surveys by lead
-ax=axs[0,5]
+ax=axs[0,6]
 lc={0:"k",1:"#2a78d6",4:"#eda100",7:"#e87ba4"}
 for l in [0,1,4,7]:
 	d=rel[rel.lead==l]
-	ax.plot(d.mean_P,d.obs_freq,"o-",color=lc[l],ms=2,lw=0.9,label="Obs. DHW" if l==0 else "Lead " + str(l))
+	ax.plot(d.mean_P,d.obs_freq,"o-",color=lc[l],ms=2,lw=0.9,label="Obs." if l==0 else "Lead " + str(l))
 ax.plot([0,1],[0,1],color="0.6",lw=0.6,ls=":")
 ax.set_xlim(0,1)
 ax.set_ylim(0,1)
 ax.set_xlabel("Forecast probability")
 ax.set_ylabel("Observed frequency")
-ax.legend(frameon=False,fontsize=5.5,loc="upper left")
-ax=axs[1,5]
+ax.legend(frameon=False,fontsize=5,loc="lower right",bbox_to_anchor=(1.06,-0.02),handlelength=0.8,handletextpad=0.3,labelspacing=0.25,markerscale=0)
+ax=axs[1,6]
 for k,c in [("All","k"),("El Nino","#eb6834"),("non-El Nino","#1baf7a")]:
 	d=Q[(Q.rule=="Logit, ecoregion-month")&(Q.stratum==k)&(Q.metric=="expected_over_observed")&(Q.lead>=0)].sort_values("lead")
 	ax.plot(np.where(d.lead==0,-0.6,d.lead),d.value,"o-",color=c,ms=2,lw=0.9,label={"All":"All","El Nino":"El Niño","non-El Nino":"Non-El Niño"}[k])
@@ -216,7 +217,7 @@ for i,ax in enumerate(axs.ravel()):
 	ax.tick_params(labelsize=5.5)
 	ax.xaxis.label.set_size(6)
 	ax.yaxis.label.set_size(6.5)
-	ax.text(-0.02,1.04,"abcdefghijkl"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	ax.text(-0.02,1.04,"abcdefghijklmn"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h,l=axs[0,2].get_legend_handles_labels()
 fig.legend(h,l,loc="upper center",ncol=3,frameon=False,fontsize=6.5)
 fig.tight_layout(rect=(0.035,0,1,0.9),w_pad=0.4)
