@@ -66,7 +66,7 @@ if __name__=="__main__":
 	tag=sys.argv[1]
 	E=pd.read_csv("data/exceedance_curves_pixels_" + tag + ".csv")
 	M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + ".csv")
-	os.makedirs("figs",exist_ok=True)
+	os.makedirs("figs/Nino_forecast",exist_ok=True)
 	for reg in regions:
 		fig,axs=plt.subplots(2,2,figsize=(WIDTH,5.8))
 		for j,(var,xlabel,thresholds) in enumerate(variables):
@@ -86,6 +86,6 @@ if __name__=="__main__":
 		h,l=axs[0,0].get_legend_handles_labels()
 		fig.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="upper center",ncol=2)
 		fig.tight_layout(rect=(0,0,1,0.96))
-		fig.savefig("figs/exceedance_FAFR_" + reg + "_pixels_" + tag + ".png",dpi=300)
+		fig.savefig("figs/Nino_forecast/exceedance_FAFR_" + reg + "_pixels_" + tag + ".png",dpi=300)
 		plt.close(fig)
-	print("Saved figs/exceedance_FAFR_<region>_pixels_" + tag + ".png for " + ", ".join(regions))
+	print("Saved figs/Nino_forecast/exceedance_FAFR_<region>_pixels_" + tag + ".png for " + ", ".join(regions))

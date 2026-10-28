@@ -16,7 +16,7 @@ import os
 
 S=pd.read_csv("data/skill/skill_cells.csv")
 R=pd.read_csv("data/skill/skill_regional_pct.csv")
-os.makedirs("figs",exist_ok=True)
+os.makedirs("figs/hindcast_validation",exist_ok=True)
 col={"El Nino":"#eb6834","non El Nino":"#1baf7a"}
 lab={"El Nino":"El Niño","non El Nino":"Non-El Niño"}
 ls={4:"-",8:"--"}
@@ -78,7 +78,7 @@ handles=[Line2D([],[],color=col["El Nino"],lw=1.5,label="El Niño target months"
 	Line2D([],[],color="0.55",ls="-.",lw=1,label="Persistence (non-El Niño)")]
 fig.legend(handles=handles,loc="lower center",ncol=3,frameon=False,bbox_to_anchor=(0.5,0))
 fig.tight_layout(rect=(0,0.09,1,1))
-fig.savefig("figs/skill_global.png",dpi=300)
+fig.savefig("figs/hindcast_validation/skill_global.png",dpi=300)
 plt.close(fig)
 
 #### Brier skill score vs climatology per region ####
@@ -101,7 +101,7 @@ for i,(ax,reg) in enumerate(zip(axs.ravel(),regions)):
 	letter(ax,i)
 fig.legend(handles=handles[:4],loc="lower center",ncol=4,frameon=False,bbox_to_anchor=(0.5,0))
 fig.tight_layout(rect=(0,0.06,1,1))
-fig.savefig("figs/skill_regions.png",dpi=300)
+fig.savefig("figs/hindcast_validation/skill_regions.png",dpi=300)
 plt.close(fig)
 
 #### Per El Nino event and region ####
@@ -143,7 +143,7 @@ for i,reg in enumerate(ev_regions):
 h,l=axs[0,0].get_legend_handles_labels()
 fig.legend(h[1:]+h[:1],l[1:]+l[:1],loc="lower center",ncol=5,frameon=False,bbox_to_anchor=(0.5,0))
 fig.tight_layout(rect=(0,0.03,1,1))
-fig.savefig("figs/skill_events.png",dpi=300)
+fig.savefig("figs/hindcast_validation/skill_events.png",dpi=300)
 plt.close(fig)
 
 #### Ensemble size, 2023/24 window ####
@@ -155,6 +155,6 @@ for ens,c,l in [("m25","0.4","25 members"),("m51","k","51 members")]:
 style(ax,"Brier skill score",(0,1))
 ax.legend(frameon=False,loc="upper right")
 fig.tight_layout()
-fig.savefig("figs/skill_ensemble_size.png",dpi=300)
+fig.savefig("figs/hindcast_validation/skill_ensemble_size.png",dpi=300)
 plt.close(fig)
-print("Saved figs/skill_global.png, figs/skill_regions.png, figs/skill_events.png, figs/skill_ensemble_size.png")
+print("Saved figs/hindcast_validation/skill_global.png, figs/hindcast_validation/skill_regions.png, figs/hindcast_validation/skill_events.png, figs/hindcast_validation/skill_ensemble_size.png")

@@ -15,6 +15,7 @@ from coracle_utils import *
 # - per member: number of cells exceeding 4/8 (regional % of cells per member)
 # - m25: histograms of forecast and climatological probabilities for cells with/without exceedance, per
 #   region (ROC areas, 32_dhw_roc.py)
+#Only target months up to HINDCAST_END (coracle_utils; 2026-04, before the 2026/27 El Nino) are verified.
 #Usage: python 23_hindcast_counts.py <year>
 
 year=int(sys.argv[1])
@@ -65,7 +66,7 @@ for init in inits:
 	pers_all=O.pers.sel(init=init.to_timestamp()).values
 	for l in range(7):
 		target=init+l
-		if target not in obs_months:
+		if target not in obs_months or target>HINDCAST_END:
 			continue
 		o=O.obs.sel(month=target.to_timestamp()).values
 		pers=pers_all[l]

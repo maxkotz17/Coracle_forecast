@@ -19,7 +19,7 @@ apply_figstyle()
 # g interannual SD of monthly SST, hindcast single member / CoralTemp, October initializations, by lead (regional
 #   median over locations); h East Africa: SD by target month, CoralTemp vs hindcasts at leads 1, 4, 7 (all
 #   initializations); i as g for all initialization months
-#Run locally. Output: figs/east_africa_diagnostics.png
+#Run locally. Output: figs/Nino_forecast/east_africa_diagnostics.png
 
 D="data/ea_diagnostics/"
 M=pd.read_csv(D + "monthly.csv")
@@ -152,5 +152,5 @@ for i,ax in enumerate(axs.ravel()):
 h,l=axs[0,0].get_legend_handles_labels()
 fig.legend(h,l,loc="upper center",ncol=9,frameon=False,fontsize=6,columnspacing=0.9,handlelength=1.4)
 fig.tight_layout(rect=(0,0,1,0.965),h_pad=0.6,w_pad=0.8)
-fig.savefig("figs/east_africa_diagnostics.png",dpi=300)
-print("Saved figs/east_africa_diagnostics.png")
+fig.savefig("figs/Nino_forecast/east_africa_diagnostics.png",dpi=300)
+print("Saved figs/Nino_forecast/east_africa_diagnostics.png")

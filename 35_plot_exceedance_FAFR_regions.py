@@ -74,8 +74,8 @@ def draw_exceedance(ax,reg,j):
 fig,axs=region_grid(draw_exceedance,"Reef locations\nexceeding level (%)",["Peak DHW (°C-weeks)","Peak bleaching (%)"],top=0.955)
 h,l=axs[0,0].get_legend_handles_labels()
 fig.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="upper center",ncol=2)
-fig.savefig("figs/exceedance_regions_pixels_" + tag + ".png",dpi=300)
-print("Saved figs/exceedance_regions_pixels_" + tag + ".png")
+fig.savefig("figs/Nino_forecast/exceedance_regions_pixels_" + tag + ".png",dpi=300)
+print("Saved figs/Nino_forecast/exceedance_regions_pixels_" + tag + ".png")
 plt.close(fig)
 
 def draw_fafr(ax,reg,j):
@@ -86,5 +86,5 @@ def draw_fafr(ax,reg,j):
 	ax.xaxis.set_major_formatter(lambda v,pos: format(v,"g"))
 
 fig,axs=region_grid(draw_fafr,"Exposed locations at or\nabove threshold (%)",["FAFR threshold","FAFR threshold"],ylim_top=112)
-fig.savefig("figs/FAFR_regions_pixels_" + tag + ".png",dpi=300)
-print("Saved figs/FAFR_regions_pixels_" + tag + ".png")
+fig.savefig("figs/Nino_forecast/FAFR_regions_pixels_" + tag + ".png",dpi=300)
+print("Saved figs/Nino_forecast/FAFR_regions_pixels_" + tag + ".png")

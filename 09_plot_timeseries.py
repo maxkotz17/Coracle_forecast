@@ -109,6 +109,6 @@ else:
 		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8"),
 		Line2D([],[],color="0.3",ls=":",lw=1.5,label="Regional impact model")]
 fig.legend(handles=handles,loc="lower center",ncol=(4 if pixels else 3),frameon=False,bbox_to_anchor=(0.5,0.0))
-fname="figs/timeseries_" + ("pixels_" if pixels else "") + tag + ".png"
+fname="figs/Nino_forecast/timeseries_" + ("pixels_" if pixels else "") + tag + ".png"
 fig.savefig(fname,dpi=300,bbox_inches="tight")
 print("Saved " + fname)

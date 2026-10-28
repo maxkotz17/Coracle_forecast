@@ -13,7 +13,7 @@ from coracle_utils import *
 D=OUT_DIR + "skill/"
 nboot=500
 rng=np.random.default_rng(1)
-H=pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(D + "roc_hist_*.parquet"))])
+H=hindcast_only(pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(D + "roc_hist_*.parquet"))]))
 H=H.groupby(["target","lead_month","threshold","source","bin"])[["pos","neg"]].sum().reset_index()
 
 windows={"1997/98":("1996-11","1998-11"),"2009/10":("2009-01","2010-10"),"2015/16":("2014-05","2016-11"),"2023/24":("2022-11","2024-10")}
@@ -49,8 +49,8 @@ pd.set_option("display.width",250)
 print(R[(R.threshold==4)&(R.lead_month.isin([1,4,7]))].pivot_table(index=["stratum"],columns=["source","lead_month"],values="auc").round(3))
 
 #Global % of cells with forecast "yes" and observed exceedance, per initialization and lead
-C=pd.concat([pd.read_parquet(f,columns=["init","lead_month","target","ens","threshold","n","obs_yes","fc_yes"])
-	for f in sorted(glob.glob(D + "counts_*.parquet"))])
+C=hindcast_only(pd.concat([pd.read_parquet(f,columns=["init","lead_month","target","ens","threshold","n","obs_yes","fc_yes"])
+	for f in sorted(glob.glob(D + "counts_*.parquet"))]))
 C=C[C.ens=="m25"].groupby(["init","lead_month","target","threshold"])[["n","obs_yes","fc_yes"]].sum().reset_index()
 C["fc_pct"]=100*C.fc_yes/C.n
 C["obs_pct"]=100*C.obs_yes/C.n

@@ -13,6 +13,13 @@ CORALTEMP_DAILY_DIR="/esarchive/Coracle/climate_data/coraltemp_hs/original/"
 SLOPES_FILE="/esarchive/Coracle/GMT_attr_stats/slopes.nc"
 SLOPES_BOOT_FILE=OUT_DIR + "slopes_boot_N100_seed0.nc"
 
+#Hindcast / forecast split (design decision): the 2026/27 El Nino starts in May 2026. All hindcast verification uses
+#target months up to HINDCAST_END only; forecasts are initialized from 2026-05 onwards
+HINDCAST_END=pd.Period("2026-04","M")
+def hindcast_only(df,col="target"):
+	"""Rows whose target month is up to HINDCAST_END."""
+	return df[pd.DatetimeIndex(df[col]).to_period("M")<=HINDCAST_END]
+
 #Number of realisations combining independent uncertainty sources (ensemble member, GMT-slope
 #bootstrap sample, impact-model coefficient draw), instead of fully crossing them
 N_REAL=1000

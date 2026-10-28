@@ -1,6 +1,7 @@
 import glob
 import numpy as np
 import pandas as pd
+from coracle_utils import hindcast_only
 import matplotlib
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
@@ -26,7 +27,7 @@ rng=np.random.default_rng(1)
 nboot=500
 
 #### Anomaly correlation by start month ####
-T=pd.read_csv(D + "regional_pct_timeseries.csv",parse_dates=["init","target"])
+T=hindcast_only(pd.read_csv(D + "regional_pct_timeseries.csv",parse_dates=["init","target"]))
 T=T[T.threshold==4].dropna(subset=["fc_median_anom","obs_pct_anom"])
 T["start"]=T.init.dt.month
 rows=[]
@@ -43,7 +44,7 @@ def roc_area(pos,neg):
 	neg_below=np.concatenate([[0],np.cumsum(neg)[:-1]])
 	return (pos*(neg_below+0.5*neg)).sum()/(pos.sum()*neg.sum())
 
-H=pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(D + "roc_hist/roc_hist_*.parquet"))])
+H=hindcast_only(pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(D + "roc_hist/roc_hist_*.parquet"))]))
 H=H[H.threshold==4].groupby(["init","target","lead_month","source","bin"])[["pos","neg"]].sum().reset_index()
 windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
 t=pd.DatetimeIndex(H.target).to_period("M")
@@ -94,8 +95,8 @@ for ax in axs[:,0]:
 h,l=axs[0,0].get_legend_handles_labels()
 fig.legend(h,l,loc="upper center",ncol=7,frameon=False,fontsize=6,columnspacing=0.8,handlelength=1.5)
 fig.tight_layout(rect=(0,0,1,0.965))
-fig.savefig("figs/anomcorr_by_start_month.png",dpi=300)
-print("Saved figs/anomcorr_by_start_month.png")
+fig.savefig("figs/hindcast_validation/anomcorr_by_start_month.png",dpi=300)
+print("Saved figs/hindcast_validation/anomcorr_by_start_month.png")
 plt.close(fig)
 
 scol={"All":"k","El Nino":"#eb6834","non-El Nino":"#1baf7a"}
@@ -116,5 +117,5 @@ for ax in axs[:,0]:
 h,l=axs[-1,-1].get_legend_handles_labels()
 fig.legend(h,l,loc="upper center",ncol=4,frameon=False,fontsize=7)
 fig.tight_layout(rect=(0,0,1,0.965))
-fig.savefig("figs/dhw_roc_by_start_month.png",dpi=300)
-print("Saved figs/dhw_roc_by_start_month.png")
+fig.savefig("figs/hindcast_validation/dhw_roc_by_start_month.png",dpi=300)
+print("Saved figs/hindcast_validation/dhw_roc_by_start_month.png")

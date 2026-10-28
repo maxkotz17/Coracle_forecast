@@ -2,6 +2,11 @@ import matplotlib
 
 #Shared figure style: Nature double-column width (183 mm), 7 pt text, 8 pt bold panel letters
 WIDTH=183/25.4
+
+#Figure folders: hindcast validation (pre-2026/27 El Nino) and the 2026/27 El Nino forecast
+import os as _os
+for _d in ["figs/hindcast_validation","figs/Nino_forecast"]:
+	_os.makedirs(_d,exist_ok=True)
 LETTER=8
 
 def apply():

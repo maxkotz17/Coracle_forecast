@@ -22,7 +22,7 @@ apply_figstyle()
 #Rules compared (LOYO coefficients throughout): zero baseline 50% (current products), zero baseline tuned k (41),
 #ecoregion baseline 50%, own-site baseline 50%, ecoregion baseline tuned k (frequency bias 1, LOYO; diagnostic).
 #Scores as 41 (year-resampled) plus ROC area of the ensemble-mean score. Writes only new files:
-#model_outputs/baseline_bleaching_*.csv, figs/baseline_bleaching.png. Run locally after 37 and 43.
+#model_outputs/baseline_bleaching_*.csv, figs/hindcast_validation/baseline_bleaching.png. Run locally after 37 and 43.
 
 N_REAL=1000
 thr=10
@@ -237,5 +237,5 @@ for i,ax in enumerate(axs.ravel()):
 h,l=axs[0,1].get_legend_handles_labels()
 fig.legend(h,l,loc="upper center",ncol=3,frameon=False,fontsize=6.5)
 fig.tight_layout(rect=(0.035,0,1,0.91),w_pad=0.5)
-fig.savefig("figs/baseline_bleaching.png",dpi=300)
-print("Saved figs/baseline_bleaching.png")
+fig.savefig("figs/hindcast_validation/baseline_bleaching.png",dpi=300)
+print("Saved figs/hindcast_validation/baseline_bleaching.png")

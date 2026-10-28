@@ -1,6 +1,7 @@
 import glob
 import numpy as np
 import pandas as pd
+from coracle_utils import hindcast_only
 import matplotlib
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
@@ -28,9 +29,9 @@ apply_figstyle()
 #40_yesno_skill.py regions loyo_yearboot / tuned).
 #95% intervals: DHW by resampling target months (as 40), bleaching by resampling survey years (as 41/44); paired for
 #differences. Writes only new files: data/skill/probabilistic_dhw.csv, model_outputs/probabilistic_bleaching.csv (strata
-#and regions), *_reliability.csv, figs/probabilistic_skill.png (columns as the yes/no figures of 40: ROC area, Brier
+#and regions), *_reliability.csv, figs/hindcast_validation/probabilistic_skill.png (columns as the yes/no figures of 40: ROC area, Brier
 #skill score, SEDI, hit rate, false alarm rate, false alarm ratio, frequency bias; pooled members solid, >= 50% rule
-#dotted), figs/probabilistic_reliability.png. Run locally (after 37, as 41), before 40 loyo_yearboot / tuned.
+#dotted), figs/hindcast_validation/probabilistic_reliability.png. Run locally (after 37, as 41), before 40 loyo_yearboot / tuned.
 
 rng=np.random.default_rng(1)
 nboot=500
@@ -65,7 +66,7 @@ def reliability(P,N,p):
 		obs_freq=np.bincount(k,weights=P,minlength=len(n))/n)).query("n>0")
 
 #### DHW >= 4 (counts per target month and probability level, 23 via local copies of the histograms) ####
-H=pd.concat([pd.read_parquet(f) for f in sorted(glob.glob("data/skill/roc_hist/roc_hist_*.parquet"))])
+H=hindcast_only(pd.concat([pd.read_parquet(f) for f in sorted(glob.glob("data/skill/roc_hist/roc_hist_*.parquet"))]))
 H=H[H.threshold==4]
 nlev={"fc":25,"clim":50}
 rows,rel=[],[]
@@ -284,8 +285,8 @@ h+=[plt.Line2D([],[],color="0.4",lw=0.8,ls="--"),plt.Line2D([],[],color="0.4",lw
 l+=["Climatology","All members / realisations","≥ 50% agree"]
 fig.legend(h,l,loc="upper center",ncol=6,frameon=False,fontsize=7)
 fig.tight_layout(rect=(0.035,0,1,0.94),w_pad=0.6)
-fig.savefig("figs/probabilistic_skill.png",dpi=300)
-print("Saved figs/probabilistic_skill.png")
+fig.savefig("figs/hindcast_validation/probabilistic_skill.png",dpi=300)
+print("Saved figs/hindcast_validation/probabilistic_skill.png")
 
 #Reliability (all, El Nino)
 fig,axs=plt.subplots(2,2,figsize=(WIDTH*0.55,4.6))
@@ -304,5 +305,5 @@ for i,ax in enumerate(axs.ravel()):
 	ax.yaxis.label.set_size(7)
 	ax.text(-0.02,1.04,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 fig.tight_layout(rect=(0.04,0,1,1))
-fig.savefig("figs/probabilistic_reliability.png",dpi=300)
-print("Saved figs/probabilistic_reliability.png")
+fig.savefig("figs/hindcast_validation/probabilistic_reliability.png",dpi=300)
+print("Saved figs/hindcast_validation/probabilistic_reliability.png")

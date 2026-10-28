@@ -37,5 +37,5 @@ for i,(ax,(m,ylabel)) in enumerate(zip(axs,[("auc","ROC area"),("hit_rate","Hit 
 h,l=axs[1].get_legend_handles_labels()
 fig.legend(h,l,loc="lower center",ncol=4,frameon=False,bbox_to_anchor=(0.5,0))
 fig.tight_layout(rect=(0,0.13,1,1))
-fig.savefig("figs/bleaching_case_studies.png",dpi=300)
-print("Saved figs/bleaching_case_studies.png")
+fig.savefig("figs/hindcast_validation/bleaching_case_studies.png",dpi=300)
+print("Saved figs/hindcast_validation/bleaching_case_studies.png")

@@ -180,6 +180,6 @@ colorbar_h(fig,axs[3,0],bl_cmap,bl_norm,"Peak heat-driven bleaching (%)",ticks=b
 scatter(axs[3,1],D,"dBleach_median",bl_cmap,bl_norm,hollow=(D.dBleach_p05<=0))
 colorbar_h(fig,axs[3,1],bl_cmap,bl_norm,"Attributable peak bleaching (%)",ticks=bl_bounds)
 
-os.makedirs("figs",exist_ok=True)
-fig.savefig("figs/maps_combined_" + tag + ".png",dpi=300)
-print("Saved figs/maps_combined_" + tag + ".png")
+os.makedirs("figs/Nino_forecast",exist_ok=True)
+fig.savefig("figs/Nino_forecast/maps_combined_" + tag + ".png",dpi=300)
+print("Saved figs/Nino_forecast/maps_combined_" + tag + ".png")

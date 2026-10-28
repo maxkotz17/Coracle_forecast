@@ -2,6 +2,7 @@ import glob
 import sys
 import numpy as np
 import pandas as pd
+from coracle_utils import hindcast_only
 import matplotlib
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
@@ -47,7 +48,7 @@ def roc_area(P,N):
 	return (P*(neg_below+0.5*N)).sum(-1)/(P.sum(-1)*N.sum(-1))
 
 #### DHW: counts per target month and probability bin ####
-H=pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(D + "roc_hist/roc_hist_*.parquet"))])
+H=hindcast_only(pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(D + "roc_hist/roc_hist_*.parquet"))]))
 H=H[H.threshold==4]
 windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
 #Yes: >= 13 of 25 members (bins count members); climatology bins are 1/50 steps of frequency
@@ -209,6 +210,6 @@ h.append(plt.Line2D([],[],color="0.4",lw=0.8,ls="--"))
 l.append("Climatology")
 fig.legend(h,l,loc="upper center",ncol=len(l),frameon=False,fontsize=6 if by_region else 7,columnspacing=1.0,handlelength=1.5)
 fig.tight_layout(rect=(0.035,0,1,0.95),w_pad=0.6)
-out="figs/yesno_skill" + ("_regions" if by_region else "") + suffix + ".png"
+out="figs/hindcast_validation/yesno_skill" + ("_regions" if by_region else "") + suffix + ".png"
 fig.savefig(out,dpi=300)
 print("Saved " + out)

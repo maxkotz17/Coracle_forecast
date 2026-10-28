@@ -72,5 +72,5 @@ for i,ax in enumerate(axs):
 	ax.grid(axis="y",color="0.92",lw=0.5)
 	ax.text(-0.02,1.04,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 fig.tight_layout()
-fig.savefig("figs/bleaching_r2_forecast.png",dpi=300)
-print("Saved figs/bleaching_r2_forecast.png")
+fig.savefig("figs/hindcast_validation/bleaching_r2_forecast.png",dpi=300)
+print("Saved figs/hindcast_validation/bleaching_r2_forecast.png")

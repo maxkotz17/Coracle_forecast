@@ -58,5 +58,5 @@ for i,(ax,f) in enumerate(zip(axs,["bleaching_roc_by_region.csv","bleaching_roc_
 	ax.text(-0.02,1.04,"ab"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 axs[0].legend(frameon=False,loc="upper center",ncol=3,fontsize=6,columnspacing=0.8,handlelength=1.5,bbox_to_anchor=(0.55,1.02))
 fig.tight_layout()
-fig.savefig("figs/bleaching_roc_by_region_elnino.png",dpi=300)
-print("Saved figs/bleaching_roc_by_region_elnino.png")
+fig.savefig("figs/hindcast_validation/bleaching_roc_by_region_elnino.png",dpi=300)
+print("Saved figs/hindcast_validation/bleaching_roc_by_region_elnino.png")

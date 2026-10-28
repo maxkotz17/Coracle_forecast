@@ -54,5 +54,5 @@ for i,ax in enumerate([axa,axb]):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
 	ax.text(-0.06,1.12,"ab"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-fig.savefig("figs/bleaching_roc_loyo.png",dpi=300)
-print("Saved figs/bleaching_roc_loyo.png")
+fig.savefig("figs/hindcast_validation/bleaching_roc_loyo.png",dpi=300)
+print("Saved figs/hindcast_validation/bleaching_roc_loyo.png")

@@ -30,5 +30,5 @@ for i,ax in enumerate(axs[2]):
 	ax.grid(axis="y",color="0.92",lw=0.5)
 	ax.text(-0.02,1.02,"ghi"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
 fig.tight_layout()
-fig.savefig("figs/regional_impact_SI.png",dpi=300)
-print("Saved figs/regional_impact_SI.png")
+fig.savefig("figs/hindcast_validation/regional_impact_SI.png",dpi=300)
+print("Saved figs/hindcast_validation/regional_impact_SI.png")

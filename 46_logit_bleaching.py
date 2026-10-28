@@ -18,7 +18,7 @@ apply_figstyle()
 #Unseen ecoregion-months or sites get 0. Rules: yes when P >= 0.5, or P >= a threshold tuned (LOYO) to frequency bias 1.
 #Scores (year-resampled): ROC area of P (paired difference to the climatological-DHW forecast), SEDI, hit rate,
 #false alarm ratio, frequency bias; calibration: sum of P / number of bleached surveys and a reliability diagram.
-#Writes only new files: model_outputs/logit_bleaching_*.csv, figs/logit_bleaching.png. Run locally after 45 and 44.
+#Writes only new files: model_outputs/logit_bleaching_*.csv, figs/hindcast_validation/logit_bleaching.png. Run locally after 45 and 44.
 
 N_REAL=1000
 thr=10
@@ -221,5 +221,5 @@ for i,ax in enumerate(axs.ravel()):
 h,l=axs[0,2].get_legend_handles_labels()
 fig.legend(h,l,loc="upper center",ncol=3,frameon=False,fontsize=6.5)
 fig.tight_layout(rect=(0.035,0,1,0.9),w_pad=0.4)
-fig.savefig("figs/logit_bleaching.png",dpi=300)
-print("Saved figs/logit_bleaching.png")
+fig.savefig("figs/hindcast_validation/logit_bleaching.png",dpi=300)
+print("Saved figs/hindcast_validation/logit_bleaching.png")

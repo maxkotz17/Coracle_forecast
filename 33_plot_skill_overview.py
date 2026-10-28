@@ -1,6 +1,7 @@
 import sys
 import numpy as np
 import pandas as pd
+from coracle_utils import hindcast_only
 import matplotlib
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
@@ -16,7 +17,7 @@ apply_figstyle()
 # b: anomaly correlation of the % of cells with DHW >= 4 (member median vs observed), globally and per region (the
 #    regions of Fig. 2 and panel e), all target months (24_skill_metrics.py)
 # c: ROC area of forecast DHW >= 4 (cell level, all reef cells), all / El Nino / non-El Nino target months (32_dhw_roc.py);
-#    per El Nino event in a separate SI figure (figs/dhw_roc_events.png)
+#    per El Nino event in a separate SI figure (figs/hindcast_validation/dhw_roc_events.png)
 # d: ROC area of modelled heat-driven bleaching for surveys with >= 10% bleaching, all / El Nino / non-El Nino
 #    (31_bleaching_roc_pooled.py)
 # e: as d, per region, all years pooled within each region (temporal skill)
@@ -24,7 +25,7 @@ apply_figstyle()
 #    or sites (d, e)
 
 D="data/skill/"
-G=pd.read_csv(D + "global_pct_by_init.csv",parse_dates=["init","target"])
+G=hindcast_only(pd.read_csv(D + "global_pct_by_init.csv",parse_dates=["init","target"]))
 G=G[G.threshold==4]
 A=pd.read_csv(D + "skill_regional_pct.csv")
 A=A[A.threshold==4]
@@ -115,8 +116,8 @@ axa.spines[["top","right"]].set_visible(False)
 axa.grid(axis="y",color="0.92",lw=0.5)
 for i,ax in enumerate([axa,axb,axc,axd,axe]):
 	ax.text(-0.02 if i>0 else -0.01,1.04,"abcde"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-fig.savefig("figs/skill_overview" + suffix + ".png",dpi=300)
-print("Saved figs/skill_overview" + suffix + ".png")
+fig.savefig("figs/hindcast_validation/skill_overview" + suffix + ".png",dpi=300)
+print("Saved figs/hindcast_validation/skill_overview" + suffix + ".png")
 if suffix:
 	sys.exit()
 
@@ -131,5 +132,5 @@ ax.legend(frameon=False,loc="lower left",ncol=3)
 ax.spines[["top","right"]].set_visible(False)
 ax.grid(axis="y",color="0.92",lw=0.5)
 fig.tight_layout()
-fig.savefig("figs/dhw_roc_events.png",dpi=300)
-print("Saved figs/dhw_roc_events.png")
+fig.savefig("figs/hindcast_validation/dhw_roc_events.png",dpi=300)
+print("Saved figs/hindcast_validation/dhw_roc_events.png")

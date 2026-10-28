@@ -19,8 +19,9 @@ nboot=int(sys.argv[1]) if len(sys.argv)>1 else 200
 D=OUT_DIR + "skill/"
 windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
 
-C=pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(D + "counts_*.parquet"))])
+C=hindcast_only(pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(D + "counts_*.parquet"))]))
 M=pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(D + "member_counts_*.parquet"))])
+M=M[(pd.DatetimeIndex(M.init).to_period("M")-HINDCAST_END).map(lambda d:d.n)+M.lead_month.values-1<=0]
 codes=pd.read_csv(D + "ecoregion_codes.csv")
 eco_region=pd.read_csv("data/pixel_map.csv").drop_duplicates("ECOREGION").set_index("ECOREGION").region
 codes["region"]=codes.ECOREGION.map(eco_region)

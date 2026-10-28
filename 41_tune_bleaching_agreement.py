@@ -22,7 +22,7 @@ apply_figstyle()
 #realisations (product rule), tuned k. Scores (SEDI reported; hit rate, false alarm ratio, frequency bias) for all /
 #El Nino / non-El Nino surveys; 95% intervals by resampling survey years (k held fixed, so tuning uncertainty is not
 #included). Also per region (tuned-k rule, global k). Writes only new files: model_outputs/bleaching_agreement_*.csv,
-#figs/bleaching_agreement_tuning.png.
+#figs/hindcast_validation/bleaching_agreement_tuning.png.
 #Run locally.
 
 N_REAL=1000
@@ -217,5 +217,5 @@ for i,ax in enumerate([a for a in axs.ravel() if a.get_visible()]):
 	ax.xaxis.label.set_size(6)
 	ax.text(-0.02,1.04,"abcdefghijklmnop"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 fig.tight_layout(rect=(0.045,0,1,1),w_pad=0.5)
-fig.savefig("figs/bleaching_agreement_tuning.png",dpi=300)
-print("Saved figs/bleaching_agreement_tuning.png")
+fig.savefig("figs/hindcast_validation/bleaching_agreement_tuning.png",dpi=300)
+print("Saved figs/hindcast_validation/bleaching_agreement_tuning.png")
