@@ -41,6 +41,9 @@ the derived data files (including the HPC-produced DHW files) to the tracked `ch
 - **RHIS visual estimates** are kept in the pooled variant: random error in the outcome does not bias the OLS slope
   (it widens the uncertainty; attenuation comes from error in DHW), and the RHIS values are site means over several
   plots. Systematic differences (pale colonies counted as bleached) remain a caveat.
+- **Sites = location x programme x depth band** (0.5 km clusters; <= 6 m vs deeper; RHIS = one programme), the same
+  rule for transect and RHIS, so only true repeats of a fixed spot, depth zone and method inform the site fixed
+  effect (without the split, transect depth correlated 0.34 with DHW within sites; with it 0.07, RHIS -0.02).
 - **One observation per site-month**: surveys of the same site in the same year-month (separate spots, habitats or
   depths, often the same day; they share DHW and all fixed effects) are averaged, as in the Coracle panel. This
   removes most former transect "repeats" (they were replicate habitats/depths in one month).

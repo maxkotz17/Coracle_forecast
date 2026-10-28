@@ -191,7 +191,8 @@ for v,lab in [("coracle","Coracle panel only"),("plus_transect","+ new transect 
 header2=("Data & Measurement & Years & Site- & Sites & $\\geq$ 10\\% & DHW median & DHW & DHW \\\\\n"
 	" & & & months & & bleached & (range) & $\\geq$ 4 & $\\geq$ 8 \\\\")
 caption2=("Great Barrier Reef surveys in the impact-model panel: Coracle panel and the new surveys at sites with repeat "
-	"surveys of the same type (transect or RHIS; sites = 0.5 km clusters; surveys of a site in the same month averaged to "
+	"surveys of the same type (transect or RHIS; sites = 0.5 km clusters split by programme and depth band, $\\leq$ 6 m or "
+	"deeper; surveys of a site in the same month averaged to "
 	"one site-month, as in the Coracle panel; sites with $\\geq$ 2 site-months), by model region. \\% bleached of live "
 	"colonies or coral. Excluded from the new data: AIMS LTMP/MMP photo-transects (\\% of benthos), AIMS belt transects "
 	"with inconsistent bleaching classes, post-peak follow-up surveys (Keppel Islands June and October 2020), duplicates "
