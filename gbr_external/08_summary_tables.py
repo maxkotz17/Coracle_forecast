@@ -38,16 +38,16 @@ def S(src,s=None,dt=None):
 	return m
 rows=[
 	("Transect (in-water)","JCU in-water transects, 2016 (Hughes et al. 2018)","\\% colonies",S("jcu_hughes2018_nature",dt="transect")),
-	("Transect (in-water)","AIMS belt transects (Cantin et al. 2021)$^{a}$","\\% colonies",S("nesp_twq_5_7_cantin","AIMS20")),
-	("Transect (in-water)","UQ deep-reef belt transects (Frade et al. 2018)","\\% colonies",S("nesp_twq_5_7_cantin","Frade")),
+	("Transect (in-water)","AIMS belt transects (Cantin et al. 2021)$^{a}$","\\% live colonies",S("nesp_twq_5_7_cantin","AIMS20")),
+	("Transect (in-water)","UQ deep-reef belt transects (Frade et al. 2018)","\\% live colonies",S("nesp_twq_5_7_cantin","Frade")),
 	("Transect (in-water)","Baird belt transects (Cantin et al. 2021)","category 0--4$^{b}$",S("nesp_twq_5_7_cantin","Baird")),
 	("Transect (in-water)","XL Catlin Seaview photo-transects (GCBE3)","\\% coral",S("eakin2026_gcbe3","Alberto")),
 	("Transect (in-water)","Coral Sea atoll transects, Harrison (GCBE3)","\\% coral",S("eakin2026_gcbe3","Hugo")),
 	("Transect (in-water)","Lizard Island transects, Richardson (GCBE3)","\\% coral",S("eakin2026_gcbe3","Laura")),
 	("Transect (in-water)","Reef Check Australia (GCBE3)$^{c}$","\\% coral",S("eakin2026_gcbe3","Reef Check")),
 	("Transect (in-water)","Heron Island photoquadrats, Perez (GCBE3)","\\% coral",S("eakin2026_gcbe3","Denise")),
-	("Transect (in-water)","EcoRRAP photogrammetry, 2022 (\\'Alvarez-Noriega et al. 2025)","\\% colonies",S("ecorrap_2022_alvareznoriega")),
-	("Transect (in-water)","Keppel Islands photo-transects, 2020 (Page et al. 2023)","\\% coral points",S("aims_keppel_2020_page")),
+	("Transect (in-water)","EcoRRAP photogrammetry, 2022 (\\'Alvarez-Noriega et al. 2025)","\\% live colonies",S("ecorrap_2022_alvareznoriega")),
+	("Transect (in-water)","Keppel Islands photo-transects, 2020 (Page et al. 2023)$^{j}$","\\% coral points",S("aims_keppel_2020_page")),
 	("Transect (in-water)","AIMS LTMP / MMP photo-transects, Thompson (GCBE3)$^{d}$","\\% of benthos",S("eakin2026_gcbe3","Angus")),
 	("Visual in-water","Eye on the Reef RHIS (Cantin et al. 2021)","\\% living coral$^{e}$",S("nesp_twq_5_7_cantin","EoR",dt="other")),
 	("Visual in-water","GBRMPA RHIS campaign, 2016 (Cantin et al. 2021)$^{f}$","\\% living coral",S("nesp_twq_5_7_cantin","GBRMPA2016")),
@@ -160,7 +160,9 @@ caption=("Great Barrier Reef bleaching observations: the Coracle panel (Great Ba
 	"$^{f}$ 200 of the 309 sites duplicate Eye on the Reef RHIS sites. "
 	"$^{g}$ Tourism surveys record no total and rapid surveys only none/low. "
 	"$^{h}$ Already in GCBD (Donner), without a bleaching level, so not in the Coracle panel. "
-	"$^{i}$ Classes not defined in the data package; not converted.")
+	"$^{i}$ Classes not defined in the data package; not converted. "
+	"$^{j}$ April (peak) and post-peak June and October rounds; only April would be used for the impact model. "
+	"\\% live colonies: recently dead colonies excluded from the denominator.")
 write("table_gbr_sources",caption,"p{7.2cm}llrrrrrr",header,lines,"24cm")
 
 #### Table 2: impact-model panel ####
