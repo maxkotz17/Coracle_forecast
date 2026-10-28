@@ -157,7 +157,7 @@ Q=pd.concat([Q,L.replace({"rule":{"Zero baseline":"Linear, zero baseline","Zero 
 rcol={"Linear, zero baseline, 50%":"#6250d6","Linear, zero baseline, tuned k":"#eb6834","Linear, ecoregion baseline, 50%":"0.6",
 	"Logit, ecoregion-month, P >= 0.5":"#1baf7a","Logit, ecoregion-month, tuned":"#e87ba4","Logit, own site, P >= 0.5":"#2a78d6"}
 roc_col={"Linear, zero baseline":"#6250d6","Logit, ecoregion-month":"#1baf7a","Logit, own site":"#2a78d6"}
-metrics=[("roc","ROC area",0.5),("sedi","SEDI",0),("hit_rate","Hit rate",None),("false_alarm_ratio","False alarm ratio",None),("false_alarm_rate","False alarm rate",None),
+metrics=[("roc","ROC area",0.5),("sedi","SEDI",0),("hit_rate","Hit rate",None),("false_alarm_rate","False alarm rate",None),("false_alarm_ratio","False alarm ratio",None),
 	("freq_bias","Frequency bias",1)]
 fig,axs=plt.subplots(2,7,figsize=(WIDTH*7/6,4.4))
 for r,st in enumerate(["All","El Nino"]):
@@ -183,7 +183,7 @@ for r,st in enumerate(["All","El Nino"]):
 	axs[r,1].set_ylim(-0.1,1)
 	axs[r,2].set_ylim(0,1)
 	axs[r,3].set_ylim(0,1)
-	axs[r,4].set_ylim(bottom=0)
+	axs[r,4].set_ylim(0,1)
 	axs[r,5].set_ylim(0,2)
 	axs[r,0].text(-0.75,0.5,"All surveys" if st=="All" else "El Niño",transform=axs[r,0].transAxes,rotation=90,va="center",
 		ha="center",fontsize=7,fontweight="bold")

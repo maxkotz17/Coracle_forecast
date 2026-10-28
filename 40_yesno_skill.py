@@ -106,7 +106,7 @@ else:
 		Yb=pd.read_csv("model_outputs/bleaching_yesno" + suffix + ".csv").rename(columns={"stratum":"group"})
 	Qb=pd.concat([Rb.assign(metric="roc"),Yb],ignore_index=True)
 
-#### Figure: rows DHW / bleaching, columns ROC area, SEDI, hit rate, false alarm ratio, false alarm rate, frequency bias ####
+#### Figure: rows DHW / bleaching, columns ROC area, SEDI, hit rate, false alarm rate, false alarm ratio, frequency bias ####
 if by_region:
 	gnames=["All"] + regions
 	gcol=dict(rcol,All="k")
@@ -115,7 +115,7 @@ else:
 	gnames=["All","El Nino","non-El Nino"]
 	gcol={"All":"k","El Nino":"#eb6834","non-El Nino":"#1baf7a"}
 	glab={"All":"All","El Nino":"El Niño","non-El Nino":"Non-El Niño"}
-metrics=[("roc","ROC area",0.5),("sedi","SEDI",0),("hit_rate","Hit rate",None),("false_alarm_ratio","False alarm ratio",None),("false_alarm_rate","False alarm rate",None),
+metrics=[("roc","ROC area",0.5),("sedi","SEDI",0),("hit_rate","Hit rate",None),("false_alarm_rate","False alarm rate",None),("false_alarm_ratio","False alarm ratio",None),
 	("freq_bias","Frequency bias",1)]
 
 def as_auc(d):
@@ -180,7 +180,7 @@ for ax in axs[:,1]:
 for ax in list(axs[:,2])+list(axs[:,3]):
 	ax.set_ylim(0,1)
 for ax in axs[:,4]:
-	ax.set_ylim(bottom=0)
+	ax.set_ylim(0,1)
 axs[0,5].set_ylim(0,1.6)
 axs[1,5].set_ylim(0,2.2 if tuned else 1.6)
 axs[0,0].text(-0.62,0.5,"DHW ≥ 4",transform=axs[0,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
