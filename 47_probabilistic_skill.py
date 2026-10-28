@@ -5,7 +5,7 @@ import matplotlib
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from skillplots import leads,xo,yesno_metrics
+from skillplots import leads,xo,yesno_metrics,regions
 apply_figstyle()
 
 #EXPLORATORY: probabilistic verification that uses the whole ensemble / all realisations instead of an agreement
@@ -21,16 +21,22 @@ apply_figstyle()
 # - reliability: observed frequency vs mean p in probability bins
 # - pooled member scores (suggested by M. Donat): contingency table pooled over members / realisations, i.e. expected
 #   counts hits = sum p over events, false alarms = sum p over non-events: hit rate (mean p over events), false alarm
-#   rate (mean p over non-events), frequency bias (sum p / events = expected / observed) and SEDI. These are the scores
-#   of a single randomly drawn member, compared with the ensemble rule ">= 50% of members / realisations" (as 40/41)
+#   rate (mean p over non-events), false alarm ratio, frequency bias (sum p / events = expected / observed) and SEDI.
+#   These are the scores of a single randomly drawn member, compared with the ensemble rule ">= 50% of members /
+#   realisations" (as 40/41)
+#Bleaching scores are also computed per region (Fig. 1e regions, all surveys; for the Brier skill score panels of
+#40_yesno_skill.py regions loyo_yearboot / tuned).
 #95% intervals: DHW by resampling target months (as 40), bleaching by resampling survey years (as 41/44); paired for
-#differences. Writes only new files: data/skill/probabilistic_dhw.csv, model_outputs/probabilistic_bleaching.csv,
-#*_reliability.csv, figs/probabilistic_skill.png, figs/pooled_member_skill.png. Run locally (after 37, as 41).
+#differences. Writes only new files: data/skill/probabilistic_dhw.csv, model_outputs/probabilistic_bleaching.csv (strata
+#and regions), *_reliability.csv, figs/probabilistic_skill.png (columns as the yes/no figures of 40: ROC area, Brier
+#skill score, SEDI, hit rate, false alarm rate, false alarm ratio, frequency bias; pooled members solid, >= 50% rule
+#dotted), figs/probabilistic_reliability.png. Run locally (after 37, as 41), before 40 loyo_yearboot / tuned.
 
 rng=np.random.default_rng(1)
 nboot=500
 windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
 strata=["All","El Nino","non-El Nino"]
+KEYS=["hit_rate","false_alarm_rate","false_alarm_ratio","freq_bias","sedi"]
 rel_edges=np.array([0,0.02,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,0.98,1.0001])
 
 def roc_area(P,N):
@@ -46,10 +52,10 @@ def scores(P,N,p,M=None):
 	if M is not None:
 		out["brier_fair"]=out["brier"]-((P+N)*p*(1-p)).sum(-1)/(M-1)/tot
 	pooled=yesno_metrics((P*p).sum(-1),(P*(1-p)).sum(-1),(N*p).sum(-1),(N*(1-p)).sum(-1))
-	out.update({"pooled_" + k:v for k,v in pooled.items() if k in ["hit_rate","false_alarm_rate","freq_bias","sedi"]})
+	out.update({"pooled_" + k:v for k,v in pooled.items() if k in KEYS})
 	yes=p>=0.5
 	rule=yesno_metrics(P[...,yes].sum(-1),P[...,~yes].sum(-1),N[...,yes].sum(-1),N[...,~yes].sum(-1))
-	out.update({"rule50_" + k:v for k,v in rule.items() if k in ["hit_rate","false_alarm_rate","freq_bias","sedi"]})
+	out.update({"rule50_" + k:v for k,v in rule.items() if k in KEYS})
 	return out
 
 def reliability(P,N,p):
@@ -115,6 +121,8 @@ y=(S.Percent_Bleached>=thr).values
 t=pd.PeriodIndex.from_fields(year=S.Date_Year,month=S.Date_Month,freq="M")
 elnino=np.any([(t>=pd.Period(a,"M"))&(t<=pd.Period(b,"M")) for a,b in windows],axis=0)
 smask={"All":np.ones(len(S),bool),"El Nino":elnino,"non-El Nino":~elnino}
+S["region"]=S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region)
+smask.update({r:(S.region==r).values for r in regions})
 rng_b=np.random.default_rng(1)
 L=pd.read_csv("model_outputs/global_linear_lat_coefs_loyo.csv").set_index("Date_Year")
 coefs=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
@@ -171,9 +179,9 @@ for k,m in smask.items():
 			tot=c[...,9]
 			out=dict(brier=c[...,0]/tot,bss=1-c[...,0]/c[...,10],base_rate=(c[...,1]+c[...,2])/tot)
 			out.update({"pooled_" + kk:v for kk,v in yesno_metrics(c[...,1],c[...,2],c[...,3],c[...,4]).items()
-				if kk in ["hit_rate","false_alarm_rate","freq_bias","sedi"]})
+				if kk in KEYS})
 			out.update({"rule50_" + kk:v for kk,v in yesno_metrics(c[...,5],c[...,6],c[...,7],c[...,8]).items()
-				if kk in ["hit_rate","false_alarm_rate","freq_bias","sedi"]})
+				if kk in KEYS})
 			return out
 		pt,bt=from_counts(C.sum(0)),from_counts(Wy@C)
 		pt["roc"]=auc_w(rocscore[l][m],yy,np.ones(m.sum()))
@@ -181,14 +189,14 @@ for k,m in smask.items():
 		pt["roc_minus_clim"],bt["roc_minus_clim"]=pt["roc"]-auc_w(rocscore[-1][m],yy,np.ones(m.sum())),bt["roc"]-roc_clim_b
 		for kk,v in pt.items():
 			rows.append(dict(lead=l,stratum=k,metric=kk,value=float(v),lo=np.nanquantile(bt[kk],0.025),hi=np.nanquantile(bt[kk],0.975)))
-		if l in [0,1,4,7] and k!="non-El Nino":
+		if l in [0,1,4,7] and k in ["All","El Nino"]:
 			rel.append(reliability(yy.astype(float),(~yy).astype(float),p[m]).assign(lead=l,stratum=k))
 Qb=pd.DataFrame(rows)
 Qb.to_csv("model_outputs/probabilistic_bleaching.csv",index=False)
 Rb=pd.concat(rel,ignore_index=True)
 Rb.to_csv("model_outputs/probabilistic_bleaching_reliability.csv",index=False)
 print("Bleaching >= 10%")
-print(Qb[Qb.lead.isin([-1,0,1,4,7])&Qb.metric.isin(["roc","bss","pooled_hit_rate","pooled_false_alarm_rate","pooled_freq_bias",
+print(Qb[Qb.lead.isin([-1,0,1,4,7])&Qb.stratum.isin(strata)&Qb.metric.isin(["roc","bss","pooled_hit_rate","pooled_false_alarm_rate","pooled_freq_bias",
 	"pooled_sedi","rule50_sedi"])].pivot_table(index=["metric","stratum"],columns="lead",values="value").round(3).to_string())
 
 #### Figures ####
@@ -245,64 +253,56 @@ Qdf=Qd[Qd.source=="fc"].copy()
 Qdf=pd.concat([Qdf,Qd[(Qd.source=="clim")&(Qd.metric=="roc")].assign(metric="roc_clim")])
 Qbf=pd.concat([Qb,Qb[(Qb.lead==-1)&(Qb.metric=="roc")].assign(metric="roc_clim")])
 
-#Figure 1: ROC area of p, Brier skill score, reliability (all, El Nino)
-fig,axs=plt.subplots(2,4,figsize=(WIDTH,4.6))
-lead_panel(axs[0,0],Qdf,"roc",False,0.5,("roc_clim",None))
-lead_panel(axs[1,0],Qbf,"roc",True,0.5,("roc_clim",None))
-lead_panel(axs[0,1],Qdf,"bss",False,0)
-lead_panel(axs[1,1],Qbf,"bss",True,0)
-for j,k in enumerate(["All","El Nino"]):
-	rel_panel(axs[0,2+j],Rd,k,[1,4,7])
-	rel_panel(axs[1,2+j],Rb,k,[0,1,4,7])
+#Figure: columns as the yes/no figures (40); probabilistic scores of p (ROC area, Brier skill score) and pooled-member
+#contingency scores (solid) with the >= 50% rule (dotted)
+mets=[("roc","ROC area",0.5,None),("bss","Brier skill score",0,None),("pooled_sedi","SEDI",0,"rule50_sedi"),
+	("pooled_hit_rate","Hit rate",None,"rule50_hit_rate"),("pooled_false_alarm_rate","False alarm rate",None,"rule50_false_alarm_rate"),
+	("pooled_false_alarm_ratio","False alarm ratio",None,"rule50_false_alarm_ratio"),("pooled_freq_bias","Frequency bias",1,"rule50_freq_bias")]
+fig,axs=plt.subplots(2,7,figsize=(WIDTH*7/5,4.4))
+for j,(m,lab,ref,m50) in enumerate(mets):
+	lead_panel(axs[0,j],Qdf,m,False,ref,("roc_clim",None) if m=="roc" else None,m50)
+	lead_panel(axs[1,j],Qbf,m,True,ref,("roc_clim",None) if m=="roc" else None,m50)
+	for r in range(2):
+		axs[r,j].set_ylabel(lab)
+		if j>=3:
+			axs[r,j].set_ylim(0,1.6 if m=="pooled_freq_bias" else 1)
 for r in range(2):
-	axs[r,0].set_ylabel("ROC area")
-	axs[r,1].set_ylabel("Brier skill score")
+	axs[r,2].set_ylim(-0.1,1)
 axs[0,0].set_ylim(0.85,1.0)
 axs[1,0].set_ylim(0.45,0.85)
-axs[0,0].text(-0.5,0.5,"DHW ≥ 4",transform=axs[0,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
-axs[1,0].text(-0.5,0.5,"Bleaching ≥ 10%",transform=axs[1,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
-axs[1,2].legend(frameon=False,fontsize=5.5,loc="upper left",handlelength=1.2)
-axs[0,2].legend(frameon=False,fontsize=5.5,loc="upper left",handlelength=1.2)
+axs[0,0].text(-0.68,0.5,"DHW ≥ 4",transform=axs[0,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
+axs[1,0].text(-0.68,0.5,"Bleaching ≥ 10%",transform=axs[1,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
 for i,ax in enumerate(axs.ravel()):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
 	ax.tick_params(labelsize=6)
 	ax.xaxis.label.set_size(6.5)
 	ax.yaxis.label.set_size(7)
-	ax.text(-0.02,1.04,"abcdefgh"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	ax.text(-0.02,1.04,"abcdefghijklmn"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h,l=axs[0,0].get_legend_handles_labels()
-h.append(plt.Line2D([],[],color="0.4",lw=0.8,ls="--"))
-l.append("Climatology")
-fig.legend(h,l,loc="upper center",ncol=4,frameon=False,fontsize=7)
-fig.tight_layout(rect=(0.03,0,1,0.94),w_pad=0.6)
+h+=[plt.Line2D([],[],color="0.4",lw=0.8,ls="--"),plt.Line2D([],[],color="0.4",lw=1.3),plt.Line2D([],[],color="0.4",lw=0.7,ls=":")]
+l+=["Climatology","All members / realisations","≥ 50% agree"]
+fig.legend(h,l,loc="upper center",ncol=6,frameon=False,fontsize=7)
+fig.tight_layout(rect=(0.035,0,1,0.94),w_pad=0.6)
 fig.savefig("figs/probabilistic_skill.png",dpi=300)
 print("Saved figs/probabilistic_skill.png")
 
-#Figure 2: pooled member scores (solid) vs the ensemble 50% rule (dotted)
-mets=[("pooled_hit_rate","Hit rate","rule50_hit_rate",None),("pooled_false_alarm_rate","False alarm rate","rule50_false_alarm_rate",None),
-	("pooled_freq_bias","Frequency bias","rule50_freq_bias",1),("pooled_sedi","SEDI","rule50_sedi",0)]
-fig,axs=plt.subplots(2,4,figsize=(WIDTH,4.4))
-for j,(m,lab,m50,ref) in enumerate(mets):
-	lead_panel(axs[0,j],Qdf,m,False,ref,dashed_metric=m50)
-	lead_panel(axs[1,j],Qb,m,True,ref,dashed_metric=m50)
-	for r in range(2):
-		axs[r,j].set_ylabel(lab)
-		axs[r,j].set_ylim(0,1 if m!="pooled_freq_bias" else 1.6)
+#Reliability (all, El Nino)
+fig,axs=plt.subplots(2,2,figsize=(WIDTH*0.55,4.6))
+for j,k in enumerate(["All","El Nino"]):
+	rel_panel(axs[0,j],Rd,k,[1,4,7])
+	rel_panel(axs[1,j],Rb,k,[0,1,4,7])
 for r in range(2):
-	axs[r,3].set_ylim(-0.1,1)
-axs[0,0].text(-0.5,0.5,"DHW ≥ 4",transform=axs[0,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
-axs[1,0].text(-0.5,0.5,"Bleaching ≥ 10%",transform=axs[1,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
+	axs[r,0].legend(frameon=False,fontsize=5.5,loc="upper left",handlelength=1.2)
+axs[0,0].text(-0.45,0.5,"DHW ≥ 4",transform=axs[0,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
+axs[1,0].text(-0.45,0.5,"Bleaching ≥ 10%",transform=axs[1,0].transAxes,rotation=90,va="center",ha="center",fontsize=7,fontweight="bold")
 for i,ax in enumerate(axs.ravel()):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
 	ax.tick_params(labelsize=6)
 	ax.xaxis.label.set_size(6.5)
 	ax.yaxis.label.set_size(7)
-	ax.text(-0.02,1.04,"abcdefgh"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-h,l=axs[0,0].get_legend_handles_labels()
-h+=[plt.Line2D([],[],color="0.4",lw=1.3),plt.Line2D([],[],color="0.4",lw=0.7,ls=":")]
-l+=["Pooled members / realisations","≥ 50% agree"]
-fig.legend(h,l,loc="upper center",ncol=5,frameon=False,fontsize=7)
-fig.tight_layout(rect=(0.03,0,1,0.94),w_pad=0.6)
-fig.savefig("figs/pooled_member_skill.png",dpi=300)
-print("Saved figs/pooled_member_skill.png")
+	ax.text(-0.02,1.04,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+fig.tight_layout(rect=(0.04,0,1,1))
+fig.savefig("figs/probabilistic_reliability.png",dpi=300)
+print("Saved figs/probabilistic_reliability.png")
