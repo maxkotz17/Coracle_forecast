@@ -9,8 +9,8 @@ import os
 
 #Regional vs global DHW-bleaching impact models, in the style of Coracle Fig. 1b:
 # a: all regional linear FE estimates and the global model at 13 deg (median |lat| of the sample)
-# b-f: each regional estimate vs the global model at that region's mean |lat|, with a rug of the
-#      region's observed DHW values. Shading: 95% CIs (Conley 200km)
+# b-f: each regional estimate vs the global model at that region's mean |lat|. Shading: 95% CIs (Conley 200km)
+#Rugs: observed DHW of all surveys (black, every panel) and of the region's surveys (region colour, b-f); DHW > 8 at 8
 #Run locally (bleaching panel data in the Coracle workspace), after 07_regional_impact_models.R
 
 coracle_dir=os.path.expanduser("~/Documents/projects/Coracle/")
@@ -37,6 +37,9 @@ colors={"Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","East_Africa":"#1baf7a"
 x=np.linspace(0,8,50)
 z=1.96
 
+def rug(ax,d,y,color,alpha):
+	ax.plot(d.clip(upper=8),np.full(len(d),y),"|",color=color,ms=4,alpha=alpha,mew=0.6)
+
 def plot_impact_curves(grid):
 	"""Draw the overview (a) and five regional panels (b-f) on a 2 x 3 array of axes (also used by 34)."""
 	ax0=grid[0,0]
@@ -49,6 +52,7 @@ def plot_impact_curves(grid):
 	for reg in order:
 		r=comp.set_index("region").loc[reg]
 		ax0.plot(x,r.regional_slope*x,color=colors[reg],lw=1.5,ls="--",label=labels[reg])
+	rug(ax0,DF.dhw,-1.8,"k",0.05)
 	ax0.legend(fontsize=7,frameon=False,loc="upper left")
 	ax0.set_ylabel("Coral bleaching (%)",fontsize=7)
 
@@ -61,13 +65,13 @@ def plot_impact_curves(grid):
 		ax.fill_between(x,(r.regional_slope-z*r.regional_se)*x,(r.regional_slope+z*r.regional_se)*x,
 			color=colors[reg],alpha=0.2,lw=0)
 		ax.plot(x,r.regional_slope*x,color=colors[reg],lw=1.5,ls="--",label=labels[reg])
-		d=DF.loc[DF.region==reg,"dhw"]
-		ax.plot(d.clip(upper=8),np.full(len(d),-4),"|",color="0.4",ms=4,alpha=0.3)
+		rug(ax,DF.dhw,-3,"k",0.05)
+		rug(ax,DF.loc[DF.region==reg,"dhw"],-7,colors[reg],0.3)
 		ax.legend(fontsize=7,frameon=False,loc="upper left")
 
 	for i,ax in enumerate([ax0]+axs):
 		ax.set_xlim(0,8)
-		ax.set_ylim((-1,32) if ax is ax0 else (-6,60))
+		ax.set_ylim((-3,32) if ax is ax0 else (-9,60))
 		ax.axhline(0,color="0.6",lw=0.5)
 		ax.spines[["top","right"]].set_visible(False)
 		ax.tick_params(labelsize=7)

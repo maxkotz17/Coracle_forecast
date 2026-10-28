@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 # a: regional estimates and the global model at 13 deg; b-f: each regional estimate vs the global model at the region's
 #    mean |lat|, shading 95% CIs (Conley 200 km; 100 km where 200 km is not positive definite, see 06)
 # thin dotted lines: the same estimates from the Coracle panel only (= the original figure)
-# rugs: observed DHW of the region's surveys, Coracle (grey) and added surveys (region colour)
+# rugs: observed DHW of all surveys of the variant (black, every panel) and of the region's surveys (region colour, b-f)
 #Usage (from inside gbr_external/): python 07_plot_impact_curves.py [plus_transect | plus_transect_rhis]
 #Output: figs/impact_curves_regional_<variant>.png
 
@@ -53,6 +53,7 @@ ax0.plot(x,b13*x,color="k",lw=2,label="Global, 13°")
 ax0.plot(x,global_slope(13,coefs0,vcov0)[0]*x,color="k",lw=0.8,ls=":")
 for reg in order:
 	ax0.plot(x,comp.loc[reg,"regional_slope"]*x,color=colors[reg],lw=1.5,ls="--",label=labels[reg])
+ax0.plot(DF.DHW.clip(upper=8),np.full(len(DF),-1.8),"|",color="k",ms=4,alpha=0.05,mew=0.6)
 ax0.legend(fontsize=7,frameon=False,loc="upper left")
 ax0.set_ylabel("Coral bleaching (%)",fontsize=7)
 
@@ -68,16 +69,14 @@ for ax,reg in zip(axs,order):
 	if changed:
 		ax.plot(x,r0.regional_slope*x,color=colors[reg],lw=0.8,ls=":",label="Coracle only (n = " + str(int(r0.n_used)) + ")")
 		ax.plot(x,global_slope(r0.mean_abs_lat,coefs0,vcov0)[0]*x,color="k",lw=0.8,ls=":")
-	d=DF[DF.region==reg]
-	c=d.survey_source=="Coracle"
-	ax.plot(d.DHW[c].clip(upper=8),np.full(c.sum(),-4),"|",color="0.4",ms=4,alpha=0.3)
-	if (~c).any():
-		ax.plot(d.DHW[~c].clip(upper=8),np.full((~c).sum(),-2),"|",color=colors[reg],ms=4,alpha=0.3)
+	ax.plot(DF.DHW.clip(upper=8),np.full(len(DF),-3),"|",color="k",ms=4,alpha=0.05,mew=0.6)
+	d=DF.DHW[DF.region==reg]
+	ax.plot(d.clip(upper=8),np.full(len(d),-7),"|",color=colors[reg],ms=4,alpha=0.3,mew=0.6)
 	ax.legend(fontsize=6.5,frameon=False,loc="upper left")
 
 for i,ax in enumerate([ax0]+axs):
 	ax.set_xlim(0,8)
-	ax.set_ylim((-1,32) if ax is ax0 else (-6,60))
+	ax.set_ylim((-3,32) if ax is ax0 else (-9,60))
 	ax.axhline(0,color="0.6",lw=0.5)
 	ax.spines[["top","right"]].set_visible(False)
 	ax.tick_params(labelsize=7)
