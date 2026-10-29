@@ -32,8 +32,12 @@ def years(y):
 			start=prev=v
 	return ", ".join(parts)
 def row(lab,d,bold=False):
+	"""Repeat sites: >= 2 observations with DHW in d."""
 	h=d.DHW.dropna()
-	cells=[lab,format(len(d),","),format(d.Site_ID.nunique(),","),years(d.Date_Year),format(np.median(h),".1f"),
+	r=d.dropna(subset=["DHW"]).Site_ID.value_counts()
+	rep=d.Site_ID.isin(r[r>=2].index)&d.DHW.notna()
+	cells=[lab,format(len(d),","),format(int(rep.sum()),","),format(int(len(d)-rep.sum()),","),format(d.Site_ID.nunique(),","),
+		format(d.Site_ID[rep].nunique(),","),format(d.Site_ID.nunique()-d.Site_ID[rep].nunique(),","),years(d.Date_Year),format(np.median(h),".1f"),
 		format(h.min(),".1f") + "--" + format(h.max(),".1f"),format(int((h>=4).sum()),","),format(int((d.Percent_Bleached>=10).sum()),",")]
 	if bold:
 		cells=["\\textbf{" + c + "}" for c in cells]
@@ -49,20 +53,21 @@ caption=("Great Barrier Reef bleaching observations at each step of adding data 
 	"New data: one observation per site and month at sites with $\\geq$ 2 site-months (transect and RHIS sites: 0.5 km "
 	"clusters by programme and depth band; aerial: reefs by GBRMPA reef ID, categories converted to \\% with the "
 	"mid-points of Eakin et al. 2026, 2020 classes 4 and 5 both $>$60\\%). DHW: observed CoralTemp monthly maximum in the "
-	"survey month. Sites in the model fits exclude single-observation sites, which a site fixed effect absorbs.")
-header=("Data & Obs. & Sites & Years & DHW & DHW range & DHW & $\\geq$ 10\\% \\\\\n"
-	" & & & & median & & $\\geq$ 4 & bleached \\\\")
+	"survey month. Repeat / single: observations and sites at sites with $\\geq$ 2 / fewer than 2 observations with DHW in "
+	"that row's data; single-observation sites are absorbed by the site fixed effect and do not inform the impact model.")
+header=("Data & \\multicolumn{3}{c}{Observations} & \\multicolumn{3}{c}{Sites} & Years & DHW & DHW range & DHW & $\\geq$ 10\\% \\\\\n"
+	" & all & repeat & single & all & repeat & single & & median & & $\\geq$ 4 & bleached \\\\")
 tex=r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{caption}
 \captionsetup{font=small,labelfont=bf}
 \begin{document}
-\begin{minipage}{19cm}
+\begin{minipage}{24cm}
 \setcounter{table}{2}
 \captionof{table}{""" + caption + r"""}
 \centering
 \footnotesize
-\begin{tabular}{p{7.2cm}rrlrlrr}
+\begin{tabular}{p{5.4cm}rrrrrrlrlrr}
 \hline
 """ + header + r"""
 \hline
