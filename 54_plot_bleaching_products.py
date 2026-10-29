@@ -40,7 +40,7 @@ yn={"sedi":"SEDI","hit_rate":"Hit rate H","false_alarm_rate":"False alarm rate F
 	"freq_bias":"Frequency bias"}
 cols=[("roc","ROC area"),("bss","Brier skill score")]+list(yn.items())
 prods={"P1":"50% agreement","P2":"Tuned k (regional)"}
-pcol={"P1":"#2a78d6","P2":"#eb6834","P3":"#1baf7a"}
+pcol={"P1":"#2a78d6","P2":"#eb6834","P3":"#1baf7a","prob":"0.25"}
 
 def series(prod,metric,stratum):
 	"""DataFrame indexed by lead (0-7) with value, lo, hi."""
@@ -64,9 +64,10 @@ for r,(st,stl) in enumerate(strata):
 			if p=="P2" and m in ["roc","bss"]:
 				continue
 			d=series(p,m,st).reindex(L)
-			dx=(j-0.5)*0.12
-			ax.fill_between(L,d.lo,d.hi,color=pcol[p],alpha=0.12,lw=0)
-			ax.plot(L+dx,d.value,"-",color=pcol[p],lw=0.9)
+			c_=pcol["prob"] if m in ["roc","bss"] else pcol[p]
+			dx=0 if m in ["roc","bss"] else (j-0.5)*0.12
+			ax.fill_between(L,d.lo,d.hi,color=c_,alpha=0.12,lw=0)
+			ax.plot(L+dx,d.value,"-",color=c_,lw=0.9)
 			#Filled markers: significant (ROC: forecast minus climatology > 0; BSS, SEDI: > 0; 95% interval), hollow: not;
 			#other metrics have no reference and are always filled
 			if m=="roc":
@@ -75,14 +76,14 @@ for r,(st,stl) in enumerate(strata):
 				sig=(d.lo>0).values
 			else:
 				sig=np.ones(len(L),bool)
-			ax.scatter(L+dx,d.value,s=6,color=pcol[p],zorder=3,facecolors=np.where(sig,pcol[p],"white"),linewidths=0.7)
+			ax.scatter(L+dx,d.value,s=6,color=c_,zorder=3,facecolors=np.where(sig,c_,"white"),linewidths=0.7)
 		if not REG:
 			v=series("V1",m,st).reindex(L)
 			ax.plot(L,v.value,":",color="0.4",lw=0.9)
 		if m=="roc":
 			cl=series("P1",m,st)
 			if -1 in cl.index:
-				ax.axhline(cl.loc[-1,"value"],color=pcol["P1"],ls="--",lw=0.6)
+				ax.axhline(cl.loc[-1,"value"],color=pcol["prob"],ls="--",lw=0.6)
 		ax.axhline({"bss":0,"sedi":0,"freq_bias":1}.get(m,np.nan),color="0.6",lw=0.5)
 		ax.set_ylim(*ylims[m])
 		ax.set_xticks([0,1,4,7])
@@ -96,8 +97,8 @@ for r,(st,stl) in enumerate(strata):
 			ax.set_ylabel(stl,fontsize=6.5)
 for i in range(len(strata)):
 	axs[i,0].text(-0.55,1.04,"abcdefgh"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-h=[Line2D([],[],color=pcol[p],marker="o",ms=3,lw=0.9) for p in prods]+([] if REG else [Line2D([],[],color="0.4",ls=":",lw=0.9)])
-fig.legend(h,list(prods.values())+([] if REG else ["Coracle v1, 50% agreement"]),loc="upper center",ncol=3,frameon=False,fontsize=6.5)
+h=[Line2D([],[],color=pcol["prob"],marker="o",ms=3,lw=0.9)]+[Line2D([],[],color=pcol[p],marker="o",ms=3,lw=0.9) for p in prods]+([] if REG else [Line2D([],[],color="0.4",ls=":",lw=0.9)])
+fig.legend(h,["Forecast probability (both products)"]+list(prods.values())+([] if REG else ["Coracle v1, 50% agreement"]),loc="upper center",ncol=4,frameon=False,fontsize=6.5)
 fig.tight_layout(rect=(0,0,1,1-0.25/len(strata)),h_pad=0.4,w_pad=0.3)
 os.makedirs(FIG,exist_ok=True)
 fig.savefig(FIG + "bleaching_products" + SUF + ".png",dpi=300)
