@@ -64,6 +64,12 @@ With aerial added, the GBR is 4,511 of 14,925 panel rows (30%), so it can domina
   agreement Spearman 0.61, but Eakin mid-points ~11-12 points above in-water on average; in-water median by category
   ~20 / 15 / 14 / 34 / 63 vs 0 / 5.5 / 20.5 / 45.5 / 80.5. Options: keep mid-points / calibrate to in-water / both.
 
+- 1a (aerial_sources_review.md): no open, reef-level, repeat-survey aerial data outside the GBR (GCBE3/GCBD aerial rows
+  are all GBR/Torres Strait and already held). WA 2025 (AIMS/DBCA, aerial per habitat zone, no repeats) downloaded for
+  calibration/validation only. GBR 2022 (719 reefs) and 2024 (1,080) reef-level scores exist but are not public:
+  request from AIMS/GBRMPA. 2020 file: classes 0-5, bin.score = classes 3-5, consistent with the AIMS 6-class scale
+  (4 = 61-90%, 5 = >90%; 110 reefs in class 5) -> mid-point sensitivity 75.5 / 95 vs 80.5.
+
 **Checkpoint 1:**
 - which non-GBR aerial data to add;
 - the footprint filter;

@@ -44,6 +44,11 @@ FILES=[
 	("aims_aerial_2024_report","Aerial_Bleaching_GBR2024Report_AIMS.pdf",
 		"https://api.aims.gov.au/data-v2.0/3fd37e52-12cf-4b59-8873-96b82bc955c9/files/FINAL-Aerial%20Bleaching%20GBR2024Report_AIMS_Final_15Apr2024_0.pdf",
 		"https://doi.org/10.25845/GSQ2-X012"),
+	#Stage 1a (aerial sources review, not harmonised yet): Western Australia 2025, DBCA aerial (images/videos) + in-water
+	#observations compiled by AIMS; CC BY-NC-SA 3.0 AU. See aerial_sources_review.md
+	("aims_wa_bleaching_2025","WA_Bleaching_2025.xlsx",
+		"https://api.aims.gov.au/data-v2.0/0b4ab989-aceb-4782-921a-f9ebe55c4600/files/WA_Bleaching_2025.xlsx",
+		"https://apps.aims.gov.au/metadata/view/0b4ab989-aceb-4782-921a-f9ebe55c4600"),
 	#Reference only (overlap check in 03): full GCBD with its original Data_Source column
 	("gcbd_bcodmo","global_bleaching_environmental.csv",
 		"https://datadocs.bco-dmo.org/dataset/773466/file/B11vA82u7y2Owp/global_bleaching_environmental.csv",
