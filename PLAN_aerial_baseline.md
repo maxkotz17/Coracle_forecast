@@ -54,6 +54,16 @@ With aerial added, the GBR is 4,511 of 14,925 panel rows (30%), so it can domina
 - Repeat with the alternative mid-point conventions (GCBD 5.5 / 30.5 / 75).
 - This tests whether the Eakin mid-points place aerial % on the same scale as our in-water extent metrics. It matters because the model is linear in %, so a scale offset changes the slope directly.
 
+**Results so far (2026-10-29)**
+- 1b (13, 14): 1,074 of 1,078 aerial reefs matched to outlines; max dimension median 3.5 km (90% <= 10.5 km), median
+  2 CoralTemp cells. DHW range across a reef's cells in the survey month: median 0.22, 87% <= 1 °C-week; the DHW used
+  (05) vs the reef-area-weighted mean: r = 0.999, median |diff| 0.02, 95% <= 0.31. Reefs > 20 km (86 obs): range
+  median 1.3 but |diff| still median 0.10. Footprint is not a concern for DHW; a size filter is optional (sensitivity).
+  Data issues: 18-041 (two polygons, 112 km), 21-059 (position 102 km from outline).
+- 1c (15): 124 aerial scores on 77 reefs (2016/17, mostly RHIS) with in-water partners on the same reef: rank
+  agreement Spearman 0.61, but Eakin mid-points ~11-12 points above in-water on average; in-water median by category
+  ~20 / 15 / 14 / 34 / 63 vs 0 / 5.5 / 20.5 / 45.5 / 80.5. Options: keep mid-points / calibrate to in-water / both.
+
 **Checkpoint 1:**
 - which non-GBR aerial data to add;
 - the footprint filter;
