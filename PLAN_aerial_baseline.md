@@ -64,6 +64,10 @@ With aerial added, the GBR is 4,511 of 14,925 panel rows (30%), so it can domina
   agreement Spearman 0.61, but Eakin mid-points ~11-12 points above in-water on average; in-water median by category
   ~20 / 15 / 14 / 34 / 63 vs 0 / 5.5 / 20.5 / 45.5 / 80.5. Options: keep mid-points / calibrate to in-water / both.
 
+- 1c by in-water depth (15-17): in-water partners are almost all shallow (RHIS median 3 m); <= 6 m only: gap 11.9
+  (vs 12.3 all), in range 49%, rho 0.60 -> depth does not explain the offset (> 6 m: gap 16.6, n = 18). By in-water
+  source (same reef, <= 6 m): Coracle/GCBD gap 0.7 (15 pairs), RHIS 11.8 (332), transect 11.4 (21); 2016 gap 8.3 vs 2017 14.6.
+  2020 classes corrected to the AIMS 6-class scale (75.5 / 95): GBR slope 6.20 -> 6.26.
 - 1a (aerial_sources_review.md): no open, reef-level, repeat-survey aerial data outside the GBR (GCBE3/GCBD aerial rows
   are all GBR/Torres Strait and already held). WA 2025 (AIMS/DBCA, aerial per habitat zone, no repeats) downloaded for
   calibration/validation only. GBR 2022 (719 reefs) and 2024 (1,080) reef-level scores exist but are not public:

@@ -9,7 +9,8 @@ from matplotlib.lines import Line2D
 
 #Plan Stage 1c figure: in-water % bleached (x; mean of the in-water surveys paired with each aerial score, 15) vs the
 #aerial score (y; Eakin et al. 2026 category mid-point, small vertical jitter; shaded bands = category ranges), with the
-#1:1 line. a: in-water surveys on the same reef (outline + 1 km), b: within 5 km. Colour: in-water source(s); marker:
+#1:1 line. Rows: in-water surveys on the same reef (outline + 1 km) / within 5 km; columns: all in-water surveys / only
+#those <= 6 m / only those > 6 m deep (aerial observers score the shallow reef flat and crest). Colour: in-water source(s); marker:
 #year; size: number of in-water surveys averaged. A point inside its band where the 1:1 line crosses = in-water value
 #within the aerial category range.
 #Output: figs/aerial_vs_inwater_scatter.png. Run from inside gbr_external/ after 15.
@@ -26,9 +27,10 @@ cols={"RHIS":"#2a78d6","Transect":"#eda100","Coracle (GCBD)":"#c0392b","Mixed":"
 marks={2016:"o",2017:"s"}
 rng=np.random.default_rng(1)
 
-fig,axs=plt.subplots(1,2,figsize=(WIDTH*0.8,3.3),sharey=True)
-for ax,how in zip(axs,["same reef","within 5 km"]):
-	m=M[M.match==how]
+fig,axs=plt.subplots(2,3,figsize=(WIDTH,4.6),sharex=True,sharey=True)
+combos=[(how,dep) for how in ["same reef","within 5 km"] for dep in ["all","<= 6 m","> 6 m"]]
+for ax,(how,dep) in zip(axs.ravel(),combos):
+	m=M[(M.match==how)&(M.depth==dep)]
 	for c,(lo,hi) in RANGE.items():
 		ax.axhspan(lo,hi,color="0.93" if c%2==0 else "0.86",lw=0,zorder=0)
 	ax.plot([0,100],[0,100],color="k",lw=0.8,ls="--",zorder=1)
@@ -38,19 +40,21 @@ for ax,how in zip(axs,["same reef","within 5 km"]):
 	ax.set_xlim(-2,102)
 	ax.set_ylim(-3,102)
 	ax.set_aspect("equal")
-	ax.set_xlabel("In-water bleaching (%)")
+	if ax in axs[1]:
+		ax.set_xlabel("In-water bleaching (%)")
 	ax.spines[["top","right"]].set_visible(False)
-axs[0].set_ylabel("Aerial bleaching score (%)")
-axs[0].set_yticks([0,10,30,60,100])
-for i,ax in enumerate(axs):
-	ax.text(-0.02,1.03,"ab"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+for ax in axs[:,0]:
+	ax.set_ylabel("Aerial bleaching score (%)")
+axs[0,0].set_yticks([0,10,30,60,100])
+for i,ax in enumerate(axs.ravel()):
+	ax.text(-0.02,1.03,"abcdef"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h=[Line2D([],[],ls="",marker="o",mfc=cols[s],mec="white",ms=5) for s in cols]+[Line2D([],[],ls="",marker=marks[y],mfc="0.6",mec="white",ms=5) for y in marks]
 fig.legend(h,list(cols)+[str(y) for y in marks],loc="upper center",ncol=6,frameon=False)
-fig.tight_layout(rect=(0,0,1,0.93))
+fig.tight_layout(rect=(0,0,1,0.95))
 os.makedirs("figs",exist_ok=True)
 fig.savefig("figs/aerial_vs_inwater_scatter.png",dpi=300)
 print("Saved figs/aerial_vs_inwater_scatter.png")
-for how,m in M.groupby("match"):
+for (dep,how),m in M.groupby(["depth","match"]):
 	lo=m["cat"].map(lambda c:RANGE[c][0]);hi=m["cat"].map(lambda c:RANGE[c][1])
-	print(how,"in-water within aerial range",round(100*((m.inwater>=lo)&(m.inwater<=hi)).mean()),"%; below",round(100*(m.inwater<lo).mean()),
+	print(dep,how,"in-water within aerial range",round(100*((m.inwater>=lo)&(m.inwater<=hi)).mean()),"%; below",round(100*(m.inwater<lo).mean()),
 		"%; above",round(100*(m.inwater>hi).mean()),"%")

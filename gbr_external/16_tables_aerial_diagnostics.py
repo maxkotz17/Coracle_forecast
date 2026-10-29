@@ -75,7 +75,8 @@ render("table_aerial_footprint",caption,"lrrrrrrrr",header,body)
 MID={0:0.0,1:5.5,2:20.5,3:45.5,4:80.5}
 RANGE={0:(0,1),1:(1,10),2:(10,30),3:(30,60),4:(60,100)}
 CAT={0:"$<$ 1",1:"1--10",2:"10--30",3:"30--60",4:"$>$ 60"}
-M=pd.read_csv("data/aerial_inwater_pairs.csv")
+MA=pd.read_csv("data/aerial_inwater_pairs.csv")
+M=MA[MA.depth=="all"]
 def mrow(c,m,bold=False):
 	cells=[CAT[c] if c is not None else "All",f(MID[c]) if c is not None else ""]
 	for how in ["same reef","within 5 km"]:
@@ -100,3 +101,25 @@ caption=("Aerial bleaching categories vs in-water surveys on the Great Barrier R
 header=("Aerial & Mid-point & \\multicolumn{4}{c}{Same reef} & \\multicolumn{4}{c}{Within 5 km} \\\\\n"
 	"category (\\%) & (\\%) & n & In-water \\% & Difference & In range (\\%) & n & In-water \\% & Difference & In range (\\%) \\\\")
 render("table_aerial_vs_inwater",caption,"lrrrrrrrrr",header,body,width="18cm")
+
+#Aerial vs in-water by in-water depth
+def drow(dep,bold=False):
+	cells=[{"all":"All","<= 6 m":"$\\leq$ 6 m","> 6 m":"$>$ 6 m"}[dep]]
+	for how in ["same reef","within 5 km"]:
+		m=MA[(MA.depth==dep)&(MA.match==how)]
+		inr=(m.inwater>=m["cat"].map(lambda k:RANGE[k][0]))&(m.inwater<=m["cat"].map(lambda k:RANGE[k][1]))
+		top=m[m["cat"]==4].inwater
+		cells+=[str(len(m)),f((m.pct-m.inwater).mean()).replace("-","$-$"),f(100*inr.mean(),0),f(spearmanr(m.pct,m.inwater).statistic,2),
+			f(top.median(),0) + " (" + str(len(top)) + ")"]
+	if bold:
+		cells=["\\textbf{" + x + "}" for x in cells]
+	return " & ".join(cells) + " \\\\"
+body=[drow("all",True),drow("<= 6 m"),drow("> 6 m")]
+caption=("Aerial bleaching scores vs in-water surveys on the Great Barrier Reef by depth of the in-water surveys (pairs as in "
+	"the previous table; aerial observers score the shallow reef flat and crest). n: aerial scores with in-water partners at "
+	"that depth; difference: mean of aerial mid-point minus in-water \\%; in range: share of in-water values within the "
+	"aerial category range; $\\rho$: Spearman correlation; $>$ 60\\% class: median in-water \\% (n) for reefs scored "
+	"$>$ 60\\% from the air (mid-point 80.5\\%). Depth: Coracle Depth\\_m, transect / RHIS site depth.")
+header=("In-water & \\multicolumn{5}{c}{Same reef} & \\multicolumn{5}{c}{Within 5 km} \\\\\n"
+	"depth & n & Difference & In range (\\%) & $\\rho$ & $>$ 60\\% class & n & Difference & In range (\\%) & $\\rho$ & $>$ 60\\% class \\\\")
+render("table_aerial_vs_inwater_depth",caption,"lrrrrrrrrrr",header,body,width="19cm")

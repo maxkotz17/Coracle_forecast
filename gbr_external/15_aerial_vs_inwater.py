@@ -15,6 +15,7 @@ import matplotlib.pyplot as plt
 #RHIS site-months (04). Matching: in-water position inside the reef outline (GBRMPA/TS Features as 13, buffered by
 #1 km) = "same reef"; looser alternative: within 5 km of the aerial position. Coracle rows with exactly the aerial %
 #in the same month (the same record) are dropped. Each aerial score is compared with the mean of its in-water partners.
+#Partners are also split by in-water depth (column depth: all / <= 6 m / > 6 m).
 #Outputs: data/aerial_inwater_pairs.csv, tables printed, figs/aerial_vs_inwater.png. Run from inside gbr_external/.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -39,12 +40,12 @@ A["k"]=A.site_id_source.astype(str).str.replace(r"S$","",regex=True).str.lower()
 #In-water references
 C=pd.read_csv("/home/mkotz/Documents/projects/Coracle/bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv",low_memory=False)
 C=C[(C.Bleaching_Level=="Population")&C.Ecoregion_Name.astype(str).str.contains("Great Barrier Reef")]
-C=pd.DataFrame(dict(ref="Coracle (GCBD)",lat=C.Latitude_Degrees,lon=C.Longitude_Degrees,year=C.Date_Year,month=C.Date_Month,pct=C.Percent_Bleached))
+C=pd.DataFrame(dict(ref="Coracle (GCBD)",lat=C.Latitude_Degrees,lon=C.Longitude_Degrees,year=C.Date_Year,month=C.Date_Month,pct=C.Percent_Bleached,wdepth=C.Depth_m))
 S=pd.read_csv("data/coracle_additions_surveys.csv")
 S=S[S.survey_type.isin(["transect","rhis"])]
 S=pd.DataFrame(dict(ref=S.survey_type.map({"transect":"Transect","rhis":"RHIS"}),lat=S.Latitude_Degrees,lon=S.Longitude_Degrees,
-	year=S.Date_Year,month=S.Date_Month,pct=S.Percent_Bleached))
-W=pd.concat([C,S],ignore_index=True).dropna()
+	year=S.Date_Year,month=S.Date_Month,pct=S.Percent_Bleached,wdepth=S.depth_m))
+W=pd.concat([C,S],ignore_index=True).dropna(subset=["lat","lon","year","month","pct"])
 W["wid"]=np.arange(len(W))
 
 #Reef outlines (as 13), buffered by 1 km
@@ -69,16 +70,19 @@ def pairs(how):
 		P=pd.concat(out).rename(columns={"wid_w":"wid","ref_w":"ref"})
 	P=P[(P.year==P.year_w)&((P.month-P.month_w).abs()<=1)]
 	P=P[~((P.ref=="Coracle (GCBD)")&(P.pct_w==P.pct)&(P.month==P.month_w))]
-	return P.assign(match=how)
+	return P.rename(columns={"wdepth_w":"wdepth"}).assign(match=how)
 
 R=pd.concat([pairs("same reef"),pairs("within 5 km")],ignore_index=True)
-#One value per aerial score: mean of its in-water partners
-M=R.groupby(["match","source_id"]).agg(cat=("cat","first"),pct=("pct","first"),year=("year","first"),inwater=("pct_w","mean"),
+#One value per aerial score: mean of its in-water partners; all partners and by in-water depth (<= 6 m as the
+#transect/RHIS depth bands; aerial observers score the shallow reef flat / crest)
+R["depth_class"]=np.where(R.wdepth<=6,"shallow","deep")
+R=pd.concat([R.assign(depth="all"),R[R.depth_class=="shallow"].assign(depth="<= 6 m"),R[R.depth_class=="deep"].assign(depth="> 6 m")])
+M=R.groupby(["depth","match","source_id"]).agg(cat=("cat","first"),pct=("pct","first"),year=("year","first"),inwater=("pct_w","mean"),
 	n_w=("pct_w","size"),refs=("ref",lambda v:"; ".join(sorted(set(v))))).reset_index()
 M.to_csv("data/aerial_inwater_pairs.csv",index=False)
 
-for how,m in M.groupby("match"):
-	print("\n==",how,": aerial scores with in-water partners",len(m),"; reefs",m.source_id.str.split("_").str[0].nunique())
+for (dep,how),m in M.groupby(["depth","match"]):
+	print("\n==",dep,how,": aerial scores with in-water partners",len(m),"; reefs",m.source_id.str.split("_").str[0].nunique())
 	t=m.groupby("cat").inwater.describe(percentiles=[0.25,0.5,0.75])[["count","25%","50%","75%","mean"]]
 	t["mid-point"]=pd.Series(MID)
 	print(t.round(1).to_string())
@@ -86,10 +90,10 @@ for how,m in M.groupby("match"):
 	print("Spearman",round(r.statistic,2),"; mean(aerial % - in-water %)",round((m.pct-m.inwater).mean(),1),
 		"; median",round((m.pct-m.inwater).median(),1))
 	print("by year:",m.groupby("year").apply(lambda d:f"n={len(d)} diff={np.mean(d.pct-d.inwater):.1f}").to_dict())
-	print("by in-water source:",R[R.match==how].groupby("ref").apply(lambda d:f"n={len(d)} diff={np.mean(d.pct-d.pct_w):.1f} rho={spearmanr(d.pct,d.pct_w).statistic:.2f}").to_dict())
+	print("by in-water source:",R[(R.match==how)&(R.depth==dep)].groupby("ref").apply(lambda d:f"n={len(d)} diff={np.mean(d.pct-d.pct_w):.1f} rho={spearmanr(d.pct,d.pct_w).statistic:.2f}").to_dict())
 
 fig,axs=plt.subplots(1,2,figsize=(WIDTH*0.75,2.6),sharey=True)
-for ax,(how,m) in zip(axs,M.groupby("match",sort=False)):
+for ax,(how,m) in zip(axs,M[M.depth=="all"].groupby("match",sort=False)):
 	for c in range(5):
 		v=m.inwater[m["cat"]==c]
 		ax.add_patch(plt.Rectangle((c-0.4,RANGE[c][0]),0.8,RANGE[c][1]-RANGE[c][0],color="0.9",lw=0))
