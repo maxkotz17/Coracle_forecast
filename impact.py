@@ -18,6 +18,15 @@ _ir=pd.read_csv("data/impact_regions.csv").set_index("ECOREGION").impact_region
 IMPACT_REGION=_loc.map(_ir)
 SPECS=("coracle_v1","v2_mixed","v2_linear")
 
+def drop_excluded(S):
+	"""v2 survey sample without the targeted exclusions of 65 (data/excluded_surveys.csv; Coracle surveys matched by
+	Site_ID, year and month; the new GBR surveys (survey ids from 1,000,000) are never excluded here)."""
+	X=pd.read_csv("data/excluded_surveys.csv")
+	key=lambda d:list(zip(d.Site_ID.astype(float).astype(int),d.Date_Year.astype(int),d.Date_Month.astype(int)))
+	keep=~pd.Series(key(S),index=S.index).isin(set(key(X)))|(S.survey>=1000000)
+	print("drop_excluded:",int((~keep).sum()),"surveys removed",flush=True)
+	return S[keep.values]
+
 def logistic(D,A,x0,s):
 	return A/(1+np.exp(-(D-x0)/s))
 

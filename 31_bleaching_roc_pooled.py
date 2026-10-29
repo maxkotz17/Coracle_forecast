@@ -34,6 +34,9 @@ spec=sys.argv[2] if len(sys.argv)>2 else None
 OUT="model_outputs/" + (spec + "/" if spec else "")
 vtag="v2" if spec else "allpop"
 S=pd.read_csv(D + "surveys_" + vtag + ".csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw" + ("_v2" if spec else "") + ".csv"),on="survey")
+if spec:
+	from impact import drop_excluded
+	S=drop_excluded(S)  #targeted exclusions of 65 (v2 sample only)
 F=pd.read_parquet(D + "survey_forecast_dhw_" + vtag + ".parquet")
 impact=sys.argv[1] if len(sys.argv)>1 else "global"
 suffix="" if impact=="global" else "_" + impact

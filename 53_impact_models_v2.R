@@ -30,6 +30,12 @@ cols <- c("Site_ID", "Latitude_Degrees", "Longitude_Degrees", "Date_Year", "Date
           "Ecoregion_Name", "Realm_Name", "DHW", "coord_id")
 base <- bind_rows(DF[, cols], S[, cols]) %>%
   filter(!is.na(DHW), !is.na(Percent_Bleached), !is.na(Site_ID), !is.na(Date_Year), !is.na(Date_Month), !is.na(Ecoregion_Name))
+# Targeted exclusions (65, data/excluded_surveys.csv; user decision 2026-10-29, reasons in data_exclusions.txt): Tanzania
+# July-November 2024 post-peak mortality surveys, Madagascar 2016 MERMAID surveys without a pale category
+X <- read.csv("~/Documents/projects/Coracle_forecast/data/excluded_surveys.csv")
+drop <- paste(base$Site_ID, base$Date_Year, base$Date_Month) %in% paste(X$Site_ID, X$Date_Year, X$Date_Month) & base$Site_ID < 900000
+cat("Excluded surveys (65):", sum(drop), "\n")
+base <- base[!drop, ]
 
 # Regions (user decision 2026-10-29): one definition for fitting and application, data/impact_regions.csv (63; 07's rule
 # in MEOW ecoregion names) via each survey's forecast location (Coracle sites: data/sites_map.csv; new GBR surveys: own

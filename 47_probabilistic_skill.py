@@ -127,6 +127,9 @@ N_REAL=1000
 thr=20 if T20 else 10
 D="data/bleach_validation/"
 S=pd.read_csv(D + "surveys_" + VTAG + ".csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw" + ("_v2" if SPEC else "") + ".csv"),on="survey")
+if SPEC:
+	from impact import drop_excluded
+	S=drop_excluded(S)  #targeted exclusions of 65 (v2 sample only)
 F=pd.read_parquet(D + "survey_forecast_dhw_" + VTAG + ".parquet")
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")
 S=S[S.survey.isin(Fm.dropna().index)&S.obs_cell.notna()&S.clim_dhw.notna()].reset_index(drop=True)

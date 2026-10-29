@@ -45,6 +45,9 @@ CORACLE="/home/mkotz/Documents/projects/Coracle/bleaching_data_final/"
 
 #### Survey sample, member DHW and realisations (identical to 41: same sample, seed and draw order) ####
 S=pd.read_csv(D + "surveys_" + VTAG + ".csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw" + ("_v2" if SPEC else "") + ".csv"),on="survey")
+if SPEC:
+	from impact import drop_excluded
+	S=drop_excluded(S)  #targeted exclusions of 65 (v2 sample only)
 F=pd.read_parquet(D + "survey_forecast_dhw_" + VTAG + ".parquet")
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")
 S=S[S.survey.isin(Fm.dropna().index)&S.obs_cell.notna()&S.clim_dhw.notna()].reset_index(drop=True)

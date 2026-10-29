@@ -1,7 +1,7 @@
 import subprocess
 import numpy as np
 import pandas as pd
-from impact import Impact
+from impact import Impact,drop_excluded
 
 #Why the v2 products no longer under-call bleaching: frequency bias (predicted / observed surveys with >= 10% bleaching)
 #of the deterministic rule "heat-driven bleaching >= 10%" with observed DHW (lead 0) and leave-one-year-out central
@@ -11,6 +11,7 @@ from impact import Impact
 
 D="data/bleach_validation/"
 S=pd.read_csv(D + "surveys_v2.csv",low_memory=False).dropna(subset=["obs_cell"])
+S=drop_excluded(S)  #targeted exclusions of 65
 S["region"]=S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region)
 S["src"]=np.where(S.survey>=1000000,"New GBR surveys","Coracle surveys")
 S["y"]=S.Percent_Bleached>=10
@@ -34,7 +35,7 @@ caption=("Frequency bias (surveys predicted / observed with $\\geq$ 10\\% bleach
 	"(Great Barrier Reef and global sigmoid, other regions linear). Coracle surveys are split by forecast region (regions "
 	"without a regional model use the global model). DHW at which the model predicts 10\\% heat-driven bleaching: "
 	"Coracle v1 3.2 / 5.4 / 10.5 at 5 / 15 / 22$^\\circ$; linear: Great Barrier Reef 1.6, Coral Triangle 2.7, East Africa "
-	"2.9, Caribbean 4.6, global 2.2; mixed: Great Barrier Reef 2.6, global 3.9 (others as linear); SW Pacific and Red Sea "
+	"2.1, Caribbean 4.6, global 2.1; mixed: Great Barrier Reef 2.6, global 3.9 (others as linear); SW Pacific and Red Sea "
 	"never reach 10\\%.")
 tex=r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}

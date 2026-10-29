@@ -89,6 +89,9 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 60_plot_skill_overview_v2.py `[spec]` | local | New Figure 1 (replaces 33 for the paper): a time series; b anomaly correlation, c DHW SEDI, d DHW ROC (all / El Nino / non); e bleaching SEDI (regional k; all / El Nino / non), f SEDI and g ROC per region; filled = significant vs year-shuffled forecasts (56/58/59) → `figs/hindcast_validation/<spec>/skill_overview.png` |
 | 61_monthly_map_data.py `<tag> ...` → 62_plot_monthly_maps.py `<tag>|gif [spec]` | HPC → local | Monthly forecast maps: ensemble-median monthly DHW per location and lead (61, `data/monthly_maps/`); 6 x 2 maps (lead months 2-7: DHW | heat-driven bleaching, impact model via impact.py, default coracle_v1, `v2_mixed` preview) per init and a GIF over inits → `figs/Nino_forecast/monthly_maps/` |
 | 63_impact_regions.py | local | One impact-region definition for fitting (53) and applying (impact.py) the impact models (user 2026-10-29): 07's rule in MEOW ecoregion names → `data/impact_regions.csv`; surveys via their forecast location. Forecast regions (15) still group products and evaluation |
+| 64_plot_east_africa_madagascar.py | local | EXPLORATORY diagnostic of the East Africa impact model: Madagascar MERMAID sites 2019 vs 2024 (within-year OLS), Madagascar vs rest of East Africa in 2016 and 2024 → `figs/hindcast_validation/east_africa_madagascar_scatter.png` |
+| 65_survey_exclusions.py | local | Targeted survey exclusions of the v2 baseline (user 2026-10-29, option (a); reasons in `data_exclusions.txt`): Tanzania Jul-Nov 2024 MERMAID post-peak mortality surveys (86), Madagascar 2016 MERMAID surveys without a pale category (31) → `data/excluded_surveys.csv`; read by 53 and `impact.drop_excluded` (v2 samples of 31/41/44/47/55). GBR Keppel June/Oct 2020 post-peak rounds excluded in gbr_external |
+| 66_postpeak_sensitivity.R | local | Sensitivity (option b): general post-peak rule (max DHW previous 6/9 months >= 4 and DHW at survey < half of it; + Madagascar 2016 rule), linear slopes per model vs all surveys and the targeted exclusions → `tables/postpeak_sensitivity.{tex,pdf,jpg}`, `model_outputs/postpeak_sensitivity.csv` |
 | 55_bias_decomposition.py | local | Frequency bias of heat-driven bleaching >= 10% (observed DHW, LOYO) for coracle_v1 / v2_linear / v2_mixed by survey source and region → `tables/bias_decomposition.jpg` |
 | 29_bleaching_case_studies.py → 30_plot_bleaching_case_studies.py | local | Bleaching case studies (all population surveys): ROC area, hit rate, FAR for >=10% bleaching, observed vs forecast DHW by lead |
 | 48_obs_hotspot_monthly.py | HPC | Observed CoralTemp monthly-mean hotspot (SST − MMM) at all locations 1985–2024 (from 17's daily files) → `PIXEL_DIR/obs_hotspot_monthly_1985_2024.nc` (wrapper `run_48_obs_monthly.sh`) |
@@ -131,8 +134,9 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
 - Out of scope: validating forecast SST/DHW (colleague) and validating bleaching forecasts.
 - Impact model aim (user): Coracle models PEAK bleaching. Post-peak follow-up surveys of an event (recovery /
   mortality rounds, where % bleached is low because the event ended while DHW is still high) are excluded from any
-  data added to the panel (gbr_external: Keppel June/October 2020 rounds). The Coracle panel itself (one survey per
-  site-month, surveys year-round) has not been filtered this way.
+  data added to the panel (gbr_external: Keppel June/October 2020 rounds). In the Coracle panel only documented cases are
+  excluded for the v2 baseline (65, `data_exclusions.txt`: Tanzania Jul-Nov 2024 mortality surveys, Madagascar 2016 surveys
+  without a pale category); a general post-peak rule is a sensitivity test only (66). Surveys without prior heat are always kept.
 
 ## Terminology and figures
 - "Fraction of attributable forecast risk" (FAFR) = 1 − P_cf/P_f, computed where P_f ≥ 0.1 — a

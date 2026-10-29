@@ -1,0 +1,106 @@
+SURVEY EXCLUSIONS FROM THE IMPACT MODELS AND BLEACHING VALIDATION (new baseline, v2)
+=================================================================================
+Coracle_forecast, decision of 2026-10-29. Code: 65_survey_exclusions.py (list -> data/excluded_surveys.csv),
+53_impact_models_v2.R (model fits), impact.drop_excluded (v2 validation sample of 31/41/44/47/55),
+gbr_external/02_harmonise.py and 04_coracle_additions.py (GBR), 66_postpeak_sensitivity.R (sensitivity test).
+
+
+1. PRINCIPLE
+------------
+The impact models describe PEAK bleaching as a function of the heat stress (DHW) at the time of the survey. Surveys
+are excluded only when there is documented evidence that they do not measure peak bleaching in a way that is
+comparable with the rest of the panel:
+  - post-peak follow-up surveys of an event: recovery or mortality rounds made after the heat peak, when DHW has
+    decayed but the recorded state still reflects the earlier heat. These pair low DHW with high (lingering or
+    mortality) or low (recovered) values that the DHW at the survey cannot explain.
+  - surveys with a bleaching protocol that is not comparable with the other surveys at the same sites.
+Exclusions are targeted (named surveys with documented reasons). They are never based on the bleaching value alone.
+Surveys without prior heat stress are always kept, both "no heat, no bleaching" surveys (essential controls) and
+bleaching without heat (possible non-thermal bleaching).
+
+
+2. EXCLUDED SURVEYS
+-------------------
+2.1 Great Barrier Reef, Keppel Islands, June and October 2020 (post-peak follow-up rounds)
+  Source: Page CA, Giuliano C, Bay LK, Randall CJ (2023) High survival following bleaching underscores the
+    resilience of a frequently disturbed region of the GBR. Ecosphere 14:e4280. Data: AIMS,
+    https://apps.aims.gov.au/metadata/view/b4014ccb-06e0-45ca-a507-3dea7e0f442b
+  Surveys: photo-transects at 10 stations, surveyed in April (peak), June and October 2020.
+  Evidence: the study design itself defines June and October as follow-up rounds after the bleaching peak.
+    Bleaching falls from 91% (April, DHW 9.1) to 30% (June, DHW 0) and 3% (October, DHW 0) as corals recover.
+  Treatment: April 2020 kept; the 20 June / October station surveys excluded when the GBR data were added to the panel
+    (gbr_external, column post_peak). They were never part of the Coracle panel.
+
+2.2 Tanzania, July-November 2024 (post-peak mortality surveys)
+  Source: MERMAID (Coracle panel; MERMAID projects "VOI - Bleaching - 24", "USAID - ZIPA - 23/ongoing",
+    "USAID - 23/ongoing"), ecoregion "Kenya and Tanzania coast".
+  Surveys excluded: 86 surveys at 80 sites (mean recorded bleaching 55%, mean DHW at survey 0.1).
+  Evidence:
+    (i) Heat history (CoralTemp): the sites had 8-13.5 DHW in the previous 6-12 months (heat peak around March-May
+        2024). The surveys were made 2-7 months after the peak, when DHW had decayed to ~0 (the 3-month maximum DHW
+        is 0 from August onwards).
+    (ii) Colony categories (MERMAID public summaries per sample event, api.datamermaid.org): only 0-3% of colonies
+        were bleached, but 40-64% were recently dead. Percent_Bleached in the Coracle panel counts recently dead
+        colonies as bleached, so these surveys record post-bleaching mortality, not bleaching at the time of the
+        survey. MERMAID surveys in Tanzania in November-December 2025 record 98-100% normal colonies.
+  Effect: these surveys sit at DHW ~0 with ~55% "bleaching". The year fixed effects are shared across East Africa,
+    so they raise the 2024 year effect and make high-DHW surveys elsewhere in East Africa in 2024 look as if they
+    bleached too little, which pulls the East Africa slope down.
+
+2.3 Madagascar, 2016 (protocol not comparable)
+  Source: MERMAID project "2016 bleaching surveys" (Briand J, Darling E. 2016. MERMAID; WCS Madagascar), Coracle
+    ecoregions "North and north-east Madagascar" and "West Madagascar".
+  Surveys excluded: 31 surveys at 29 sites (mean recorded bleaching 78%, mean DHW 3.7).
+  Evidence:
+    (i) Protocol: no pale category was recorded at any site (0% pale), while the lowest bleached class (0-20%)
+        holds 28-40% of colonies. Every later MERMAID bleaching project in Madagascar (2019, 2022 and 2024 at the same
+        sites; 2025/26 elsewhere) records pale colonies separately (3-27% where bleaching occurred). Pale colonies were therefore most likely counted as bleached in 2016,
+        inflating Percent_Bleached. Colony counts are also small (60-100 per site, against 170-340 later).
+    (ii) No heat signal: across sites, bleaching is uniformly high (73-88%) regardless of DHW (1.5-5.6). An OLS of
+        bleaching on DHW across the 2016 sites gives a slope of 1.4 +- 2.2 %/DHW (R2 = 0.02). The same sites in
+        2019 (2.9 +- 0.6, R2 = 0.47) and 2024 (5.8 +- 2.9, R2 = 0.25) show clear relationships.
+  Kept: the 2019, 2022 and 2024 Madagascar surveys. They are internally consistent. The 2024 level (20% bleaching
+    at ~12 DHW) is low compared with the regional slope, which may reflect reduced sensitivity after earlier
+    bleaching or an overestimate of DHW at these nearshore sites; neither is a reason for exclusion.
+
+
+3. EFFECT ON THE IMPACT MODELS
+------------------------------
+Only East Africa and the global model contain the excluded Coracle surveys (117 in total). Linear DHW slopes
+(%/DHW, Conley 200 km SE):
+  East Africa:  all surveys -1.89 (2.18)  ->  after exclusions 4.79 (1.90)
+                (without Tanzania alone 0.40 (2.69); without Madagascar 2016 alone 0.35 (1.86))
+  Global:       all surveys  4.58 (0.76)  ->  after exclusions 4.77 (0.71)
+  All other regional models unchanged.
+Each exclusion alone is not enough; the negative East Africa slope came from the combination of both groups.
+
+
+4. SENSITIVITY TEST: A GENERAL POST-PEAK RULE (not used in the main specification)
+----------------------------------------------------------------------------------
+Rule: a Coracle survey is post-peak if the maximum DHW in the previous N months (N = 6 or 9) reached >= 4 and the
+DHW at the survey is below half of that maximum; plus the Madagascar 2016 protocol rule. Surveys without prior heat
+are never flagged. Result (tables/postpeak_sensitivity.jpg, model_outputs/postpeak_sensitivity.csv):
+  - It flags 470 (6 months) or 710 (9 months) surveys, mostly with low bleaching (mean 5-8%) outside East Africa.
+    Only in East Africa do post-peak surveys carry high bleaching (mean 44%).
+  - Slopes outside East Africa change by less than one standard error (e.g. Caribbean 2.17 -> 1.80, SW Pacific
+    0.29 -> 0.03, Global 4.58 -> 4.85). Small decreases occur where the flagged surveys sit at or below the
+    fitted line (recovered reefs or no bleaching after heat).
+  - East Africa: 3.35 (6 months; SE not available) or 6.72 (3.26) (9 months), consistent with the main
+    specification. The 9-month window is needed to catch the November 2024 Tanzania surveys.
+  - The rule also removes informative "heat but no bleaching" surveys (e.g. 16% of the Red Sea surveys with the
+    9-month window). Restricting it to bleached surveys was rejected, because exclusion would then depend on the
+    outcome and bias the slopes upward.
+The targeted exclusions are therefore the main specification and the general rule is reported as a sensitivity
+test.
+
+
+5. NOTES
+--------
+- Percent_Bleached in the Coracle panel (MERMAID-derived surveys) counts recently dead colonies as bleached. This
+  is appropriate at the bleaching peak but turns post-peak surveys into mortality records.
+- The excluded surveys are also removed from the v2 bleaching validation sample (same list), so the forecasts are
+  not evaluated on post-peak or protocol-inconsistent observations.
+- The coracle_v1 baseline outputs (Coracle's original model and sample) are unchanged.
+- Possible general references on survey timing relative to the heat peak (to be checked before citing):
+  Donner SD, Rickbeil GJM, Heron SF (2017) A new, high-resolution global mass coral bleaching database. PLoS ONE
+  12:e0175490; Page et al. (2023), above, as an example of bleaching declining in follow-up rounds after the peak.

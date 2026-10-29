@@ -48,6 +48,9 @@ nboot=500
 rng=np.random.default_rng(1)
 D="data/bleach_validation/"
 S=pd.read_csv(D + "surveys_" + VTAG + ".csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw" + ("_v2" if SPEC else "") + ".csv"),on="survey")
+if SPEC:
+	from impact import drop_excluded
+	S=drop_excluded(S)  #targeted exclusions of 65 (v2 sample only)
 F=pd.read_parquet(D + "survey_forecast_dhw_" + VTAG + ".parquet")
 #Member DHW per survey and lead: surveys x leads x 25 members (sample of 31: all leads available)
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")
