@@ -19,6 +19,8 @@ Coracle data. Nothing here changes the main pipeline.
 | `08_summary_tables.py` | LaTeX → PDF/JPG summary tables: `tables/table_gbr_sources` (Coracle panel and every new source by measurement type: years, observations, sites, observations at new sites, ≥ 10% bleached, DHW median/range/% ≥ 4; needs `05_extract_obs_dhw.py all` on the HPC) and `tables/table_gbr_panel` (surveys in the 06 refits by model region, GBR regional slopes). |
 | `09_record_checksums.py` | SHA-256 of the derived data files (incl. the HPC DHW outputs) → `checksums.sha256` (tracked). |
 | `10_build_coracle_csv.py` | Coracle extravars CSV + new GBR surveys (core columns and DHW) → `data/Coracle_extravars_plus_GBR_transect_RHIS[_aerial].csv`. |
+| `11_plot_impact_curves_steps.py` | Impact curves showing each data addition (Coracle dotted, + transects and RHIS dashed, + aerial solid) → `figs/impact_curves_regional_steps.png`. |
+| `12_table_gbr_steps.py` | GBR observations, sites, years, DHW median/range at each step → `tables/table_gbr_steps.{tex,pdf,jpg}`. |
 
 Python: pandas, numpy, scipy, geopandas (shapefiles), openpyxl and requests; versions used in `requirements.txt` (pandas
 >= 2.2 is needed). R 4.1.2 with fixest 0.14.2 and dplyr 1.2.1 for 06. `09_record_checksums.py` writes the SHA-256 of
@@ -58,6 +60,10 @@ the derived data files (including the HPC-produced DHW files) to the tracked `ch
 - **Coracle-format CSVs (10)**: `data/Coracle_extravars_plus_GBR_transect_RHIS[_aerial].csv` = Coracle's
   `Final_Combined_Data_all_levels_01July2026_extravars.csv` plus the additions (core columns and DHW only; Source
   GBR_transect / GBR_RHIS / GBR_aerial; Bleaching_Level Population).
+- **Baseline (user decision)**: Coracle's `_extravars` file (Population-level surveys incl. single-survey sites; =
+  all-levels Population rows + MERMAID), not the panel file used by `../07`; fit uses 8,308 vs 6,897 surveys (944
+  non-singleton surveys are not in the panel), global DHW 3.89 vs 3.82. The all-levels file's extra rows are colony-level
+  and unlabelled records (incl. the Donner 1998/2002 aerial scores), not used.
 - **Standard errors**: Conley 200 km for the global and regional models; the GBR regional model is clustered by survey
   year in every variant (Conley is not positive definite for the GBR fits with the new data at 200-500 km, and the
   region has only 2 Coracle ecoregions).

@@ -62,7 +62,7 @@ tex=r"""\documentclass[border=12pt]{standalone}
 \captionof{table}{""" + caption + r"""}
 \centering
 \footnotesize
-\begin{tabular}{p{6cm}rrlrlrr}
+\begin{tabular}{p{7.2cm}rrlrlrr}
 \hline
 """ + header + r"""
 \hline
