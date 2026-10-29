@@ -21,6 +21,10 @@ Coracle data. Nothing here changes the main pipeline.
 | `10_build_coracle_csv.py` | Coracle extravars CSV + new GBR surveys (core columns and DHW) → `data/Coracle_extravars_plus_GBR_transect_RHIS[_aerial].csv`. |
 | `11_plot_impact_curves_steps.py` | Impact curves showing each data addition (Coracle dotted, + transects and RHIS dashed, + aerial solid) → `figs/impact_curves_regional_steps.png`. |
 | `12_table_gbr_steps.py` | GBR observations, sites, years, DHW median/range at each step → `tables/table_gbr_steps.{tex,pdf,jpg}`. |
+| `13_aerial_footprint.py` | Plan Stage 1b: aerial reefs matched to GBRMPA/TS reef outlines; area, max dimension, CoralTemp cells per reef → `data/aerial_footprint[_cells].csv`. |
+| `14_aerial_dhw_spread.py` | HPC: observed DHW at every cell of each aerial reef in the survey month (range, area-weighted mean vs DHW used) → `data/aerial_dhw_spread.csv`. |
+| `15_aerial_vs_inwater.py` | Plan Stage 1c: aerial scores vs in-water surveys on the same reef / within 5 km → `data/aerial_inwater_pairs.csv`, `figs/aerial_vs_inwater.png`. |
+| `16_tables_aerial_diagnostics.py` | LaTeX/JPG tables of 13-15 → `tables/table_aerial_footprint.jpg`, `tables/table_aerial_vs_inwater.jpg`. |
 
 Python: pandas, numpy, scipy, geopandas (shapefiles), openpyxl and requests; versions used in `requirements.txt` (pandas
 >= 2.2 is needed). R 4.1.2 with fixest 0.14.2 and dplyr 1.2.1 for 06. `09_record_checksums.py` writes the SHA-256 of
