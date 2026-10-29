@@ -50,20 +50,26 @@ lookup=np.full(P.coord_id.max()+1,-1)
 lookup[cid]=np.arange(len(cid))
 NMEM=51
 fc=np.full((NLEAD,len(cid),NMEM),np.nan)
+s=np.zeros(fc.size)
+n=np.zeros(fc.size,np.int64)
 for k in range(1,9):
-	T=ds.dataset(FORECAST_DIR + "sst/initialization=" + INIT + "/part-0" + str(k) + ".parquet").to_table(columns=["coord_id","member","date","sst"])
-	ci=lookup[T.column("coord_id").to_numpy()]
-	mem=T.column("member").to_numpy()
-	tm=T.column("date").to_numpy().astype("datetime64[D]").astype("datetime64[M]").astype(np.int64)
-	lm=tm-(init.year-1970)*12-(init.month-1)
-	ok=(lm>=0)&(lm<NLEAD)&(ci>=0)
-	key=(lm[ok]*len(cid)+ci[ok])*NMEM+mem[ok]
-	s=np.bincount(key,weights=T.column("sst").to_numpy()[ok],minlength=fc.size).reshape(fc.shape)
-	n=np.bincount(key,minlength=fc.size).reshape(fc.shape)
-	ndays=np.array([t.days_in_month for t in targets])[:,None,None]
-	sel=n==ndays
-	fc[sel]=(s/np.maximum(n,1))[sel]
+	#Read in record batches (low memory)
+	f=FORECAST_DIR + "sst/initialization=" + INIT + "/part-0" + str(k) + ".parquet"
+	for B in ds.dataset(f).to_batches(columns=["coord_id","member","date","sst"],batch_size=4_000_000):
+		ci=lookup[B.column("coord_id").to_numpy(zero_copy_only=False)]
+		mem=B.column("member").to_numpy(zero_copy_only=False)
+		tm=B.column("date").to_numpy(zero_copy_only=False).astype("datetime64[D]").astype("datetime64[M]").astype(np.int64)
+		lm=tm-(init.year-1970)*12-(init.month-1)
+		ok=(lm>=0)&(lm<NLEAD)&(ci>=0)&(mem<NMEM)
+		key=(lm[ok]*len(cid)+ci[ok])*NMEM+mem[ok]
+		s+=np.bincount(key,weights=B.column("sst").to_numpy(zero_copy_only=False)[ok],minlength=fc.size)
+		n+=np.bincount(key,minlength=fc.size)
 	print("forecast part",k,"done",flush=True)
+s=s.reshape(fc.shape)
+n=n.reshape(fc.shape)
+ndays=np.array([t.days_in_month for t in targets])[:,None,None]
+sel=n==ndays
+fc[sel]=(s/np.maximum(n,1))[sel]
 fc_hot=fc-mmm[None,:,None]
 fc_anom=fc_hot-clim[tmonth-1][:,:,None]
 
