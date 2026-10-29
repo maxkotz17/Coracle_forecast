@@ -22,7 +22,8 @@ apply_figstyle()
 #    region (GBR, Caribbean, Coral Triangle S + NE, other regions; all years); leave-one-year-out regional impact models of
 #    <spec>; lead 0 = observed DHW; dashed in g: climatological reference per region
 #Filled markers: skill significantly better than random forecasts (year-shuffled; 59 for b, 58 for c-d, 56 for e-g;
-#Jacox et al. 2022); SEDI also > 0. No intervals (leave-one-year-out point estimates).
+#Jacox et al. 2022); SEDI also > 0. No intervals (leave-one-year-out point estimates). Y axes from no skill to perfect
+#(0-1; ROC 0.5-1).
 #Usage: python 60_plot_skill_overview_v2.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_overview.png
 
 SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
@@ -85,7 +86,6 @@ for k in ["Global"]+regions:
 axb.set_xticks(leads)
 axb.set_xlabel("Forecast lead month")
 axb.set_ylabel("Anomaly correlation (% cells DHW ≥ 4)")
-axb.set_ylim(0.25,1.02)
 axb.legend(frameon=False,loc="lower left",ncol=2,fontsize=5.2,columnspacing=0.4,handlelength=1.0)
 
 #### c, d: DHW SEDI and ROC ####
@@ -132,9 +132,12 @@ xaxis(axf,"SEDI (bleaching ≥ 10%)")
 xaxis(axg,"ROC area (bleaching ≥ 10%)")
 for ax in [axc,axe,axf]:
 	ax.axhline(0,color="0.6",lw=0.5)
-axf.legend(frameon=False,loc="upper right",ncol=2,fontsize=6,columnspacing=0.8,handlelength=1.4)
-for ax in [axc,axe,axf]:
-	ax.set_ylim(-0.1,1.0)
+axf.legend(frameon=False,loc="upper right",ncol=1,fontsize=6,handlelength=1.4)
+#Common skill scale (user 2026-10-29): no skill to perfect, i.e. 0-1 for anomaly correlation and SEDI, 0.5-1 for ROC area
+for ax in [axb,axc,axe,axf]:
+	ax.set_ylim(0,1.02)
+for ax in [axd,axg]:
+	ax.set_ylim(0.5,1.01)
 
 for ax in [axa,axb,axc,axd,axe,axf,axg]:
 	ax.spines[["top","right"]].set_visible(False)
