@@ -27,46 +27,65 @@ rng=np.random.default_rng(1)
 nboot=500
 thr=10
 D="data/bleach_validation/"
-S=pd.read_csv(D + "surveys_allpop.csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw.csv"),on="survey")
-F=pd.read_parquet(D + "survey_forecast_dhw_allpop.parquet")
-b=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
-S["slope"]=b["DHW"]+b["DHW:abs_lat"]*S.Latitude_Degrees.abs()
+#Optional second argument: impact-model specification of 53 (v2_mixed / v2_linear; impact.py): v2 survey sample (Coracle
+#Population surveys + new GBR surveys, 26 v2), predictions f(DHW) - f(0) of the regional models (LOYO with "loyo"), outputs
+#in model_outputs/<spec>/. Without it: Coracle sample and global model (coracle_v1), outputs as before.
+spec=sys.argv[2] if len(sys.argv)>2 else None
+OUT="model_outputs/" + (spec + "/" if spec else "")
+vtag="v2" if spec else "allpop"
+S=pd.read_csv(D + "surveys_" + vtag + ".csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw" + ("_v2" if spec else "") + ".csv"),on="survey")
+F=pd.read_parquet(D + "survey_forecast_dhw_" + vtag + ".parquet")
 impact=sys.argv[1] if len(sys.argv)>1 else "global"
 suffix="" if impact=="global" else "_" + impact
-if impact=="regional":
-	rmap=pd.read_csv("model_outputs/region_map.csv").drop_duplicates("Ecoregion_Name").set_index("Ecoregion_Name").region
-	rb={}
-	for r in rmap.unique():
-		try:
-			rb[r]=pd.read_csv("model_outputs/regional_" + r + "_coefs.csv",index_col=0).x["DHW"]
-		except FileNotFoundError:
-			pass
-	rs=S.Ecoregion_Name.map(rmap).map(rb)
-	print("Surveys with a regional slope: " + str(rs.notna().sum()) + " of " + str(len(S)))
-	S["slope"]=rs.fillna(S.slope)
-if impact=="loyo":
-	L=pd.read_csv("model_outputs/global_linear_lat_coefs_loyo.csv").set_index("Date_Year")
-	S["slope_in"]=S.slope
-	S["slope"]=S.Date_Year.map(L.b_DHW)+S.Date_Year.map(L.b_DHW_abs_lat)*S.Latitude_Degrees.abs()
-	print("LOYO slope minus in-sample slope over surveys: " + str((S.slope-S.slope_in).describe().round(3).to_dict()))
+if spec is None:
+	b=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
+	S["slope"]=b["DHW"]+b["DHW:abs_lat"]*S.Latitude_Degrees.abs()
+	if impact=="regional":
+		rmap=pd.read_csv("model_outputs/region_map.csv").drop_duplicates("Ecoregion_Name").set_index("Ecoregion_Name").region
+		rb={}
+		for r in rmap.unique():
+			try:
+				rb[r]=pd.read_csv("model_outputs/regional_" + r + "_coefs.csv",index_col=0).x["DHW"]
+			except FileNotFoundError:
+				pass
+		rs=S.Ecoregion_Name.map(rmap).map(rb)
+		print("Surveys with a regional slope: " + str(rs.notna().sum()) + " of " + str(len(S)))
+		S["slope"]=rs.fillna(S.slope)
+	if impact=="loyo":
+		L=pd.read_csv("model_outputs/global_linear_lat_coefs_loyo.csv").set_index("Date_Year")
+		S["slope_in"]=S.slope
+		S["slope"]=S.Date_Year.map(L.b_DHW)+S.Date_Year.map(L.b_DHW_abs_lat)*S.Latitude_Degrees.abs()
+		print("LOYO slope minus in-sample slope over surveys: " + str((S.slope-S.slope_in).describe().round(3).to_dict()))
+else:
+	from impact import Impact
+	IM=Impact(spec)
+	S["model"]=IM.model_of(S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region).values)
+	print("Surveys per impact model: " + str(S.model.value_counts().to_dict()))
 S["y"]=S.Percent_Bleached>=thr
 t=pd.PeriodIndex.from_fields(year=S.Date_Year,month=S.Date_Month,freq="M")
 windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
 S["elnino"]=np.any([(t>=pd.Period(a,"M"))&(t<=pd.Period(c,"M")) for a,c in windows],axis=0)
 
-F=F.merge(S[["survey","slope"]],on="survey")
-F["pred"]=F.slope*F.dhw
-G=F.groupby(["survey","lead_month"]).pred.mean().reset_index()
-G=pd.concat([S[["survey"]].assign(lead_month=-1,pred=S.slope*S.clim_dhw),S[["survey"]].assign(lead_month=0,pred=S.slope*S.obs_cell),G],ignore_index=True)
-#Score matrix: surveys x leads (0 = observed DHW)
-M=G.pivot(index="survey",columns="lead_month",values="pred").loc[S.survey,list(range(-1,8))]
+def score_matrix(pred_fn):
+	"""Surveys x leads (-1 climatology, 0 observed DHW, 1-7 forecast: ensemble mean of the members' predictions)."""
+	Fp=F.assign(pred=pred_fn(F))
+	G=Fp.groupby(["survey","lead_month"]).pred.mean().reset_index()
+	G=pd.concat([S[["survey"]].assign(lead_month=-1,pred=pred_fn(S.assign(dhw=S.clim_dhw))),
+		S[["survey"]].assign(lead_month=0,pred=pred_fn(S.assign(dhw=S.obs_cell))),G],ignore_index=True)
+	return G.pivot(index="survey",columns="lead_month",values="pred").loc[S.survey,list(range(-1,8))]
+if spec is None:
+	F=F.merge(S[["survey","slope"]],on="survey")
+	M=score_matrix(lambda d:d.slope*d.dhw)
+else:
+	F=F.merge(S[["survey","model","Date_Year"]],on="survey")
+	M=score_matrix(lambda d:IM.bleach(d.dhw.values,d.model.values,years=d.Date_Year.values if impact=="loyo" else None))
 ok=M.notna().all(axis=1).values
 if impact=="loyo":
-	#Same score with the in-sample slope (ensemble mean of slope*DHW = slope*ensemble mean DHW)
-	Gd=F.groupby(["survey","lead_month"]).dhw.mean().reset_index()
-	Gd=pd.concat([S[["survey"]].assign(lead_month=-1,dhw=S.clim_dhw),S[["survey"]].assign(lead_month=0,dhw=S.obs_cell),Gd],ignore_index=True)
-	Dm=Gd.pivot(index="survey",columns="lead_month",values="dhw").loc[S.survey,list(range(-1,8))].values
-	M_in=(Dm*S.slope_in.values[:,None])[ok]
+	#Same score with the in-sample (full-fit) parameters
+	if spec is None:
+		M_in=score_matrix(lambda d:d.slope_in*d.dhw if "slope_in" in d else d.merge(S[["survey","slope_in"]],on="survey").slope_in.values*d.dhw.values).values[ok]
+	else:
+		M_in=score_matrix(lambda d:IM.bleach(d.dhw.values,d.model.values)).values[ok]
 S=S[ok].reset_index(drop=True)
 M=M[ok].values
 
@@ -111,7 +130,7 @@ for (k,l),v in point.items():
 	rows.append(dict(stratum=k,lead=l,n=int(strata[k].sum()),n_bleached=int(S.y.values[strata[k]].sum()),
 		auc=v,auc_lo=np.quantile(boot[(k,l)],0.025),auc_hi=np.quantile(boot[(k,l)],0.975),diff_lo=dlo,diff_hi=dhi))
 R=pd.DataFrame(rows)
-R.to_csv("model_outputs/bleaching_roc_pooled" + suffix + ".csv",index=False)
+R.to_csv(OUT + "bleaching_roc_pooled" + suffix + ".csv",index=False)
 print(R.round(3).to_string(index=False))
 
 #Within-group ROC, separating the temporal and spatial parts of the pooled skill:
@@ -141,7 +160,7 @@ for kind,col in [("within regions","region"),("within years","Date_Year")]:
 	rows.append(pd.DataFrame({"kind":kind,"lead":range(-1,8),"auc":point,"auc_lo":np.nanquantile(B,0.025,axis=0),
 		"auc_hi":np.nanquantile(B,0.975,axis=0),"n_groups":len(groups),"n":sum(len(g) for g in groups)}))
 W=pd.concat(rows,ignore_index=True)
-W.to_csv("model_outputs/bleaching_roc_within_groups" + suffix + ".csv",index=False)
+W.to_csv(OUT + "bleaching_roc_within_groups" + suffix + ".csv",index=False)
 print(W.round(3).to_string(index=False))
 print("Lead 1 minus observed DHW (paired, resampling sites):")
 print(pd.DataFrame(diffs).round(3).to_string(index=False))
@@ -165,7 +184,7 @@ for stratum,sel,tag in [("All",np.ones(len(S),bool),""),("El Nino",S.elnino.valu
 		rows.append(pd.DataFrame({"region":k,"lead":range(-1,8),"auc":point,"auc_lo":np.nanquantile(B,0.025,axis=0),
 			"auc_hi":np.nanquantile(B,0.975,axis=0),"n":len(idx),"n_bleached":int(S.y.values[idx].sum())}))
 	Rg=pd.concat(rows,ignore_index=True)
-	Rg.to_csv("model_outputs/bleaching_roc_by_region" + tag + suffix + ".csv",index=False)
+	Rg.to_csv(OUT + "bleaching_roc_by_region" + tag + suffix + ".csv",index=False)
 	print(stratum)
 	print(Rg[Rg.lead.isin([-1,0,1,4,7])].pivot(index="region",columns="lead",values="auc").round(3))
 
@@ -182,7 +201,7 @@ if impact=="loyo":
 					false_alarms=int(fa),misses=int(mi),hit_rate=h/(h+mi),false_alarm_ratio=fa/(h+fa) if h+fa>0 else np.nan,
 					freq_bias=(h+fa)/(h+mi)))
 	Bn=pd.DataFrame(rows)
-	Bn.to_csv("model_outputs/bleaching_binary_loyo.csv",index=False)
+	Bn.to_csv(OUT + "bleaching_binary_loyo.csv",index=False)
 	print(Bn[Bn.lead.isin([0,1,4,7])].set_index(["stratum","lead","coefs"])[["hits","false_alarms","misses","hit_rate","false_alarm_ratio","freq_bias"]].sort_index().round(3).to_string())
 
 #Yes/no scores: predicted heat-driven bleaching >= thr vs observed >= thr, per stratum and lead (-1 climatology,
@@ -206,7 +225,7 @@ def yesno_table(unit_idx,nunit):
 					hi=np.nanquantile(boot[name],0.975)))
 	return pd.DataFrame(rows)
 Y=yesno_table(site_idx,len(usites))
-Y.to_csv("model_outputs/bleaching_yesno" + suffix + ".csv",index=False)
+Y.to_csv(OUT + "bleaching_yesno" + suffix + ".csv",index=False)
 print(Y[Y.lead.isin([-1,0,1,4,7])&Y.metric.isin(["hit_rate","false_alarm_ratio","freq_bias","sedi"])].pivot_table(
 	index=["metric","stratum"],columns="lead",values="value").round(3).to_string())
 
@@ -214,7 +233,7 @@ print(Y[Y.lead.isin([-1,0,1,4,7])&Y.metric.isin(["hit_rate","false_alarm_ratio",
 #sites are the independent units for temporal skill): yes/no scores and pooled ROC area ("_yearboot" outputs)
 uyears,year_idx=np.unique(S.Date_Year.values,return_inverse=True)
 Y=yesno_table(year_idx,len(uyears))
-Y.to_csv("model_outputs/bleaching_yesno" + suffix + "_yearboot.csv",index=False)
+Y.to_csv(OUT + "bleaching_yesno" + suffix + "_yearboot.csv",index=False)
 boot={(k,l):[] for k in strata for l in range(-1,8)}
 for i in range(nboot):
 	w=np.bincount(rng.integers(0,len(uyears),len(uyears)),minlength=len(uyears)).astype(float)[year_idx]
@@ -225,7 +244,7 @@ R=R.assign(auc_lo=[np.nanquantile(boot[(k,l)],0.025) for k,l in zip(R.stratum,R.
 	auc_hi=[np.nanquantile(boot[(k,l)],0.975) for k,l in zip(R.stratum,R.lead)],
 	diff_lo=[paired_diff(boot,k,l)[0] for k,l in zip(R.stratum,R.lead)],
 	diff_hi=[paired_diff(boot,k,l)[1] for k,l in zip(R.stratum,R.lead)])
-R.to_csv("model_outputs/bleaching_roc_pooled" + suffix + "_yearboot.csv",index=False)
+R.to_csv(OUT + "bleaching_roc_pooled" + suffix + "_yearboot.csv",index=False)
 print("Year-resampled intervals: pooled ROC area")
 print(R[R.lead.isin([0,1,4,7])].round(3).to_string(index=False))
 
@@ -268,6 +287,6 @@ for unit,(uidx,nunit) in [("",(site_idx,len(usites))),("_yearboot",(year_idx,len
 				rows.append(dict(group=g,lead=l,metric=name,value=float(v),lo=np.nanquantile(boot_m[name],0.025),
 					hi=np.nanquantile(boot_m[name],0.975),n=int(sel.sum()),n_bleached=int(yy.sum())))
 	Q=pd.DataFrame(rows)
-	Q.to_csv("model_outputs/bleaching_scores_by_region" + suffix + unit + ".csv",index=False)
+	Q.to_csv(OUT + "bleaching_scores_by_region" + suffix + unit + ".csv",index=False)
 	print("Per region" + unit + ": ROC and SEDI")
 	print(Q[Q.lead.isin([-1,0,1,4,7])&Q.metric.isin(["roc","sedi"])].pivot_table(index=["metric","group"],columns="lead",values="value").round(3).to_string())

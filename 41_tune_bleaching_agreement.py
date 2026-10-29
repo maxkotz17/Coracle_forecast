@@ -1,5 +1,15 @@
 import numpy as np
 import pandas as pd
+import sys
+import os
+#Optional argument: impact-model specification of 53 (v2_mixed / v2_linear; impact.py): v2 survey sample (26 v2),
+#regional models (LOYO parameters + full-fit covariance draws), outputs in model_outputs/<spec>/ and
+#figs/hindcast_validation/<spec>/. Without it: coracle_v1 (global model, Coracle sample), outputs as before.
+SPEC=sys.argv[1] if len(sys.argv)>1 else None
+OUT="model_outputs/" + (SPEC + "/" if SPEC else "")
+FIG="figs/hindcast_validation/" + (SPEC + "/" if SPEC else "")
+os.makedirs(FIG,exist_ok=True)
+VTAG="v2" if SPEC else "allpop"
 import matplotlib
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
@@ -30,8 +40,8 @@ thr=10
 nboot=500
 rng=np.random.default_rng(1)
 D="data/bleach_validation/"
-S=pd.read_csv(D + "surveys_allpop.csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw.csv"),on="survey")
-F=pd.read_parquet(D + "survey_forecast_dhw_allpop.parquet")
+S=pd.read_csv(D + "surveys_" + VTAG + ".csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw" + ("_v2" if SPEC else "") + ".csv"),on="survey")
+F=pd.read_parquet(D + "survey_forecast_dhw_" + VTAG + ".parquet")
 #Member DHW per survey and lead: surveys x leads x 25 members (sample of 31: all leads available)
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")
 S=S[S.survey.isin(Fm.dropna().index)&S.obs_cell.notna()&S.clim_dhw.notna()].reset_index(drop=True)
@@ -56,14 +66,23 @@ b1=S.Date_Year.map(L.b_DHW_abs_lat).values
 alat=S.Latitude_Degrees.abs().values
 slope_central=b0+b1*alat
 slope_real=(b0[:,None]+eps[None,:,0])+(b1[:,None]+eps[None,:,1])*alat[:,None]
+pred_real=lambda dhw:slope_real*dhw
+pred_central=lambda dhw:slope_central[:,None]*dhw
+if SPEC:
+	from impact import Impact
+	IM=Impact(SPEC)
+	models=IM.model_of(S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region).values)
+	eps_m=IM.draws(N_REAL,rng)
+	pred_real=lambda dhw:IM.bleach(np.broadcast_to(dhw,(len(S),N_REAL)),models,years=S.Date_Year.values,eps=eps_m)
+	pred_central=lambda dhw:IM.bleach(dhw,models,years=S.Date_Year.values)
 member_idx=np.arange(N_REAL)%nmem
 
 #Fraction of realisations predicting >= 10%, and the ensemble-mean score, per lead
 frac,emean={},{}
 for l in [0]+list(leads):
 	dhw=DHW[l][:,member_idx] if l>0 else DHW[0]
-	frac[l]=((slope_real*dhw)>=thr).mean(1)
-	emean[l]=slope_central*DHW[l].mean(1)
+	frac[l]=(pred_real(dhw)>=thr).mean(1)
+	emean[l]=pred_central(DHW[l]).mean(1)
 
 #k grid: yes = frac >= k
 kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
@@ -78,7 +97,7 @@ for l in [0]+list(leads):
 		m=yesno_metrics((p&y).sum(),(~p&y).sum(),(p&~y).sum(),(~p&~y).sum())
 		curves.append(dict(lead=l,k=k,**{n:float(v) for n,v in m.items()}))
 curves=pd.DataFrame(curves)
-curves.to_csv("model_outputs/bleaching_agreement_curves.csv",index=False)
+curves.to_csv(OUT + "bleaching_agreement_curves.csv",index=False)
 
 #Leave-one-year-out choice of k (frequency bias closest to 1 on the other years)
 years=np.sort(S.Date_Year.unique())
@@ -95,7 +114,7 @@ for l in [0]+list(leads):
 tuned=pd.DataFrame(tuned)
 #k from all years (reported for reference, e.g. for the products)
 kall=pd.DataFrame([dict(lead=l,k_all_years=kgrid[np.argmin(np.abs(freq_bias_curve(frac[l],y)-1))]) for l in [0]+list(leads)])
-tuned.to_csv("model_outputs/bleaching_agreement_k_loyo.csv",index=False)
+tuned.to_csv(OUT + "bleaching_agreement_k_loyo.csv",index=False)
 ksum=tuned.groupby("lead").k.agg(["mean","min","max"]).reset_index().merge(kall,on="lead")
 print("Tuned k (LOYO folds) and k from all years")
 print(ksum.round(3).to_string(index=False))
@@ -120,7 +139,7 @@ for rule,f in rules.items():
 				rows.append(dict(rule=rule,lead=l,stratum=k,metric=name,value=float(v),lo=np.nanquantile(boot[name],0.025),
 					hi=np.nanquantile(boot[name],0.975),n_yes=int(p[sel].sum())))
 Q=pd.DataFrame(rows)
-Q.to_csv("model_outputs/bleaching_agreement_scores.csv",index=False)
+Q.to_csv(OUT + "bleaching_agreement_scores.csv",index=False)
 pd.set_option("display.width",250)
 print(Q[Q.lead.isin([0,1,4,7])&Q.metric.isin(["hit_rate","false_alarm_ratio","freq_bias","sedi"])].pivot_table(
 	index=["stratum","metric","rule"],columns="lead",values="value").round(3).to_string())
@@ -149,7 +168,7 @@ for l in [0]+list(leads):
 		for name,v in point.items():
 			rows.append(dict(group=g,lead=l,metric=name,value=float(v),lo=np.nanquantile(boot[name],0.025),
 				hi=np.nanquantile(boot[name],0.975),n=int(sel.sum()),n_bleached=int(yy.sum())))
-pd.DataFrame(rows).to_csv("model_outputs/bleaching_agreement_scores_by_region.csv",index=False)
+pd.DataFrame(rows).to_csv(OUT + "bleaching_agreement_scores_by_region.csv",index=False)
 
 #### Figure ####
 # a-e: scores against k (in-sample, all surveys; leads 0, 1, 4, 7), with the k giving frequency bias = 1
@@ -217,5 +236,5 @@ for i,ax in enumerate([a for a in axs.ravel() if a.get_visible()]):
 	ax.xaxis.label.set_size(6)
 	ax.text(-0.02,1.04,"abcdefghijklmnop"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 fig.tight_layout(rect=(0.045,0,1,1),w_pad=0.5)
-fig.savefig("figs/hindcast_validation/bleaching_agreement_tuning.png",dpi=300)
+fig.savefig(FIG + "bleaching_agreement_tuning.png",dpi=300)
 print("Saved figs/hindcast_validation/bleaching_agreement_tuning.png")

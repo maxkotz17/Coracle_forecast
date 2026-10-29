@@ -1,6 +1,16 @@
 import glob
 import numpy as np
 import pandas as pd
+import sys
+import os
+#Optional argument: impact-model specification of 53 (v2_mixed / v2_linear; impact.py): v2 survey sample (26 v2),
+#regional models (LOYO parameters + full-fit covariance draws), outputs in model_outputs/<spec>/ and
+#figs/hindcast_validation/<spec>/. Without it: coracle_v1 (global model, Coracle sample), outputs as before.
+SPEC=sys.argv[1] if len(sys.argv)>1 else None
+OUT="model_outputs/" + (SPEC + "/" if SPEC else "")
+FIG="figs/hindcast_validation/" + (SPEC + "/" if SPEC else "")
+os.makedirs(FIG,exist_ok=True)
+VTAG="v2" if SPEC else "allpop"
 from coracle_utils import hindcast_only
 import matplotlib
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
@@ -109,8 +119,8 @@ print(Qd[(Qd.source=="fc")&Qd.lead.isin([1,4,7])&Qd.metric.isin(["roc","bss","bs
 N_REAL=1000
 thr=10
 D="data/bleach_validation/"
-S=pd.read_csv(D + "surveys_allpop.csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw.csv"),on="survey")
-F=pd.read_parquet(D + "survey_forecast_dhw_allpop.parquet")
+S=pd.read_csv(D + "surveys_" + VTAG + ".csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw" + ("_v2" if SPEC else "") + ".csv"),on="survey")
+F=pd.read_parquet(D + "survey_forecast_dhw_" + VTAG + ".parquet")
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")
 S=S[S.survey.isin(Fm.dropna().index)&S.obs_cell.notna()&S.clim_dhw.notna()].reset_index(drop=True)
 Fm=Fm.loc[S.survey]
@@ -133,14 +143,23 @@ b0=S.Date_Year.map(L.b_DHW).values
 b1=S.Date_Year.map(L.b_DHW_abs_lat).values
 alat=S.Latitude_Degrees.abs().values
 slope_real=(b0[:,None]+eps[None,:,0])+(b1[:,None]+eps[None,:,1])*alat[:,None]
+pred_real=lambda dhw:slope_real*dhw
+pred_central=lambda dhw:(b0+b1*alat)*dhw
+if SPEC:
+	from impact import Impact
+	IM=Impact(SPEC)
+	models=IM.model_of(S.region.values)
+	eps_m=IM.draws(N_REAL,rng_b)
+	pred_real=lambda dhw:IM.bleach(np.broadcast_to(dhw,(len(S),N_REAL)),models,years=S.Date_Year.values,eps=eps_m)
+	pred_central=lambda dhw:IM.bleach(dhw,models,years=S.Date_Year.values)
 member_idx=np.arange(N_REAL)%nmem
 prob={}
 for l in [-1,0]+list(leads):
 	dhw=DHW[l][:,member_idx] if l>0 else DHW[l]
-	prob[l]=(slope_real*dhw>=thr).mean(1)
+	prob[l]=(pred_real(dhw)>=thr).mean(1)
 #ROC score: p, except the climatological reference (continuous heat-driven score from climatological DHW, as Fig. 1d)
 rocscore=dict(prob)
-rocscore[-1]=(b0+b1*alat)*S.clim_dhw.values
+rocscore[-1]=pred_central(S.clim_dhw.values)
 
 #Leave-one-year-out climatological base rate per stratum (reference forecast for the Brier skill score)
 years=S.Date_Year.values
@@ -193,9 +212,9 @@ for k,m in smask.items():
 		if l in [0,1,4,7] and k in ["All","El Nino"]:
 			rel.append(reliability(yy.astype(float),(~yy).astype(float),p[m]).assign(lead=l,stratum=k))
 Qb=pd.DataFrame(rows)
-Qb.to_csv("model_outputs/probabilistic_bleaching.csv",index=False)
+Qb.to_csv(OUT + "probabilistic_bleaching.csv",index=False)
 Rb=pd.concat(rel,ignore_index=True)
-Rb.to_csv("model_outputs/probabilistic_bleaching_reliability.csv",index=False)
+Rb.to_csv(OUT + "probabilistic_bleaching_reliability.csv",index=False)
 print("Bleaching >= 10%")
 print(Qb[Qb.lead.isin([-1,0,1,4,7])&Qb.stratum.isin(strata)&Qb.metric.isin(["roc","bss","pooled_hit_rate","pooled_false_alarm_rate","pooled_freq_bias",
 	"pooled_sedi","rule50_sedi"])].pivot_table(index=["metric","stratum"],columns="lead",values="value").round(3).to_string())
@@ -285,7 +304,7 @@ h+=[plt.Line2D([],[],color="0.4",lw=0.8,ls="--"),plt.Line2D([],[],color="0.4",lw
 l+=["Climatology","All members / realisations","≥ 50% agree"]
 fig.legend(h,l,loc="upper center",ncol=6,frameon=False,fontsize=7)
 fig.tight_layout(rect=(0.035,0,1,0.94),w_pad=0.6)
-fig.savefig("figs/hindcast_validation/probabilistic_skill.png",dpi=300)
+fig.savefig(FIG + "probabilistic_skill.png",dpi=300)
 print("Saved figs/hindcast_validation/probabilistic_skill.png")
 
 #Reliability (all, El Nino)
@@ -305,5 +324,5 @@ for i,ax in enumerate(axs.ravel()):
 	ax.yaxis.label.set_size(7)
 	ax.text(-0.02,1.04,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 fig.tight_layout(rect=(0.04,0,1,1))
-fig.savefig("figs/hindcast_validation/probabilistic_reliability.png",dpi=300)
+fig.savefig(FIG + "probabilistic_reliability.png",dpi=300)
 print("Saved figs/hindcast_validation/probabilistic_reliability.png")

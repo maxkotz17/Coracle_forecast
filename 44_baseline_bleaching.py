@@ -1,5 +1,17 @@
 import numpy as np
 import pandas as pd
+import sys
+import os
+#Optional argument: impact-model specification of 53 (v2_mixed / v2_linear; impact.py): v2 survey sample (26 v2),
+#regional models and their own LOYO fixed effects (53, model_outputs/<spec>/fixed_effects.csv.gz; per survey the fit of
+#its region's model without its year, the full fit where that year is not in the model's data), outputs in
+#model_outputs/<spec>/ (+ survey_baselines.csv, used by 47 <spec>) and figs/hindcast_validation/<spec>/. Sigmoid models:
+#the fixed effects belong to f(DHW) itself, so the baseline of the zero-baseline prediction f(DHW) - f(0) is FE + f(0).
+SPEC=sys.argv[1] if len(sys.argv)>1 else None
+OUT="model_outputs/" + (SPEC + "/" if SPEC else "")
+FIG="figs/hindcast_validation/" + (SPEC + "/" if SPEC else "")
+os.makedirs(FIG,exist_ok=True)
+VTAG="v2" if SPEC else "allpop"
 import matplotlib
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
@@ -32,8 +44,8 @@ D="data/bleach_validation/"
 CORACLE="/home/mkotz/Documents/projects/Coracle/bleaching_data_final/"
 
 #### Survey sample, member DHW and realisations (identical to 41: same sample, seed and draw order) ####
-S=pd.read_csv(D + "surveys_allpop.csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw.csv"),on="survey")
-F=pd.read_parquet(D + "survey_forecast_dhw_allpop.parquet")
+S=pd.read_csv(D + "surveys_" + VTAG + ".csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw" + ("_v2" if SPEC else "") + ".csv"),on="survey")
+F=pd.read_parquet(D + "survey_forecast_dhw_" + VTAG + ".parquet")
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")
 S=S[S.survey.isin(Fm.dropna().index)&S.obs_cell.notna()&S.clim_dhw.notna()].reset_index(drop=True)
 Fm=Fm.loc[S.survey]
@@ -55,22 +67,38 @@ b1=S.Date_Year.map(L.b_DHW_abs_lat).values
 alat=S.Latitude_Degrees.abs().values
 slope_central=b0+b1*alat
 slope_real=(b0[:,None]+eps[None,:,0])+(b1[:,None]+eps[None,:,1])*alat[:,None]
+pred_real=lambda dhw:slope_real*dhw
+pred_central=lambda dhw:slope_central[:,None]*dhw
+if SPEC:
+	from impact import Impact
+	IM=Impact(SPEC)
+	models=IM.model_of(S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region).values)
+	eps_m=IM.draws(N_REAL,rng)
+	pred_real=lambda dhw:IM.bleach(np.broadcast_to(dhw,(len(S),N_REAL)),models,years=S.Date_Year.values,eps=eps_m)
+	pred_central=lambda dhw:IM.bleach(dhw,models,years=S.Date_Year.values)
 member_idx=np.arange(N_REAL)%nmem
 
 #### Baselines from the LOYO fixed effects ####
-FE=pd.read_csv("model_outputs/fixed_effects_loyo.csv.gz",dtype={"held_out":str,"level":str})
-P=pd.read_csv(CORACLE + "Final_Panel_Data_allDHW_01July.csv",low_memory=False,usecols=["Site_ID","Ecoregion_Name"])
-site_eco=P.dropna().drop_duplicates("Site_ID").assign(Site_ID=lambda d:d.Site_ID.astype(int)).set_index("Site_ID").Ecoregion_Name
-realm=pd.read_csv("model_outputs/ecoregion_realm.csv").drop_duplicates("Ecoregion_Name").set_index("Ecoregion_Name").Realm_Name
+if SPEC is None:
+	FE=pd.read_csv("model_outputs/fixed_effects_loyo.csv.gz",dtype={"held_out":str,"level":str})
+	P=pd.read_csv(CORACLE + "Final_Panel_Data_allDHW_01July.csv",low_memory=False,usecols=["Site_ID","Ecoregion_Name"])
+	site_eco=P.dropna().drop_duplicates("Site_ID").assign(Site_ID=lambda d:d.Site_ID.astype(int)).set_index("Site_ID").Ecoregion_Name
+	realm=pd.read_csv("model_outputs/ecoregion_realm.csv").drop_duplicates("Ecoregion_Name").set_index("Ecoregion_Name").Realm_Name
+	groups=[(sel,g) for h,g in FE[FE.held_out!="full"].groupby("held_out") for sel in [(S.Date_Year==int(h)).values]]
+else:
+	FE=pd.read_csv(OUT + "fixed_effects.csv.gz",dtype={"held_out":str,"level":str})
+	site_eco=S.dropna(subset=["Ecoregion_Name"]).drop_duplicates("Site_ID").assign(Site_ID=lambda d:d.Site_ID.round().astype(int)).set_index("Site_ID").Ecoregion_Name
+	realm=S.drop_duplicates("Ecoregion_Name").set_index("Ecoregion_Name").Realm_Name
+	held=np.array([str(yr) if (m,str(yr)) in set(zip(FE.model,FE.held_out)) else "full" for m,yr in zip(models,S.Date_Year)])
+	groups=[(((models==m)&(held==h)),g) for (m,h),g in FE.groupby(["model","held_out"])]
 site_int=S.Site_ID.round().astype("Int64")
 B_eco=np.full(len(S),np.nan)
 B_own=np.full(len(S),np.nan)
 source=np.empty(len(S),dtype=object)
-for h,g in FE[FE.held_out!="full"].groupby("held_out"):
-	sel=(S.Date_Year==int(h)).values
+for sel,g in groups:
 	if not sel.any():
 		continue
-	site=g[g.fe=="Site_ID"].set_index(g[g.fe=="Site_ID"].level.astype(int)).value
+	site=g[g.fe=="Site_ID"].set_index(g[g.fe=="Site_ID"].level.astype(float).astype(int)).value
 	ybar=g[g.fe=="Date_Year"].value.mean()
 	em=g[g.fe=="Ecoregion_Name^Date_Month"].copy()
 	em[["eco","month"]]=em.level.str.rsplit("_",n=1,expand=True)
@@ -101,6 +129,16 @@ for h,g in FE[FE.held_out!="full"].groupby("held_out"):
 	#Own site: site effect + ecoregion-month effect + mean year (where both exist in the training fit)
 	own=site.reindex(site_int[sel].astype(float).values).values+em.set_index(["eco","month"]).value.reindex(k_em).values+ybar
 	B_own[sel]=np.where(np.isnan(own),v,own)
+if SPEC:
+	#Sigmoid: the fixed effects belong to f(DHW); zero-baseline predictions are f(DHW) - f(0), so baseline = FE + f(0)
+	sig=np.array([IM.form[m]=="sigmoid" for m in models])
+	A=np.array([IM.params(m,[yr])[0][0] if IM.form[m]=="sigmoid" else 0 for m,yr in zip(models,S.Date_Year)])
+	x0=np.array([IM.params(m,[yr])[0][1] if IM.form[m]=="sigmoid" else 0 for m,yr in zip(models,S.Date_Year)])
+	s_=np.array([IM.params(m,[yr])[0][2] if IM.form[m]=="sigmoid" else 1 for m,yr in zip(models,S.Date_Year)])
+	f0=np.where(sig,A/(1+np.exp(x0/s_)),0)
+	B_eco=B_eco+f0
+	B_own=B_own+f0
+	pd.DataFrame(dict(survey=S.survey,model=models,B_eco=B_eco,B_own=B_own,source=source)).to_csv(OUT + "survey_baselines.csv",index=False)
 src_counts=pd.Series(source).value_counts()
 print("Ecoregion baseline source:",src_counts.to_dict())
 print("Own-site baseline available for",int((B_own!=B_eco).sum()),"of",len(S),"surveys")
@@ -112,9 +150,9 @@ frac,emean={},{}
 for b,Bv in baselines.items():
 	for l in [0]+list(leads):
 		dhw=DHW[l][:,member_idx] if l>0 else DHW[0]
-		frac[(b,l)]=(np.clip(slope_real*dhw+Bv[:,None],0,None)>=thr).mean(1)
+		frac[(b,l)]=(np.clip(pred_real(dhw)+Bv[:,None],0,None)>=thr).mean(1)
 	for l in [-1,0]+list(leads):
-		emean[(b,l)]=np.clip(slope_central[:,None]*DHW[l]+Bv[:,None],0,None).mean(1)
+		emean[(b,l)]=np.clip(pred_central(DHW[l])+Bv[:,None],0,None).mean(1)
 
 kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
 years=np.sort(S.Date_Year.unique())
@@ -174,8 +212,8 @@ for b in baselines:
 				lo=np.nanquantile(bt[l],0.025),hi=np.nanquantile(bt[l],0.975),
 				diff_lo=np.nanquantile(d,0.025) if l>-1 else np.nan,diff_hi=np.nanquantile(d,0.975) if l>-1 else np.nan))
 Q=pd.DataFrame(rows)
-Q.to_csv("model_outputs/baseline_bleaching_scores.csv",index=False)
-ktab.to_csv("model_outputs/baseline_bleaching_k.csv",index=False)
+Q.to_csv(OUT + "baseline_bleaching_scores.csv",index=False)
+ktab.to_csv(OUT + "baseline_bleaching_k.csv",index=False)
 pd.set_option("display.width",250)
 print(Q[Q.lead.isin([0,1,4,7])&Q.metric.isin(["freq_bias","hit_rate","false_alarm_ratio","sedi","roc"])&Q.stratum.isin(["All","El Nino"])].pivot_table(
 	index=["stratum","metric","rule"],columns="lead",values="value").round(3).to_string())
@@ -190,7 +228,7 @@ for (rule,l),p in rules.items():
 		sel=(S.region==r).values
 		rb.append(dict(rule=rule,lead=l,region=rlab[r],freq_bias=p[sel].sum()/y[sel].sum(),hit_rate=(p&y)[sel].sum()/y[sel].sum()))
 rb=pd.DataFrame(rb)
-rb.to_csv("model_outputs/baseline_bleaching_by_region.csv",index=False)
+rb.to_csv(OUT + "baseline_bleaching_by_region.csv",index=False)
 print("Frequency bias per region, lead 4")
 print(rb[rb.lead==4].pivot(index="region",columns="rule",values="freq_bias").round(2).to_string())
 
@@ -237,5 +275,5 @@ for i,ax in enumerate(axs.ravel()):
 h,l=axs[0,1].get_legend_handles_labels()
 fig.legend(h,l,loc="upper center",ncol=3,frameon=False,fontsize=6.5)
 fig.tight_layout(rect=(0.035,0,1,0.91),w_pad=0.5)
-fig.savefig("figs/hindcast_validation/baseline_bleaching.png",dpi=300)
+fig.savefig(FIG + "baseline_bleaching.png",dpi=300)
 print("Saved figs/hindcast_validation/baseline_bleaching.png")
