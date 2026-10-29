@@ -1,0 +1,138 @@
+# Plan: aerial surveys as the new bleaching baseline
+
+Status: draft for discussion (2026-10-29). Each stage ends with a checkpoint where we review results together
+before the next stage starts. All work goes into new scripts/files; existing results stay untouched until the
+baseline switch in Stage 3 (and are kept as a named variant even then).
+
+Current evidence (gbr_external, extravars baseline):
+
+| Data | GBR slope (± SE) | GBR n | Global DHW:abs_lat | Global slope at 13° |
+|---|---|---|---|---|
+| Coracle | 4.09 ± 0.83 | 438 | -0.130 | 2.21 |
+| + transects/RHIS | 4.71 ± 1.38 | 1,082 | -0.109 | 2.89 |
+| + aerial (1998, 2002, 2016, 2017, 2020) | 6.20 ± 0.54 | 4,449 | -0.005 | 4.57 |
+
+With aerial added, the GBR is 4,511 of 14,925 panel rows (30%), so it can dominate the global fit.
+
+---
+
+## Stage 1: bleaching data
+
+**1a. Aerial surveys elsewhere (literature/data search, sub-agent)**
+- Targets:
+  - Caribbean / NOAA: Florida Keys, Puerto Rico/USVI, Mesoamerican Reef.
+  - Torres Strait and Coral Sea (JCU/AIMS aerial 2016, 2017, 2020, 2024).
+  - Western Australia (Kimberley 2016).
+  - Hawaii, New Caledonia, Red Sea, Maldives/Chagos.
+  - Also the GBR 2022 and 2024 aerial reef-level data. We hold only the AIMS 2024 report, not reef-level data.
+- For each source, record:
+  - platform (aircraft, drone, satellite) and altitude;
+  - scoring scale and its % ranges;
+  - unit of assessment (whole reef or transect);
+  - years and months;
+  - number of reefs;
+  - public availability, licence and DOI;
+  - whether the data are already in GCBD/Coracle (to avoid double counting).
+- Output: `gbr_external/` (or a new `aerial_external/`) source table + download scripts, reproducible as before.
+- Rule: same treatment as the GBR aerial data. That means category mid-points (Eakin), one observation per reef-month, no post-peak rounds, and only identical % values dropped where they duplicate Coracle.
+
+**1b. Spatial footprint of aerial observations**
+- Get the GBRMPA reef outlines (GBR Features layer, which carries the reef IDs we use as aerial site IDs) and compute per reef:
+  - area;
+  - maximum dimension;
+  - number of CoralTemp 5 km cells the outline intersects.
+- Check how each aerial reef was located (centroid vs survey point) and how far that point is from the CoralTemp cell used for DHW.
+- DHW heterogeneity: for each aerial reef-month, the spread (SD, max − min) of DHW across the intersected cells vs the single-cell DHW we use. Compare this with the DHW spread within the 0.5 km in-water site clusters.
+- Proposed criterion, to be agreed: keep reefs with maximum dimension ≤ ~10 km (≈ 2 cells) or DHW range across cells ≤ 1 °C-week. Then fit the model with all reefs vs criterion-passing reefs as a sensitivity.
+
+**1c. Aerial vs in-water consistency (calibration check)**
+- Use reef-months where an aerial score and an in-water survey (Coracle, transect or RHIS) coincide (overlap code in `03`, within ~5 km, same month ± 1).
+- Report:
+  - in-water % vs aerial mid-point by category (median, IQR);
+  - bias;
+  - rank correlation.
+- Repeat with the alternative mid-point conventions (GCBD 5.5 / 30.5 / 75).
+- This tests whether the Eakin mid-points place aerial % on the same scale as our in-water extent metrics. It matters because the model is linear in %, so a scale offset changes the slope directly.
+
+**Checkpoint 1:**
+- which non-GBR aerial data to add;
+- the footprint filter;
+- the category-to-% mapping;
+- the final CSV `Coracle_extravars_plus_<...>.csv`.
+
+## Stage 2: impact model
+
+**2a. Latitude interaction**
+Fit `Percent_Bleached ~ DHW + DHW:abs_lat | Site + Year + Ecoregion^Month` on each of the following, and tabulate β_DHW, β_DHW:lat (SE) and N:
+- (i) the current Coracle panel;
+- (ii) Coracle without the GBR;
+- (iii) the new baseline;
+- (iv) the new baseline without the GBR (= (ii) plus any non-GBR additions from 1a);
+- (v) the GBR only (Coracle, + transects/RHIS, + aerial; the GBR spans ~10–24° S);
+- (vi) each region/ecoregion with a usable latitude range (e.g. ≥ 4° and ≥ 2 sites per degree band): Caribbean, East Africa, Coral Triangle, Red Sea, SW Pacific.
+
+Sensitivities:
+- leave-one-region-out global fits;
+- region-balanced weights (each region weighted equally), so the GBR's 30% share can't set the global interaction alone;
+- the GBR with aerial only vs in-water only.
+
+Question to answer: is the interaction a cross-region contrast (low-latitude regions bleaching more per DHW)? If so, the GBR aerial data (steep slope at 14–24°) may cancel it rather than reveal it as spurious. Or does it also hold within regions?
+
+**2b. Non-parametric binned FE models per region/ecoregion (Coracle Fig. 1 style)**
+- Coracle 08 spec: `i(DHW_bin) [+ i(DHW_bin, abs_lat)] | Site + Year`, bins 0.5-wide to 6, then 6–8 and ≥ 8, Conley 200 km.
+- Per region, use coarser bins where sparse: e.g. 0–1, 1–2, 2–4, 4–6, 6–8, ≥ 8, merging bins with < ~30 obs.
+- Add Ecoregion^Month where the region has several ecoregions.
+- Figure: binned coefficients ± 95% CI with the linear fit overlaid, one panel per region, plus global with and without aerial.
+- The GBR is shown for in-water only vs + aerial.
+
+**2c. Choose the model specification**
+Options:
+- keep DHW:|lat|;
+- drop it (DHW only);
+- use regional models.
+
+Base the choice on 2a, 2b and the year-blocked CV RMSE already in `07`.
+
+**Checkpoint 2:**
+- the new baseline data and specification;
+- `07_regional_impact_models.R` reads the new CSV;
+- `model_outputs/` is written under a baseline tag;
+- impact curves and data tables are regenerated.
+
+## Stage 3: hindcast evaluation with the new baseline
+
+Steps:
+- **Surveys:** forecast DHW at the new survey sites (`26` on the HPC; aerial reefs already carry `coord_id`).
+- **LOYO refits:** of the chosen spec (`37`).
+- **Three forecast products, all scored leave-one-year-out:**
+  - (P1) ≥ 50% of realisations predict ≥ 10% (zero baseline);
+  - (P2) ≥ k realisations, k tuned per lead to frequency bias = 1 (`41`);
+  - (P3) ≥ 50% rule with the LOYO fixed effects added back in (`43`/`44`).
+- **Metrics for each product (`47`/`40` layout):** ROC area of p, BSS vs climatology (LOYO base rate), SEDI, H, F, FAR, frequency bias.
+  - Strata: all / El Niño / non-El Niño, per lead.
+  - Intervals: year bootstrap.
+  - Also per region.
+- **Supporting figures:** regenerate 28 (R², coefficient by lead), 33 d/e and 42 (survey table).
+
+Watch:
+- Aerial-heavy years (2016: 814, 2020: 894, 1998, 2002) dominate the survey counts. The year bootstrap handles the uncertainty, but report how much the GBR drives pooled scores (all vs non-GBR).
+- P3 for new sites: aerial reefs with ≥ 2 years get their own site FE; others get the ecoregion-mean FE (as `44`).
+
+**Checkpoint 3:** choose the main product; the other two go to the SI.
+
+## Stage 4: forecasts with the new baseline
+
+- **HPC:** `08` and `19` for inits 2026-05 to 2026-10 with the new coefficients (and per-product bleaching rules).
+- **Local:** regenerate 09/10/12/14/21/34/35 figures, the tables and the GIF (`52`).
+- **P3 for unsurveyed pixels:** this needs FE levels everywhere. Proposal: ecoregion-mean site FE + ecoregion × month, and year effect = mean (as `44`). Caption states this.
+- **Bleaching thresholds** (10/20%) stay thresholds on modelled bleaching.
+
+**Checkpoint 4:** final forecast figures.
+
+---
+
+## Decisions needed before Stage 1
+
+1. **Transects and RHIS:** do they join the new baseline together with the aerial data (assumed yes)?
+2. **Aerial data from regions other than the GBR:** these enter the global model and their region's model on the same footing as the GBR aerial data.
+3. **Old baseline:** the Coracle-only baseline is kept as a named variant for comparison (`model_outputs/coracle_v1/`).
