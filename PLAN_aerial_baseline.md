@@ -74,6 +74,15 @@ With aerial added, the GBR is 4,511 of 14,925 panel rows (30%), so it can domina
   request from AIMS/GBRMPA. 2020 file: classes 0-5, bin.score = classes 3-5, consistent with the AIMS 6-class scale
   (4 = 61-90%, 5 = >90%; 110 reefs in class 5) -> mid-point sensitivity 75.5 / 95 vs 80.5.
 
+**Checkpoint 1 decisions (2026-10-29, user):**
+- No non-GBR aerial data (none usable); WA 2025 not used (no repeat surveys). GBR 2022/2024 requested from AIMS (N. Cantin).
+- Keep the Eakin et al. 2026 mid-points (2020 on the 6-class scale: 75.5 / 95). Rationale: in-water medians fall within
+  the aerial category ranges (shallow sites), the scatter of single in-water surveys is wide, and the 2020 6-class
+  scores imply a mean of ~84% within the >60% class (150 reefs at 61-90%, 110 at >90%), supporting 80.5. In-water
+  surveys read higher at low aerial classes (possible preference for surveying bleached patches; aerial may miss light
+  bleaching). In-water-calibrated mapping kept as a Stage 2 sensitivity.
+- Keep all reefs (footprint not a concern); <= 10 km reefs as a sensitivity.
+
 **Checkpoint 1:**
 - which non-GBR aerial data to add;
 - the footprint filter;
