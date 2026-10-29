@@ -1,6 +1,6 @@
 # Plan: aerial surveys as the new bleaching baseline
 
-Status: draft for discussion (2026-10-29). Each stage ends with a checkpoint where we review results together
+Status: agreed 2026-10-29; Stage 1 in progress. Each stage ends with a checkpoint where we review results together
 before the next stage starts. All work goes into new scripts/files; existing results stay untouched until the
 baseline switch in Stage 3 (and are kept as a named variant even then).
 
@@ -131,8 +131,7 @@ Watch:
 
 ---
 
-## Decisions needed before Stage 1
-
-1. **Transects and RHIS:** do they join the new baseline together with the aerial data (assumed yes)?
-2. **Aerial data from regions other than the GBR:** these enter the global model and their region's model on the same footing as the GBR aerial data.
-3. **Old baseline:** the Coracle-only baseline is kept as a named variant for comparison (`model_outputs/coracle_v1/`).
+## Decisions (2026-10-29, user)
+1. GBR transects and RHIS join the new baseline together with the aerial surveys.
+2. Aerial data outside the GBR are processed and validated exactly as the GBR aerial data (1b, 1c).
+3. The current Coracle-only baseline is kept as a named comparison variant (`model_outputs/coracle_v1/`).
