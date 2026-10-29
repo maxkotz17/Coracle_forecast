@@ -220,6 +220,13 @@ Watch:
 
 **Checkpoint 3:** choose the main product; the other two go to the SI.
 
+**To fix before Stage 4 (found 2026-10-29):** region definitions differ between fitting (53: Coracle ecoregion names,
+lists of 06/07) and application (impact.py: forecast regions of 15 / location_regions). 632 of 14,925 validation surveys
+(4%) get a different model than they were fitted with: Southern Red Sea / Gulf of Aden (fitted Red Sea, applied global),
+Mayotte and Comoros / South Madagascar (fitted East Africa, applied global), name variants (e.g. 'Sulu Sea, Philippines'
+not in the Coral Triangle list). Fix: fit 53 on the forecast regions of each survey's location (location_regions), so
+fitting and application use one definition; rerun Stage 3.
+
 ## Stage 4: forecasts with the new baseline
 
 - **HPC:** `08` and `19` for inits 2026-05 to 2026-10 with the new coefficients (and per-product bleaching rules).
