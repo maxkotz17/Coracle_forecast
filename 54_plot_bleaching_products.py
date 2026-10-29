@@ -15,7 +15,8 @@ apply_figstyle()
 #parameter draw), year-resampled 95% intervals:
 # P1 "50% agreement": >= 50% of realisations predict >= 10% heat-driven bleaching (zero-DHW baseline)    (47, Zero)
 # P2 "tuned k": >= k of realisations, k tuned per lead by LOYO to frequency bias 1                       (41)
-# P3 "50% + fixed effects": as P1 with the ecoregion fixed-effect baseline added (44; LOYO)             (47, Ecoregion)
+#(P3 "50% + fixed effects" (44, 47 Ecoregion) is no longer shown: user decision 2026-10-29)
+#Argument "regions": rows = all surveys, GBR, Caribbean, Coral Triangle (S + NE) instead of El Nino strata
 #ROC area and Brier skill score (vs the LOYO base rate) are those of the realisation fraction p, so P1 and P2 share them.
 #Grey dotted: P1 of coracle_v1 (global model with latitude interaction, Coracle surveys only; 47 without spec).
 #Columns ROC | BSS | SEDI | H | F | FAR | bias (as 40/47); rows all / El Nino / non-El Nino surveys; lead 0 = observed
@@ -24,15 +25,19 @@ apply_figstyle()
 #Usage: python 54_plot_bleaching_products.py <spec>. Run locally after 41, 44 and 47 <spec>.
 
 SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
+REG="regions" in sys.argv[2:]
+SUF="_regions" if REG else ""
 OUT="model_outputs/" + SPEC + "/"
 FIG="figs/hindcast_validation/" + SPEC + "/"
 Q=pd.read_csv(OUT + "probabilistic_bleaching.csv")
 A=pd.read_csv(OUT + "bleaching_agreement_scores.csv")
+AR=pd.read_csv(OUT + "bleaching_agreement_scores_by_region.csv").rename(columns={"group":"stratum"}).assign(rule="Tuned k")
+A=pd.concat([A,AR[AR.stratum!="All"]],ignore_index=True)
 V1=pd.read_csv("model_outputs/probabilistic_bleaching.csv")
 yn={"sedi":"SEDI","hit_rate":"Hit rate H","false_alarm_rate":"False alarm rate F","false_alarm_ratio":"False alarm ratio",
 	"freq_bias":"Frequency bias"}
 cols=[("roc","ROC area"),("bss","Brier skill score")]+list(yn.items())
-prods={"P1":"50% agreement","P2":"Tuned k","P3":"50% + fixed effects"}
+prods={"P1":"50% agreement","P2":"Tuned k"}
 pcol={"P1":"#2a78d6","P2":"#eb6834","P3":"#1baf7a"}
 
 def series(prod,metric,stratum):
@@ -46,22 +51,23 @@ def series(prod,metric,stratum):
 		d=Q[(Q.baseline==base)&(Q.metric==(metric if metric in ["roc","bss"] else "rule50_" + metric))]
 	return d[d.stratum==stratum].set_index("lead")[["value","lo","hi"]].sort_index()
 
-strata=[("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
-ylims={"roc":(0.5,1),"bss":(-0.2,0.6),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
-fig,axs=plt.subplots(3,7,figsize=(WIDTH,4.6),sharex=True)
+strata=[("All","All surveys"),("GBR","Great Barrier Reef"),("Caribbean","Caribbean"),("Coral_Triangle","Coral Triangle")] if REG else [("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
+ylims={"roc":(0.5,1),"bss":(-0.4,0.6),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
+fig,axs=plt.subplots(len(strata),7,figsize=(WIDTH,1.55*len(strata)),sharex=True)
 L=np.arange(0,8)
 for r,(st,stl) in enumerate(strata):
 	for c,(m,ml) in enumerate(cols):
 		ax=axs[r,c]
-		for j,p in enumerate(["P1","P2","P3"]):
+		for j,p in enumerate(prods):
 			if p=="P2" and m in ["roc","bss"]:
 				continue
 			d=series(p,m,st).reindex(L)
-			dx=(j-1)*0.12
+			dx=(j-0.5)*0.12
 			ax.fill_between(L,d.lo,d.hi,color=pcol[p],alpha=0.12,lw=0)
 			ax.plot(L+dx,d.value,"-o",color=pcol[p],ms=2,lw=0.9)
-		v=series("V1",m,st).reindex(L)
-		ax.plot(L,v.value,":",color="0.4",lw=0.9)
+		if not REG:
+			v=series("V1",m,st).reindex(L)
+			ax.plot(L,v.value,":",color="0.4",lw=0.9)
 		if m=="roc":
 			cl=series("P1",m,st)
 			if -1 in cl.index:
@@ -73,37 +79,37 @@ for r,(st,stl) in enumerate(strata):
 		ax.spines[["top","right"]].set_visible(False)
 		if r==0:
 			ax.set_title(ml,fontsize=6.5,pad=9)
-		if r==2:
+		if r==len(strata)-1:
 			ax.set_xlabel("Lead (months)",fontsize=6.5)
 		if c==0:
 			ax.set_ylabel(stl,fontsize=6.5)
 for i,ax in enumerate(axs.ravel()):
-	ax.text(-0.04,1.04,"abcdefghijklmnopqrstu"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-h=[Line2D([],[],color=pcol[p],marker="o",ms=3,lw=0.9) for p in prods]+[Line2D([],[],color="0.4",ls=":",lw=0.9)]
-fig.legend(h,list(prods.values())+["Coracle v1, 50% agreement"],loc="upper center",ncol=4,frameon=False,fontsize=6.5)
-fig.tight_layout(rect=(0,0,1,0.95),h_pad=0.4,w_pad=0.3)
+	ax.text(-0.04,1.04,"abcdefghijklmnopqrstuvwxyzABCDEFGH"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+h=[Line2D([],[],color=pcol[p],marker="o",ms=3,lw=0.9) for p in prods]+([] if REG else [Line2D([],[],color="0.4",ls=":",lw=0.9)])
+fig.legend(h,list(prods.values())+([] if REG else ["Coracle v1, 50% agreement"]),loc="upper center",ncol=3,frameon=False,fontsize=6.5)
+fig.tight_layout(rect=(0,0,1,1-0.25/len(strata)),h_pad=0.4,w_pad=0.3)
 os.makedirs(FIG,exist_ok=True)
-fig.savefig(FIG + "bleaching_products.png",dpi=300)
-print("Saved " + FIG + "bleaching_products.png")
+fig.savefig(FIG + "bleaching_products" + SUF + ".png",dpi=300)
+print("Saved " + FIG + "bleaching_products" + SUF + ".png")
 
 #Table: all surveys, leads 0 (observed DHW), 1, 4, 7
 f=lambda v:"" if pd.isna(v) else format(v,".2f").replace("-","$-$")
 body=[]
-for p,pl in list(prods.items())+[("V1","Coracle v1, 50\\%")]:
-	for m,ml in cols:
-		if p=="P2" and m in ["roc","bss"]:
-			continue
-		d=series(p,m,"All")
-		cells=[pl.replace("%","\\%") if m=="roc" or (p=="P2" and m=="sedi") else "",ml]
-		for l in [0,1,4,7]:
-			cells.append(f(d.value.get(l)) + " (" + f(d.lo.get(l)) + "--" + f(d.hi.get(l)) + ")" if l in d.index else "")
-		body.append(" & ".join(cells) + " \\\\")
-	body.append("\\hline")
+for st,stl in (strata if REG else strata[:1]):
+	for p,pl in list(prods.items())+([] if REG else [("V1","Coracle v1, 50\\%")]):
+		for m,ml in cols:
+			if p=="P2" and m in ["roc","bss"]:
+				continue
+			d=series(p,m,st)
+			cells=[(stl + ", " if REG else "") + pl.replace("%","\\%") if m=="roc" or (p=="P2" and m=="sedi") else "",ml]
+			for l in [0,1,4,7]:
+				cells.append(f(d.value.get(l)) + " (" + f(d.lo.get(l)) + "--" + f(d.hi.get(l)) + ")" if l in d.index else "")
+			body.append(" & ".join(cells) + " \\\\")
+		body.append("\\hline")
 caption=("Hindcast skill of the bleaching ($\\geq$ 10\\%) forecast products, specification " + SPEC.replace("_","\\_") +
 	" (leave-one-year-out impact models; 1000 realisations = hindcast member $\\times$ parameter draw), all validation "
-	"surveys. 50\\% agreement: $\\geq$ 50\\% of realisations predict $\\geq$ 10\\% heat-driven bleaching (zero-DHW "
-	"baseline); tuned k: agreement level tuned per lead to frequency bias 1 (leave-one-year-out); 50\\% + fixed effects: "
-	"ecoregion fixed-effect baseline added. ROC area and Brier skill score (against the leave-one-year-out base rate) "
+	"surveys" + (" and per region (Coral Triangle = S + NE; tuned k from all surveys)" if REG else "") + ". 50\\% agreement: $\\geq$ 50\\% of realisations predict $\\geq$ 10\\% heat-driven bleaching (zero-DHW "
+	"baseline); tuned k: agreement level tuned per lead to frequency bias 1 (leave-one-year-out). ROC area and Brier skill score (against the leave-one-year-out base rate) "
 	"refer to the realisation fraction (shared by the first two products). Coracle v1: global model with latitude "
 	"interaction, Coracle surveys only. Lead 0: observed DHW. 95\\% intervals from resampling survey years.")
 tex=r"""\documentclass[border=12pt]{standalone}
@@ -125,7 +131,7 @@ Product & Metric & Lead 0 (observed) & Lead 1 & Lead 4 & Lead 7 \\
 \end{document}
 """
 os.makedirs("tables",exist_ok=True)
-name="tables/bleaching_products_" + SPEC
+name="tables/bleaching_products_" + SPEC + SUF
 open(name + ".tex","w").write(tex)
 subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
 subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)

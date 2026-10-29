@@ -153,6 +153,9 @@ for r in fig_regions:
 	sel=(S.region==r).values
 	if y[sel].sum()>=10 and (~y[sel]).sum()>=10:
 		groups[r]=sel
+if SPEC:
+	#Combined Coral Triangle (one impact model for S and NE)
+	groups["Coral_Triangle"]=S.region.isin(["Coral_Triangle_S","Coral_Triangle_NE"]).values
 Wr=np.stack([np.bincount(rng.integers(0,len(uyears),len(uyears)),minlength=len(uyears)) for i in range(nboot)]).astype(float)
 rows=[]
 for l in [0]+list(leads):
