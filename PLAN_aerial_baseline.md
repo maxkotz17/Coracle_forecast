@@ -211,6 +211,9 @@ Steps:
   pooled); fixed-effect baseline product dropped. Regional k (median LOYO): GBR 0.84 (lead 0) to 0.13-0.23 (leads
   3-7); Coral Triangle 0.23-0.31; Caribbean 0.01-0.16; other 0.01-0.28.
 
+- Significance (user 2026-10-29): LOYO point estimates in main figures; filled = better than 1000 year-shuffled random
+  forecasts (56, Jacox et al. 2022 style; BSS/SEDI also > 0); year-resampled intervals only in the SI (`_ci` figures).
+
 Watch:
 - Aerial-heavy years (2016: 814, 2020: 894, 1998, 2002) dominate the survey counts. The year bootstrap handles the uncertainty, but report how much the GBR drives pooled scores (all vs non-GBR).
 - P3 for new sites: aerial reefs with ≥ 2 years get their own site FE; others get the ecoregion-mean FE (as `44`).

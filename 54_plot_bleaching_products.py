@@ -20,7 +20,8 @@ apply_figstyle()
 #ROC area and Brier skill score (vs the LOYO base rate) are those of the realisation fraction p, so P1 and P2 share them.
 #Grey dotted: P1 of coracle_v1 (global model with latitude interaction, Coracle surveys only; 47 without spec).
 #Products shown (user decision 2026-10-29): 50% agreement and k tuned per region (41: GBR, Caribbean, Coral Triangle,
-#other regions pooled). Filled markers = significant (ROC minus climatology, BSS, SEDI > 0; 95% interval).
+#other regions pooled). Filled markers = significant against random (year-shuffled) forecasts (56; Jacox et al.
+#2022); BSS and SEDI also > 0. Argument "ci": shade year-resampled 95% intervals (SI version, suffix _ci).
 #Columns ROC | BSS | SEDI | H | F | FAR | bias (as 40/47); rows all / El Nino / non-El Nino surveys; lead 0 = observed
 #DHW; ROC: dashed = climatological reference (lead -1).
 #Outputs: figs/hindcast_validation/<spec>/bleaching_products.png, tables/bleaching_products_<spec>.{tex,pdf,jpg}
@@ -28,7 +29,8 @@ apply_figstyle()
 
 SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
 REG="regions" in sys.argv[2:]
-SUF="_regions" if REG else ""
+CI="ci" in sys.argv[2:]
+SUF=("_regions" if REG else "") + ("_ci" if CI else "")
 OUT="model_outputs/" + SPEC + "/"
 FIG="figs/hindcast_validation/" + SPEC + "/"
 Q=pd.read_csv(OUT + "probabilistic_bleaching.csv")
@@ -36,6 +38,7 @@ A=pd.read_csv(OUT + "bleaching_agreement_scores.csv")
 AR=pd.read_csv(OUT + "bleaching_agreement_scores_by_region.csv").rename(columns={"group":"stratum"})
 A=pd.concat([A,AR[AR.stratum!="All"]],ignore_index=True)
 V1=pd.read_csv("model_outputs/probabilistic_bleaching.csv")
+SH=pd.read_csv(OUT + "shuffle_significance.csv").set_index(["stratum","lead","metric"])
 yn={"sedi":"SEDI","hit_rate":"Hit rate H","false_alarm_rate":"False alarm rate F","false_alarm_ratio":"False alarm ratio",
 	"freq_bias":"Frequency bias"}
 cols=[("roc","ROC area"),("bss","Brier skill score")]+list(yn.items())
@@ -66,14 +69,14 @@ for r,(st,stl) in enumerate(strata):
 			d=series(p,m,st).reindex(L)
 			c_=pcol["prob"] if m in ["roc","bss"] else pcol[p]
 			dx=0 if m in ["roc","bss"] else (j-0.5)*0.12
-			ax.fill_between(L,d.lo,d.hi,color=c_,alpha=0.12,lw=0)
+			if CI:
+				ax.fill_between(L,d.lo,d.hi,color=c_,alpha=0.12,lw=0)
 			ax.plot(L+dx,d.value,"-",color=c_,lw=0.9)
-			#Filled markers: significant (ROC: forecast minus climatology > 0; BSS, SEDI: > 0; 95% interval), hollow: not;
-			#other metrics have no reference and are always filled
-			if m=="roc":
-				sig=(series("P1","roc_minus_clim",st).reindex(L).lo>0).values
-			elif m in ["bss","sedi"]:
-				sig=(d.lo>0).values
+			#Filled markers: significant against random forecasts (56: above the 97.5th percentile of 1000 year-shuffled
+			#forecasts; BSS and SEDI also > 0), hollow: not; H, F, FAR, bias have no test (filled)
+			if m in ["roc","bss","sedi"]:
+				key=m if m!="sedi" else "sedi_" + p
+				sig=np.array([bool(SH.significant.get((st,l,key),False)) and (m=="roc" or d.value.get(l,np.nan)>0) for l in L])
 			else:
 				sig=np.ones(len(L),bool)
 			ax.scatter(L+dx,d.value,s=6,color=c_,zorder=3,facecolors=np.where(sig,c_,"white"),linewidths=0.7)

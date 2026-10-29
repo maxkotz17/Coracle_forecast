@@ -196,6 +196,10 @@ def year_sums(v,m):
 rows,rel=[],[]
 for bname,Bv in BASELINES.items():
 	prob,rocscore=make_prob(Bv)
+	if SPEC and bname=="Zero":
+		#Per-survey forecast probabilities (zero baseline) for the shuffle significance test (56)
+		pd.DataFrame({"survey":S.survey.values,"Date_Year":S.Date_Year.values,"Date_Month":S.Date_Month.values,"region":S.region.values,
+			"y":y,"elnino":elnino,**{"p_" + str(l):prob[l] for l in [0]+list(leads)},"clim_score":rocscore[-1]}).to_parquet(OUT + "survey_prob.parquet",index=False)
 	for k,m in smask.items():
 		yy=y[m]
 		wsurv=lambda i:Wy[i][year_idx[m]]
