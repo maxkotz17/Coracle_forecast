@@ -19,6 +19,8 @@ apply_figstyle()
 #Argument "regions": rows = all surveys, GBR, Caribbean, Coral Triangle (S + NE) instead of El Nino strata
 #ROC area and Brier skill score (vs the LOYO base rate) are those of the realisation fraction p, so P1 and P2 share them.
 #Grey dotted: P1 of coracle_v1 (global model with latitude interaction, Coracle surveys only; 47 without spec).
+#Products shown (user decision 2026-10-29): 50% agreement and k tuned per region (41: GBR, Caribbean, Coral Triangle,
+#other regions pooled). Filled markers = significant (ROC minus climatology, BSS, SEDI > 0; 95% interval).
 #Columns ROC | BSS | SEDI | H | F | FAR | bias (as 40/47); rows all / El Nino / non-El Nino surveys; lead 0 = observed
 #DHW; ROC: dashed = climatological reference (lead -1).
 #Outputs: figs/hindcast_validation/<spec>/bleaching_products.png, tables/bleaching_products_<spec>.{tex,pdf,jpg}
@@ -31,27 +33,27 @@ OUT="model_outputs/" + SPEC + "/"
 FIG="figs/hindcast_validation/" + SPEC + "/"
 Q=pd.read_csv(OUT + "probabilistic_bleaching.csv")
 A=pd.read_csv(OUT + "bleaching_agreement_scores.csv")
-AR=pd.read_csv(OUT + "bleaching_agreement_scores_by_region.csv").rename(columns={"group":"stratum"}).assign(rule="Tuned k")
+AR=pd.read_csv(OUT + "bleaching_agreement_scores_by_region.csv").rename(columns={"group":"stratum"})
 A=pd.concat([A,AR[AR.stratum!="All"]],ignore_index=True)
 V1=pd.read_csv("model_outputs/probabilistic_bleaching.csv")
 yn={"sedi":"SEDI","hit_rate":"Hit rate H","false_alarm_rate":"False alarm rate F","false_alarm_ratio":"False alarm ratio",
 	"freq_bias":"Frequency bias"}
 cols=[("roc","ROC area"),("bss","Brier skill score")]+list(yn.items())
-prods={"P1":"50% agreement","P2":"Tuned k"}
+prods={"P1":"50% agreement","P2":"Tuned k (regional)"}
 pcol={"P1":"#2a78d6","P2":"#eb6834","P3":"#1baf7a"}
 
 def series(prod,metric,stratum):
 	"""DataFrame indexed by lead (0-7) with value, lo, hi."""
 	if prod=="V1":
-		d=V1[V1.metric==(metric if metric in ["roc","bss"] else "rule50_" + metric)]
+		d=V1[V1.metric==(metric if metric in ["roc","bss","roc_minus_clim"] else "rule50_" + metric)]
 	elif prod=="P2" and metric not in ["roc","bss"]:
-		d=A[(A.rule=="Tuned k")&(A.metric==metric)]
+		d=A[(A.rule=="Tuned k (regional)")&(A.metric==metric)]
 	else:
 		base="Ecoregion" if prod=="P3" else "Zero"
-		d=Q[(Q.baseline==base)&(Q.metric==(metric if metric in ["roc","bss"] else "rule50_" + metric))]
+		d=Q[(Q.baseline==base)&(Q.metric==(metric if metric in ["roc","bss","roc_minus_clim"] else "rule50_" + metric))]
 	return d[d.stratum==stratum].set_index("lead")[["value","lo","hi"]].sort_index()
 
-strata=[("All","All surveys"),("GBR","Great Barrier Reef"),("Caribbean","Caribbean"),("Coral_Triangle","Coral Triangle")] if REG else [("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
+strata=[("All","All surveys"),("GBR","Great Barrier Reef"),("Caribbean","Caribbean"),("Coral_Triangle","Coral Triangle"),("Other regions","Other regions")] if REG else [("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
 ylims={"roc":(0.5,1),"bss":(-0.4,0.6),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
 fig,axs=plt.subplots(len(strata),7,figsize=(WIDTH,1.55*len(strata)),sharex=True)
 L=np.arange(0,8)
@@ -64,7 +66,16 @@ for r,(st,stl) in enumerate(strata):
 			d=series(p,m,st).reindex(L)
 			dx=(j-0.5)*0.12
 			ax.fill_between(L,d.lo,d.hi,color=pcol[p],alpha=0.12,lw=0)
-			ax.plot(L+dx,d.value,"-o",color=pcol[p],ms=2,lw=0.9)
+			ax.plot(L+dx,d.value,"-",color=pcol[p],lw=0.9)
+			#Filled markers: significant (ROC: forecast minus climatology > 0; BSS, SEDI: > 0; 95% interval), hollow: not;
+			#other metrics have no reference and are always filled
+			if m=="roc":
+				sig=(series("P1","roc_minus_clim",st).reindex(L).lo>0).values
+			elif m in ["bss","sedi"]:
+				sig=(d.lo>0).values
+			else:
+				sig=np.ones(len(L),bool)
+			ax.scatter(L+dx,d.value,s=6,color=pcol[p],zorder=3,facecolors=np.where(sig,pcol[p],"white"),linewidths=0.7)
 		if not REG:
 			v=series("V1",m,st).reindex(L)
 			ax.plot(L,v.value,":",color="0.4",lw=0.9)
@@ -83,8 +94,8 @@ for r,(st,stl) in enumerate(strata):
 			ax.set_xlabel("Lead (months)",fontsize=6.5)
 		if c==0:
 			ax.set_ylabel(stl,fontsize=6.5)
-for i,ax in enumerate(axs.ravel()):
-	ax.text(-0.04,1.04,"abcdefghijklmnopqrstuvwxyzABCDEFGH"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+for i in range(len(strata)):
+	axs[i,0].text(-0.55,1.04,"abcdefgh"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h=[Line2D([],[],color=pcol[p],marker="o",ms=3,lw=0.9) for p in prods]+([] if REG else [Line2D([],[],color="0.4",ls=":",lw=0.9)])
 fig.legend(h,list(prods.values())+([] if REG else ["Coracle v1, 50% agreement"]),loc="upper center",ncol=3,frameon=False,fontsize=6.5)
 fig.tight_layout(rect=(0,0,1,1-0.25/len(strata)),h_pad=0.4,w_pad=0.3)
@@ -108,8 +119,8 @@ for st,stl in (strata if REG else strata[:1]):
 		body.append("\\hline")
 caption=("Hindcast skill of the bleaching ($\\geq$ 10\\%) forecast products, specification " + SPEC.replace("_","\\_") +
 	" (leave-one-year-out impact models; 1000 realisations = hindcast member $\\times$ parameter draw), all validation "
-	"surveys" + (" and per region (Coral Triangle = S + NE; tuned k from all surveys)" if REG else "") + ". 50\\% agreement: $\\geq$ 50\\% of realisations predict $\\geq$ 10\\% heat-driven bleaching (zero-DHW "
-	"baseline); tuned k: agreement level tuned per lead to frequency bias 1 (leave-one-year-out). ROC area and Brier skill score (against the leave-one-year-out base rate) "
+	"surveys" + (" and per region (Coral Triangle = S + NE; all years)" if REG else "") + ". 50\\% agreement: $\\geq$ 50\\% of realisations predict $\\geq$ 10\\% heat-driven bleaching (zero-DHW "
+	"baseline); tuned k (regional): agreement level tuned per lead and region (Great Barrier Reef, Caribbean, Coral Triangle, other regions pooled) to frequency bias 1 (leave-one-year-out). ROC area and Brier skill score (against the leave-one-year-out base rate) "
 	"refer to the realisation fraction (shared by the first two products). Coracle v1: global model with latitude "
 	"interaction, Coracle surveys only. Lead 0: observed DHW. 95\\% intervals from resampling survey years.")
 tex=r"""\documentclass[border=12pt]{standalone}

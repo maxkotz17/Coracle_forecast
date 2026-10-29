@@ -119,10 +119,36 @@ ksum=tuned.groupby("lead").k.agg(["mean","min","max"]).reset_index().merge(kall,
 print("Tuned k (LOYO folds) and k from all years")
 print(ksum.round(3).to_string(index=False))
 
+#Regionally tuned k (spec runs; user decision 2026-10-29): k tuned as above but separately within tuning groups GBR,
+#Caribbean, Coral Triangle (S + NE) and all other regions pooled
+if SPEC:
+	reg=S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region)
+	tgroup=np.where(reg.isin(["Coral_Triangle_S","Coral_Triangle_NE"]),"Coral_Triangle",
+		np.where(reg.isin(["GBR","Caribbean"]),reg,"Other regions")).astype(str)
+	yes_regk={}
+	treg=[]
+	for l in [0]+list(leads):
+		yt=np.zeros(len(S),bool)
+		for g in np.unique(tgroup):
+			gi=tgroup==g
+			for yr in np.unique(S.Date_Year.values[gi]):
+				tr=gi&(S.Date_Year.values!=yr)
+				te=gi&(S.Date_Year.values==yr)
+				k=kgrid[np.argmin(np.abs(freq_bias_curve(frac[l][tr],y[tr])-1))] if y[tr].sum()>0 else 0.5
+				yt[te]=frac[l][te]>=k
+				treg.append(dict(group=g,lead=l,held_out_year=yr,k=k))
+		yes_regk[l]=yt
+	treg=pd.DataFrame(treg)
+	treg.to_csv(OUT + "bleaching_agreement_k_regional.csv",index=False)
+	print("Regionally tuned k (median over LOYO folds)")
+	print(treg.groupby(["group","lead"]).k.median().unstack().round(2).to_string())
+
 #Scores of the three rules, year-resampled intervals (same resamples for all rules, strata and leads)
 uyears,year_idx=np.unique(S.Date_Year.values,return_inverse=True)
 Wy=np.stack([np.bincount(rng.integers(0,len(uyears),len(uyears)),minlength=len(uyears)) for i in range(nboot)]).astype(float)
 rules={"Ensemble mean":lambda l:emean[l]>=thr,"50% of realisations":lambda l:frac[l]>=0.5,"Tuned k":lambda l:yes_tuned[l]}
+if SPEC:
+	rules["Tuned k (regional)"]=lambda l:yes_regk[l]
 rows=[]
 for rule,f in rules.items():
 	for l in [0]+list(leads):
@@ -157,20 +183,26 @@ if SPEC:
 	#Combined Coral Triangle (one impact model for S and NE)
 	groups["Coral_Triangle"]=S.region.isin(["Coral_Triangle_S","Coral_Triangle_NE"]).values
 Wr=np.stack([np.bincount(rng.integers(0,len(uyears),len(uyears)),minlength=len(uyears)) for i in range(nboot)]).astype(float)
+if SPEC:
+	groups["Other regions"]=tgroup=="Other regions"
+rrules={"Tuned k":yes_tuned}
+if SPEC:
+	rrules={"50% of realisations":{l:frac[l]>=0.5 for l in [0]+list(leads)},"Tuned k":yes_tuned,"Tuned k (regional)":yes_regk}
 rows=[]
-for l in [0]+list(leads):
-	p=yes_tuned[l]
-	for g,sel in groups.items():
-		yy=y[sel]
-		cats=np.stack([p[sel]&yy,~p[sel]&yy,p[sel]&~yy,~p[sel]&~yy],axis=1).astype(float)
-		C=np.zeros((len(uyears),4))
-		np.add.at(C,year_idx[sel],cats)
-		point=yesno_metrics(*C.sum(0))
-		Cb=Wr@C
-		boot=yesno_metrics(Cb[:,0],Cb[:,1],Cb[:,2],Cb[:,3])
-		for name,v in point.items():
-			rows.append(dict(group=g,lead=l,metric=name,value=float(v),lo=np.nanquantile(boot[name],0.025),
-				hi=np.nanquantile(boot[name],0.975),n=int(sel.sum()),n_bleached=int(yy.sum())))
+for rule,yes in rrules.items():
+	for l in [0]+list(leads):
+		p=yes[l]
+		for g,sel in groups.items():
+			yy=y[sel]
+			cats=np.stack([p[sel]&yy,~p[sel]&yy,p[sel]&~yy,~p[sel]&~yy],axis=1).astype(float)
+			C=np.zeros((len(uyears),4))
+			np.add.at(C,year_idx[sel],cats)
+			point=yesno_metrics(*C.sum(0))
+			Cb=Wr@C
+			boot=yesno_metrics(Cb[:,0],Cb[:,1],Cb[:,2],Cb[:,3])
+			for name,v in point.items():
+				rows.append(dict(**({"rule":rule} if SPEC else {}),group=g,lead=l,metric=name,value=float(v),lo=np.nanquantile(boot[name],0.025),
+					hi=np.nanquantile(boot[name],0.975),n=int(sel.sum()),n_bleached=int(yy.sum())))
 pd.DataFrame(rows).to_csv(OUT + "bleaching_agreement_scores_by_region.csv",index=False)
 
 #### Figure ####
@@ -179,7 +211,7 @@ pd.DataFrame(rows).to_csv(OUT + "bleaching_agreement_scores_by_region.csv",index
 # g-k, l-p: scores by lead for the three rules, all surveys and El Nino surveys
 lcol={0:"k",1:"#2a78d6",4:"#eda100",7:"#e87ba4"}
 lname={0:"Obs. DHW",1:"Lead 1",4:"Lead 4",7:"Lead 7"}
-rcol={"Ensemble mean":"0.55","50% of realisations":"#6250d6","Tuned k":"#eb6834"}
+rcol={"Ensemble mean":"0.55","50% of realisations":"#6250d6","Tuned k":"#eb6834","Tuned k (regional)":"#1baf7a"}
 metrics=[("freq_bias","Frequency bias",1),("hit_rate","Hit rate",None),("false_alarm_rate","False alarm rate",None),("false_alarm_ratio","False alarm ratio",None),("sedi","SEDI",0)]
 fig,axs=plt.subplots(3,6,figsize=(WIDTH*6/5,6.4))
 for j,(m,lab,ref) in enumerate(metrics):

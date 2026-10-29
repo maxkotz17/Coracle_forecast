@@ -201,6 +201,16 @@ Steps:
 4. Hindcast scripts (31 loyo, 41, 43/44, 47, 40) take a spec argument; outputs to `model_outputs/<spec>/` and
    `figs/hindcast_validation/<spec>/`; coracle_v1 paths unchanged.
 
+**Stage 3 results and decisions (2026-10-29)** (`figs/hindcast_validation/v2_mixed/bleaching_products[_regions].png`)
+- v2_mixed, all surveys, LOYO: ROC 0.81 (lead 0-1) / 0.77-0.79 (leads 4-7); 50% rule frequency bias 0.96 at lead 0,
+  0.16 at lead 7. Why no under-calling (55, `tables/bias_decomposition.jpg`): dropping DHW x |lat| (v1 needed 10.5 DHW
+  for 10% at 22 deg) + the bleaching-rich new GBR surveys (65% of events); Coracle surveys alone still 0.54.
+- Long-lead under-calling: single-member bias falls to ~0.5 from lead 3 (members miss the extreme heat at bleaching
+  surveys) and the 50% rule adds ensemble spread (DHW >= 4 over all cells: single member 1.05-1.15, 50% rule 0.67).
+- User decisions: products = 50% agreement + k tuned per region (GBR, Caribbean, Coral Triangle, other regions
+  pooled); fixed-effect baseline product dropped. Regional k (median LOYO): GBR 0.84 (lead 0) to 0.13-0.23 (leads
+  3-7); Coral Triangle 0.23-0.31; Caribbean 0.01-0.16; other 0.01-0.28.
+
 Watch:
 - Aerial-heavy years (2016: 814, 2020: 894, 1998, 2002) dominate the survey counts. The year bootstrap handles the uncertainty, but report how much the GBR drives pooled scores (all vs non-GBR).
 - P3 for new sites: aerial reefs with ≥ 2 years get their own site FE; others get the ecoregion-mean FE (as `44`).

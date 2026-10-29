@@ -137,6 +137,7 @@ smask.update({r:(S.region==r).values for r in regions})
 if SPEC:
 	#Combined Coral Triangle (one impact model for S and NE)
 	smask["Coral_Triangle"]=S.region.isin(["Coral_Triangle_S","Coral_Triangle_NE"]).values
+	smask["Other regions"]=~S.region.isin(["Coral_Triangle_S","Coral_Triangle_NE","GBR","Caribbean"]).values
 rng_b=np.random.default_rng(1)
 L=pd.read_csv("model_outputs/global_linear_lat_coefs_loyo.csv").set_index("Date_Year")
 coefs=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
