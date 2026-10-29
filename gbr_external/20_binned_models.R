@@ -8,7 +8,11 @@
 ### stored; not plotted). For comparison the linear DHW-only model on the same surveys: prediction relative to the
 ### reference bin = slope x (DHW - mean DHW of the reference bin).
 ### Standard errors: Conley 200 km (as 06); GBR clustered by survey year (as 06); fallback as 18.
-### Outputs: data/model_outputs/binned_models.csv (bin coefficients), data/model_outputs/binned_linear.csv (linear fits).
+### Bins: Coracle 08 used 0.5-DHW bins to 6 for the global panel; per region the data thin out quickly above ~4 DHW (most
+### surveys are at 0-1 DHW), so bins widen with DHW and sparse bins are merged; 30 surveys per bin as a minimum for a
+### stable bin mean after the fixed effects.
+### Outputs: data/model_outputs/binned_models.csv (bin coefficients), data/model_outputs/binned_linear.csv (linear fits),
+### data/model_outputs/binned_dhw.csv (DHW of the surveys used, for the histograms of 21).
 ### Run from inside gbr_external/ after 04/05.
 
 library(dplyr)
@@ -75,7 +79,7 @@ vc <- function(m, d, year_cl) {
   list(V = vcov(m, cluster = ~Date_Year), method = "year_cluster")
 }
 fe <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"
-bins_out <- list(); lin_out <- list()
+bins_out <- list(); lin_out <- list(); dhw_out <- list()
 fit <- function(d, sample, region, lat_int = FALSE) {
   B <- make_bins(d$DHW)
   d$DHW_bin <- B$bin
@@ -95,6 +99,7 @@ fit <- function(d, sample, region, lat_int = FALSE) {
       dhw_mean = mean(used$DHW[used$DHW_bin == lv[k]]),
       estimate = if (k == 1) 0 else unname(b[nm]), se = if (k == 1) 0 else unname(se[nm]), se_method = v$method)
   }
+  if (!lat_int) dhw_out[[length(dhw_out) + 1]] <<- data.frame(sample = sample, region = region, DHW = used$DHW)
   if (!lat_int) {
     ml <- feols(as.formula(paste("Percent_Bleached ~ DHW", fe)), data = used, notes = FALSE)
     vl <- vc(ml, used, region == "GBR")
@@ -118,4 +123,5 @@ fit(gbr %>% filter(survey_source != "aerial"), "In-water", "GBR")
 fit(gbr, "New baseline", "GBR")
 write.csv(bind_rows(bins_out), paste0(out_dir, "binned_models.csv"), row.names = FALSE)
 write.csv(bind_rows(lin_out), paste0(out_dir, "binned_linear.csv"), row.names = FALSE)
+write.csv(bind_rows(dhw_out), paste0(out_dir, "binned_dhw.csv"), row.names = FALSE)
 cat("Saved binned_models.csv, binned_linear.csv\n")

@@ -25,10 +25,10 @@ R.loc[R.set=="B GBR","label"]="GBR: " + R.loc[R.set=="B GBR","label"]
 R=R[~((R.set=="A New baseline")&(R["sample"]=="without GBR")&R.duplicated(["set","sample"]))]
 R=R.drop_duplicates(["set","sample"])
 
-titles={"A":"Global samples","B":"Regions (new baseline)","C":"Ecoregions (new baseline)","D":"Aerial sensitivities (new baseline)"}
+titles={"A":"Global samples","B":"Regions (new baseline)","D":"Aerial sensitivities (new baseline)"}
 XL=(-2.0,2.0)
-fig,axs=plt.subplots(1,2,figsize=(WIDTH,6.6),gridspec_kw=dict(width_ratios=[1,1]))
-for ax,groups in zip(axs,[["A"],["B","C","D"]]):
+fig,axs=plt.subplots(1,2,figsize=(WIDTH,5.2),gridspec_kw=dict(width_ratios=[1,1]))
+for ax,groups in zip(axs,[["A"],["B","D"]]):
 	ylab=[]
 	y=0
 	for g in groups:
@@ -70,7 +70,7 @@ os.makedirs("tables",exist_ok=True)
 f=lambda v,d=2:format(v,"." + str(d) + "f").replace("-","$-$")
 tex_lab=lambda s:s.replace("_"," ").replace("≤","$\\leq$").replace("<=","$\\leq$").replace("&","\\&").replace("%","\\%")
 body=[]
-for g in "ABCD":
+for g in "ABD":
 	body.append("\\multicolumn{8}{l}{\\textbf{" + titles[g] + "}} \\\\")
 	for _,r in R[R.group==g].iterrows():
 		body.append(" & ".join(["\\quad " + tex_lab(r.label),format(int(r.n_used),","),format(int(r.n_sites),","),str(int(r.n_years)),
@@ -80,7 +80,7 @@ caption=("Latitude interaction of the bleaching impact model. Percent bleached $
 	"$|$ site + year + ecoregion $\\times$ month fixed effects, fitted to: global samples (Coracle Population-level surveys, "
 	"and the new baseline = Coracle + Great Barrier Reef transects, RHIS and aerial surveys), with and without the GBR, "
 	"with region-balanced weights (each region the same total weight) and leaving out one region at a time; each region "
-	"and the GBR by data type; each ecoregion with $\\geq$ 200 surveys used and a latitude range $\\geq$ 3$^\\circ$; and "
+	"and the GBR by data type; and "
 	"aerial sensitivities (aerial classes 30--60 / $>$ 60\\% set to the in-water medians; aerial reefs $\\leq$ 10 km). "
 	"DHW: slope at the equator (\\% per $^\\circ$C-week); DHW $\\times$ $|$lat$|$: change of the slope per degree of "
 	"latitude; standard errors in brackets (Conley 200 km; clustered by survey year or heteroskedasticity-robust where "

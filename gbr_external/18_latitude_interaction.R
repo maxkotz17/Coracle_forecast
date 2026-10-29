@@ -6,7 +6,7 @@
 ###      each with and without the GBR, with region-balanced weights (each region the same total weight) and
 ###      leaving out one region at a time
 ###   B  each region (06's regions); GBR also per data step and aerial / in-water only
-###   C  each ecoregion with >= 200 surveys used and a latitude range >= 3 deg (new baseline)
+###   (no per-ecoregion fits: MEOW ecoregions are too small to calibrate models; "regions" = 06's 8 large regions)
 ###   D  aerial sensitivities on the new baseline: in-water-calibrated aerial % (15: aerial classes 30-60 / >60 set to the
 ###      in-water medians 34.4 / 62.7, 2020 classes 4 / 5 scaled alike to 58.8 / 74.0, linear in between; classes <= 30
 ###      unchanged) and aerial reefs <= 10 km (13)
@@ -104,13 +104,6 @@ gbr <- base %>% filter(region == "GBR")
 add(fit(gbr %>% filter(survey_source == "Coracle"), "B GBR", "Coracle only"))
 add(fit(gbr %>% filter(survey_source != "aerial"), "B GBR", "Coracle + transects + RHIS (in-water)"))
 add(fit(gbr %>% filter(survey_source == "aerial"), "B GBR", "aerial only"))
-# C: within ecoregions
-eco <- base %>% group_by(Ecoregion_Name) %>% summarise(n = n(), range = max(abs_lat) - min(abs_lat)) %>%
-  filter(n >= 200, range >= 3)
-for (e in eco$Ecoregion_Name) {
-  r <- fit(base %>% filter(Ecoregion_Name == e), "C ecoregion", e)
-  if (!is.null(r) && r$n_used >= 200) add(r)
-}
 # D: aerial sensitivities
 cal <- S
 a <- cal$survey_type == "aerial"

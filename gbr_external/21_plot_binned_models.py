@@ -12,7 +12,9 @@ from matplotlib.lines import Line2D
 # figs/binned_models.png: binned FE coefficients (relative to the lowest bin, at the bin's mean DHW, 95% CI; horizontal
 #   bar = bin extent) and the linear DHW-only fit on the same surveys (dashed: slope x (DHW - mean DHW of the reference
 #   bin)), per sample: global and GBR for Coracle (grey), GBR in-water (Coracle + transects + RHIS; orange) and the new
-#   baseline (colour); other regions new baseline only (= Coracle up to 16 Coral Sea transect surveys)
+#   baseline (colour); other regions new baseline only (= Coracle up to 16 Coral Sea transect surveys). Below each panel:
+#   histogram of the DHW of the surveys used (0.5-DHW steps, log scale; filled = new baseline, lines = Coracle /
+#   in-water), dotted = bin edges
 # tables/table_binned_models.{tex,pdf,jpg}
 #Run from inside gbr_external/ after 20.
 
@@ -32,33 +34,58 @@ scol={"Coracle":"0.6","In-water":"#eda100"}
 off={"Coracle":-0.25,"In-water":0.0,"New baseline":0.25}
 x=np.linspace(0,12,50)
 
-fig,axs=plt.subplots(2,4,figsize=(WIDTH,4.4),sharex=True)
-for ax,reg in zip(axs.ravel(),order):
-	for s in ["Coracle","In-water","New baseline"]:
-		d=B[(B.region==reg)&(B["sample"]==s)]
-		if not len(d):
-			continue
-		c=colors[reg] if s=="New baseline" else scol[s]
-		l=L[(L.region==reg)&(L["sample"]==s)].iloc[0]
+H=pd.read_csv("data/model_outputs/binned_dhw.csv")
+slab={"Coracle":"Coracle","In-water":"In-water (Coracle + transects + RHIS)","New baseline":"New baseline (+ aerial)"}
+fig=plt.figure(figsize=(WIDTH,5.4))
+gs=fig.add_gridspec(5,4,height_ratios=[3,1,0.55,3,1],hspace=0.12,wspace=0.3)
+hb=np.arange(0,12.5,0.5)
+axs=[]
+for k,reg in enumerate(order):
+	row=0 if k<4 else 3
+	ax=fig.add_subplot(gs[row,k%4])
+	hx=fig.add_subplot(gs[row+1,k%4],sharex=ax)
+	axs.append(ax)
+	samples=[s_ for s_ in ["Coracle","In-water","New baseline"] if len(B[(B.region==reg)&(B["sample"]==s_)])]
+	for s_ in samples:
+		d=B[(B.region==reg)&(B["sample"]==s_)]
+		c=colors[reg] if s_=="New baseline" else scol[s_]
+		l=L[(L.region==reg)&(L["sample"]==s_)].iloc[0]
 		ax.plot(x,l.slope*(x-l.ref_dhw),color=c,lw=0.9,ls="--")
-		xm=d.dhw_mean.values+off[s]*(len(B[B.region==reg]["sample"].unique())>1)
-		ax.errorbar(xm,d.estimate,yerr=1.96*d.se,fmt="o",color=c,ms=3,lw=0.9,capsize=1.5,mfc=c if s=="New baseline" else "white",zorder=3)
+		xm=d.dhw_mean.values+off[s_]*(len(samples)>1)
+		ax.errorbar(xm,d.estimate,yerr=1.96*d.se,fmt="o",color=c,ms=3,lw=0.9,capsize=1.5,mfc=c if s_=="New baseline" else "white",
+			zorder=3,label=slab[s_] if len(samples)>1 else None)
 		ax.hlines(d.estimate,d.lo,np.minimum(d.hi,12),color=c,lw=0.5,alpha=0.5)
+		v=H[(H.region==reg)&(H["sample"]==s_)].DHW.clip(upper=12-1e-6)
+		if s_=="New baseline":
+			hx.hist(v,bins=hb,color=c,alpha=0.6,lw=0)
+		else:
+			hx.hist(v,bins=hb,histtype="step",color=c,lw=0.8)
+	for e in B[(B.region==reg)&(B["sample"]==samples[-1])].hi.values[:-1]:
+		hx.axvline(e,color="k",lw=0.5,ls=":")
+		ax.axvline(e,color="0.85",lw=0.4,ls=":",zorder=0)
+	hx.set_yscale("log")
+	hx.set_ylim(0.8,2e4)
+	hx.set_yticks([1,100,10000])
+	hx.set_yticklabels(["1","10²","10⁴"],fontsize=5.5)
+	hx.spines[["top","right"]].set_visible(False)
 	ax.axhline(0,color="0.6",lw=0.5)
 	ax.set_xlim(0,12)
-	ax.set_ylim(-15,75)
+	ax.set_ylim(-15,92)
+	ax.tick_params(labelbottom=False)
 	ax.text(0.03,0.95,labels[reg],transform=ax.transAxes,fontsize=7,va="top",color=colors[reg])
 	ax.spines[["top","right"]].set_visible(False)
-for ax in axs[1]:
-	ax.set_xlabel("Degree heating weeks (°C-weeks)")
-for ax in axs[:,0]:
-	ax.set_ylabel("Coral bleaching (%)")
-for i,ax in enumerate(axs.ravel()):
+	if len(samples)>1:
+		ax.legend(loc="upper left",bbox_to_anchor=(0.0,0.9),frameon=False,fontsize=5.5,handletextpad=0.2,borderaxespad=0.2)
+	if k%4==0:
+		ax.set_ylabel("Coral bleaching (%)")
+		hx.set_ylabel("Surveys",fontsize=6)
+	if k>=4:
+		hx.set_xlabel("DHW (°C-weeks)")
+for i,ax in enumerate(axs):
 	ax.text(-0.02,1.03,"abcdefgh"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-h=[Line2D([],[],ls="",marker="o",mfc="white",mec="0.6",ms=4),Line2D([],[],ls="",marker="o",mfc="white",mec="#eda100",ms=4),
-	Line2D([],[],ls="",marker="o",mfc="k",mec="k",ms=4),Line2D([],[],color="k",ls="--",lw=0.9)]
-fig.legend(h,["Coracle","GBR in-water (Coracle + transects + RHIS)","New baseline (+ aerial)","Linear model"],loc="upper center",ncol=4,frameon=False)
-fig.tight_layout(rect=(0,0,1,0.95))
+h=[Line2D([],[],ls="",marker="o",mfc="0.3",mec="0.3",ms=4),Line2D([],[],color="0.3",ls="--",lw=0.9)]
+fig.legend(h,["Binned model (95% CI; bar = bin extent)","Linear model"],loc="upper center",ncol=2,frameon=False)
+fig.subplots_adjust(left=0.07,right=0.99,top=0.93,bottom=0.08)
 os.makedirs("figs",exist_ok=True)
 fig.savefig("figs/binned_models.png",dpi=300)
 print("Saved figs/binned_models.png")
