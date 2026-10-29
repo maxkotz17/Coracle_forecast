@@ -148,6 +148,12 @@ model (zero-DHW baseline) therefore over-predicts bleaching levels at 1-4 DHW; a
 are unaffected above ~3 DHW.
 - User decision (2026-10-29): regional models (DHW only) as the main specification.
 
+**2b follow-up: sigmoid (25/26; drawn in `figs/binned_models.png`, `tables/table_sigmoid.jpg`)** - user: fine bins for
+global/GBR, coarse elsewhere; sigmoid A/(1+exp(-(DHW-x0)/s)) + FE via fixest feNmlm, global and GBR only:
+global A 48.6 (6.0), x0 5.8 (0.7), s 1.5 (0.3), dBIC -408 vs linear; GBR A 70 (20), x0 5.4 (0.6), s 2.2 (0.9),
+dBIC -38. Follows the binned estimates (slow start, steep 3-8 DHW, levelling off); FE still cancel in attribution
+(f(DHW_f) - f(DHW_cf)); zero-DHW baseline f(DHW) - f(0).
+
 **2c. Choose the model specification**
 Options:
 - keep DHW:|lat|;

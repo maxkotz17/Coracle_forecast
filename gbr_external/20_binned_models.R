@@ -3,7 +3,8 @@
 ### DHW term, with 06's fixed effects (Site_ID + Date_Year + Ecoregion_Name^Date_Month), per sample:
 ###   global (Coracle, new baseline), each region of 06 (new baseline; the non-GBR regions are identical in Coracle up to
 ###   16 Coral Sea transect surveys), and the GBR for Coracle only and the new baseline
-### Bins 0-1 (reference), 1-2, 2-4, 4-6, 6-8, >= 8 DHW; a bin with < 30 surveys is merged into the bin below. No latitude
+### Bins: 1 DHW wide to 8, then 8-10, 10-12, >= 12 for global and GBR; 0-1 (reference), 1-2, 2-4, 4-6, 6-8, >= 8 for the
+### other regions; a bin with < 30 surveys is merged into the bin below. No latitude
 ### interaction (within-region slopes, 18); the global sample is also fitted with bin x |lat| as Coracle 08 (coefficients
 ### stored; not plotted). For comparison the linear DHW-only model on the same surveys: prediction relative to the
 ### reference bin = slope x (DHW - mean DHW of the reference bin).
@@ -58,11 +59,13 @@ assign_region <- function(eco, realm) {
 }
 with_region <- function(d) { d$region <- assign_region(d$Ecoregion_Name, d$Realm_Name); d }
 
-# Bin schemes: default as above; argument "fine": 1-DHW bins to 8, then 8-10, 10-12, >= 12 (same merging rule)
-fine <- "fine" %in% commandArgs(trailingOnly = TRUE)
-edges <- if (fine) c(0:8, 10, 12, Inf) else c(0, 1, 2, 4, 6, 8, Inf)
-suffix <- if (fine) "_fine" else ""
-make_bins <- function(dhw) {
+# Bin schemes (user decision): fine bins (1 DHW to 8, then 8-10, 10-12, >= 12) for the global and GBR samples (enough
+# data); coarse bins (0-1, 1-2, 2-4, 4-6, 6-8, >= 8) for the other regions; argument "fine": fine bins everywhere
+edges_fine <- c(0:8, 10, 12, Inf)
+edges_coarse <- c(0, 1, 2, 4, 6, 8, Inf)
+all_fine <- "fine" %in% commandArgs(trailingOnly = TRUE)
+suffix <- if (all_fine) "_fine" else ""
+make_bins <- function(dhw, edges) {
   e <- edges
   repeat {
     b <- cut(dhw, e, right = FALSE, labels = paste0("bin", seq_len(length(e) - 1)))
@@ -84,7 +87,7 @@ vc <- function(m, d, year_cl) {
 fe <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"
 bins_out <- list(); lin_out <- list(); dhw_out <- list()
 fit <- function(d, sample, region, lat_int = FALSE) {
-  B <- make_bins(d$DHW)
+  B <- make_bins(d$DHW, if (all_fine || region %in% c("Global", "GBR")) edges_fine else edges_coarse)
   d$DHW_bin <- B$bin
   ref <- levels(d$DHW_bin)[1]
   r <- paste0('ref = "', ref, '"')

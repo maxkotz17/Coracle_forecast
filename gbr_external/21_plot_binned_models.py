@@ -12,6 +12,7 @@ from matplotlib.lines import Line2D
 # figs/binned_models.png: binned FE coefficients (relative to the lowest bin, at the bin's mean DHW, 95% CI; horizontal
 #   bar = bin extent) and the linear DHW-only fit on the same surveys (dashed: slope x (DHW - mean DHW of the reference
 #   bin)), per sample: global and GBR for Coracle (grey) and the new baseline (colour); other regions new baseline only (= Coracle up to 16 Coral Sea transect surveys). Below each panel:
+#   sigmoid fits of 25 for global and GBR (solid, 95% band; same reference alignment). Below each panel:
 #   histogram of the DHW of the surveys used (0.5-DHW steps, log scale; filled = new baseline, line = Coracle), dotted = bin edges
 # tables/table_binned_models.{tex,pdf,jpg}
 #Usage: python 21_plot_binned_models.py [fine] (bins of 20 fine; outputs with suffix _fine). Run from inside gbr_external/ after 20.
@@ -34,6 +35,17 @@ off={"Coracle":-0.2,"New baseline":0.2}
 x=np.linspace(0,12,50)
 
 H=pd.read_csv("data/model_outputs/binned_dhw" + SUF + ".csv")
+#Sigmoid fits of 25 (global and GBR, new baseline): f(DHW) - f(mean DHW of the reference bin), 95% band from 2000
+#parameter draws
+SIG=pd.read_csv("data/model_outputs/sigmoid_fits.csv").set_index("sample") if os.path.exists("data/model_outputs/sigmoid_fits.csv") else None
+def sigmoid_curve(reg,xref):
+	r=SIG.loc[reg]
+	V=pd.read_csv("data/model_outputs/sigmoid_vcov_" + reg + ".csv",index_col=0).loc[["A","x0","s"],["A","x0","s"]].values
+	P=np.random.default_rng(0).multivariate_normal([r.A,r.x0,r.s],V,2000)
+	P[:,2]=np.maximum(P[:,2],0.1)
+	f=lambda A,x0,s,X:A/(1+np.exp(-(X-x0)/s))
+	cur=f(P[:,[0]],P[:,[1]],P[:,[2]],x[None,:])-f(P[:,[0]],P[:,[1]],P[:,[2]],xref)
+	return f(r.A,r.x0,r.s,x)-f(r.A,r.x0,r.s,xref),np.percentile(cur,[2.5,97.5],axis=0)
 slab={"Coracle":"Coracle","New baseline":"New baseline"}
 fig=plt.figure(figsize=(WIDTH,5.4))
 gs=fig.add_gridspec(5,4,height_ratios=[3,1,0.55,3,1],hspace=0.12,wspace=0.3)
@@ -50,6 +62,10 @@ for k,reg in enumerate(order):
 		c=colors[reg] if s_=="New baseline" else scol[s_]
 		l=L[(L.region==reg)&(L["sample"]==s_)].iloc[0]
 		ax.plot(x,l.slope*(x-l.ref_dhw),color=c,lw=0.9,ls="--")
+		if SIG is not None and s_=="New baseline" and reg in SIG.index:
+			y,band=sigmoid_curve(reg,l.ref_dhw)
+			ax.fill_between(x,band[0],band[1],color=c,alpha=0.12,lw=0)
+			ax.plot(x,y,color=c,lw=1.2)
 		xm=d.dhw_mean.values+off[s_]*(len(samples)>1)
 		ax.errorbar(xm,d.estimate,yerr=1.96*d.se,fmt="o",color=c,ms=3,lw=0.9,capsize=1.5,mfc=c if s_=="New baseline" else "white",
 			zorder=3,label=slab[s_] if len(samples)>1 else None)
@@ -82,8 +98,8 @@ for k,reg in enumerate(order):
 		hx.set_xlabel("DHW (°C-weeks)")
 for i,ax in enumerate(axs):
 	ax.text(-0.02,1.03,"abcdefgh"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-h=[Line2D([],[],ls="",marker="o",mfc="0.3",mec="0.3",ms=4),Line2D([],[],color="0.3",ls="--",lw=0.9)]
-fig.legend(h,["Binned model (95% CI; bar = bin extent)","Linear model"],loc="upper center",ncol=2,frameon=False)
+h=[Line2D([],[],ls="",marker="o",mfc="0.3",mec="0.3",ms=4),Line2D([],[],color="0.3",ls="--",lw=0.9),Line2D([],[],color="0.3",lw=1.2)]
+fig.legend(h,["Binned model (95% CI; bar = bin extent)","Linear model","Sigmoid model (95% CI)"],loc="upper center",ncol=3,frameon=False)
 fig.subplots_adjust(left=0.07,right=0.99,top=0.93,bottom=0.08)
 os.makedirs("figs",exist_ok=True)
 fig.savefig("figs/binned_models" + SUF + ".png",dpi=300)
@@ -104,7 +120,7 @@ for reg in order:
 		body.append(" & ".join([labels[reg],s,format(int(l.n_used),","),binlab(d.iloc[0]),bins,f(l.slope,2) + " (" + f(l.se,2) + ")"]) + " \\\\")
 caption=("Binned fixed-effects bleaching models (Coracle 08 specification without latitude interaction): DHW bin dummies "
 	"$|$ site + year + ecoregion $\\times$ month fixed effects, per region (global and Great Barrier Reef: Coracle and "
-	"the new baseline = Coracle + GBR transects, RHIS and aerial surveys). Bins " + ("1 DHW wide to 8, then 8--10, 10--12, $\\geq$ 12" if SUF else "0--1, 1--2, 2--4, 4--6, 6--8, $\\geq$ 8") + " "
+	"the new baseline = Coracle + GBR transects, RHIS and aerial surveys). Bins " + ("1 DHW wide to 8, then 8--10, 10--12, $\\geq$ 12" if SUF else "1 DHW wide to 8, then 8--10, 10--12, $\\geq$ 12 (global, Great Barrier Reef) and 0--1, 1--2, 2--4, 4--6, 6--8, $\\geq$ 8 (other regions)") + " "
 	"DHW; a bin with fewer than 30 surveys is merged into the bin below. Bin coefficients: \\% bleached relative to the "
 	"reference bin, standard errors in brackets (Conley 200 km; Great Barrier Reef clustered by survey year). Linear: DHW "
 	"slope of the linear model on the same surveys. Eastern Indo-Pacific: no estimable bins.")
