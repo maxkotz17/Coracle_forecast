@@ -1,0 +1,40 @@
+import numpy as np
+import pandas as pd
+import xarray as xr
+import pyarrow.dataset as ds
+import os
+import sys
+from coracle_utils import *
+
+#Cell-level forecast member counts for the year-shuffle significance test of the DHW skill (58_dhw_shuffle.py):
+#for every initialization of one year, lead month 1-7 and forecast location (the 73,064 cells of 22/23, same order),
+#the number of members 0-24 with forecast DHW (monthly max) >= 4 (255 = missing: fewer than 25 members or any NaN).
+#Forecast DHW read as in 23_hindcast_counts.py.
+#Output: OUT_DIR/skill/cell_counts/cell_counts4_<year>.npz (inits, counts (init, lead, cell) uint8, coord_id).
+#Usage: python 57_dhw_cell_counts.py <year> (HPC, one job per year, as 23)
+
+year=int(sys.argv[1])
+inits=pd.period_range(str(year) + "-01",str(year) + "-12",freq="M")
+ids=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".nc").coord_id for p in range(1,9)],dim="coord_id").values
+available=set(f.split("=")[1] for f in os.listdir(FORECAST_DIR + "dhw"))
+out=OUT_DIR + "skill/cell_counts/"
+os.makedirs(out,exist_ok=True)
+done,counts=[],[]
+for init in inits:
+	if init.strftime("%Y-%m") not in available:
+		continue
+	F=ds.dataset(FORECAST_DIR + "dhw/initialization=" + init.strftime("%Y-%m")).to_table(
+		columns=["coord_id","member","lead_month","dhw"],filter=ds.field("member")<=24).to_pandas()
+	cols=np.searchsorted(ids,F.coord_id.values)
+	keep=cols<len(ids)
+	keep[keep]=ids[cols[keep]]==F.coord_id.values[keep]
+	A=np.full((25,7,len(ids)),np.nan,dtype=np.float32)
+	A[F.member.values[keep],F.lead_month.values[keep]-1,cols[keep]]=F.dhw.values[keep]
+	del F
+	c=(A>=4).sum(0).astype(np.uint8)
+	c[~np.isfinite(A).all(0)]=255
+	done.append(init.strftime("%Y-%m"))
+	counts.append(c)
+	print(init.strftime("%Y-%m") + " done",flush=True)
+np.savez_compressed(out + "cell_counts4_" + str(year) + ".npz",inits=np.array(done),counts=np.stack(counts),coord_id=ids)
+print("Saved " + str(len(done)) + " initializations")
