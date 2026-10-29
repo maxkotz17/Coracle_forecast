@@ -26,7 +26,9 @@ NLEAD=7
 OUT=OUT_DIR + "ea_diagnostics/"
 os.makedirs(OUT,exist_ok=True)
 P=pd.read_csv("data/pixel_map.csv")
-P=P[P.use].sort_values("coord_id").reset_index(drop=True)
+#Used locations = those with central slopes (73,064; locations with recurring CoralTemp gaps have none)
+S=xr.concat([xr.open_dataset(PIXEL_DIR + "slopes_central_part" + str(k) + ".nc").slope for k in range(1,9)],dim="coord_id")
+P=P[P.use&P.coord_id.isin(S.coord_id.values)].sort_values("coord_id").reset_index(drop=True)
 cid=P.coord_id.values
 dgmt=pd.read_csv("data/dGMT.csv").set_index("end_year").dGMT[2025]
 init=pd.Period(INIT,"M")
@@ -39,7 +41,6 @@ clim=O.mean("year").values
 clim_recent=O.sel(year=slice(2015,2024)).mean("year").values
 
 #Attribution shift per month (slope per day of year, non-leap calendar)
-S=xr.concat([xr.open_dataset(PIXEL_DIR + "slopes_central_part" + str(k) + ".nc").slope for k in range(1,9)],dim="coord_id")
 S=S.sel(coord_id=cid).load()
 doy_month=pd.date_range("2027-01-01","2027-12-31").month.values
 shift=np.stack([S.values[doy_month==m].mean(0) for m in range(1,13)])*dgmt
