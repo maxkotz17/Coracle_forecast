@@ -1,6 +1,7 @@
 temp/
 *.nc
 *.png
+*.gif
 GMT_data/
 __pycache__/
 forecast-readme.docx
