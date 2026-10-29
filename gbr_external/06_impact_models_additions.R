@@ -1,7 +1,7 @@
 ### 06_impact_models_additions.R  (EXPLORATORY)
 ### Re-estimates the global and regional impact models of 07_regional_impact_models.R with the new GBR surveys at
 ### same-type repeat sites (04/05) added to the Coracle panel. Variants:
-###   coracle            Coracle panel only (reproduces 07)
+###   coracle            Coracle baseline only (extravars file; close to 07, which uses the panel file)
 ###   plus_transect      + transect surveys
 ###   plus_transect_rhis + transect and RHIS surveys
 ###   plus_transect_rhis_aerial + transect, RHIS and aerial reef scores (exploratory)
@@ -20,11 +20,14 @@ library(dplyr)
 library(fixest)
 
 coracle_dir <- "~/Documents/projects/Coracle/"
-stopifnot(file.exists(paste0(coracle_dir, "bleaching_data_final/Final_Panel_Data_allDHW_01July.csv")))
+stopifnot(file.exists(paste0(coracle_dir, "bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv")))
 out_dir     <- "data/model_outputs/"
 
-DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Panel_Data_allDHW_01July.csv"))
-DF <- DF %>% rename(DHW = dhw) %>% mutate(survey_source = "Coracle")
+# Baseline (user decision): Coracle's Population-level surveys incl. singleton sites, the _extravars file (10,897 surveys;
+# = all-levels Population rows + MERMAID). Its fit uses 8,308 surveys vs 6,897 for the panel file (944 non-singleton
+# surveys are not in the panel); global DHW 3.89 vs 3.82, DHW:abs_lat -0.130 in both.
+DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv"))
+DF <- DF %>% mutate(survey_source = "Coracle")
 S <- read.csv("data/coracle_additions_surveys.csv")
 D <- read.csv("data/coracle_additions_dhw.csv")
 S$DHW <- D$dhw[match(S$source_id, D$source_id)]
