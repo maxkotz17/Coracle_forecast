@@ -13,6 +13,10 @@ from coracle_utils import *
 #Usage: python 26_survey_forecast_dhw.py [panel (default) | allpop]
 # panel:  impact-model panel, ensemble summaries per survey and lead -> survey_forecast_dhw.csv
 # allpop: all population-level surveys (Coracle sites), DHW of every member -> survey_forecast_dhw_allpop.parquet
+# v2:     allpop surveys (same survey ids) + the new GBR transect / RHIS / aerial surveys of the new baseline
+#         (gbr_external/data/coracle_additions_surveys.csv, own coord_id; survey ids from 1,000,000) -> surveys_v2.csv,
+#         survey_forecast_dhw_v2.parquet, survey_clim_dhw_v2.csv (climatological reference DHW: mean observed monthly DHW
+#         of the survey's calendar month 1985-2024 at its forecast location; the allpop file was made ad hoc)
 import sys
 mode=sys.argv[1] if len(sys.argv)>1 else "panel"
 
@@ -25,6 +29,13 @@ else:
 	P["Date_Month"]=P.Date_Month.astype(int)
 S=pd.read_csv("data/sites_map.csv")[["Site_ID","coord_id"]]
 P=P.reset_index().rename(columns={"index":"survey"}).merge(S,on="Site_ID",how="left")
+if mode=="v2":
+	A=pd.read_csv("gbr_external/data/coracle_additions_surveys.csv")
+	A=A[["Site_ID","Latitude_Degrees","Longitude_Degrees","Date_Year","Date_Month","Date_Day","Percent_Bleached","Ecoregion_Name",
+		"Country_Name","Source","Realm_Name","Bleaching_Level","coord_id"]].copy()
+	A["Date_Month"]=A.Date_Month.astype(int)
+	A.insert(0,"survey",1000000+np.arange(len(A)))
+	P=pd.concat([P,A],ignore_index=True)
 P["target"]=pd.PeriodIndex(year=P.Date_Year,month=P.Date_Month,freq="M")
 available=set(f.split("=")[1] for f in os.listdir(FORECAST_DIR + "dhw"))
 
@@ -59,11 +70,21 @@ if mode=="panel":
 	out.to_csv(OUT_DIR + "bleach_validation/survey_forecast_dhw.csv",index=False)
 else:
 	#Survey table and member-level forecast DHW separately (long)
-	P.drop(columns=["init","target"]).to_csv(OUT_DIR + "bleach_validation/surveys_allpop.csv",index=False)
-	F.to_parquet(OUT_DIR + "bleach_validation/survey_forecast_dhw_allpop.parquet",index=False)
+	tag="allpop" if mode=="allpop" else "v2"
+	P.drop(columns=["init","target"]).to_csv(OUT_DIR + "bleach_validation/surveys_" + tag + ".csv",index=False)
+	F.to_parquet(OUT_DIR + "bleach_validation/survey_forecast_dhw_" + tag + ".parquet",index=False)
 	out=F
+	if mode=="v2":
+		#Climatological reference DHW: calendar-month mean of the observed monthly DHW 1985-2024 at the forecast location
+		yr=pd.DatetimeIndex(O.month.values).year
+		Oc=O.isel(month=np.flatnonzero((yr>=1985)&(yr<=2024))).load()
+		clim=Oc.groupby("month.month").mean()
+		ok=P.coord_id.isin(clim.coord_id.values)
+		cd=np.full(len(P),np.nan)
+		cd[ok.values]=clim.values[P.Date_Month[ok].values-1,clim.get_index("coord_id").get_indexer(P.coord_id[ok])]
+		pd.DataFrame(dict(survey=P.survey,clim_dhw=cd)).to_csv(OUT_DIR + "bleach_validation/survey_clim_dhw_v2.csv",index=False)
 print("Surveys: " + str(len(P)) + ", with forecast at all leads: " +
-	str(int((out.dropna(subset=["dhw" if mode=="allpop" else "fc_mean"]).groupby("survey").lead_month.nunique()==7).sum())))
+	str(int((out.dropna(subset=["fc_mean" if mode=="panel" else "dhw"]).groupby("survey").lead_month.nunique()==7).sum())))
 dcol="dhw" if mode=="panel" else "DHW"
 if dcol in P:
 	print("Correlation database DHW vs observed DHW at forecast cell: " + str(round(P[[dcol,"obs_cell"]].corr().iloc[0,1],3)))

@@ -168,6 +168,12 @@ Base the choice on 2a, 2b and the year-blocked CV RMSE already in `07`.
 - `model_outputs/` is written under a baseline tag;
 - impact curves and data tables are regenerated.
 
+**Checkpoint 2 decisions (2026-10-29, user):** main specification `v2_mixed` = new baseline (Coracle + GBR transects,
+RHIS, aerial); regional models: GBR sigmoid; Caribbean, Coral Triangle, East Africa, SW Pacific, Red Sea linear (DHW
+only); global sigmoid as the fallback for regions without enough data (Eastern Indo-Pacific, Other). Sensitivity
+`v2_linear` = linear DHW-only in all regions, global linear DHW-only fallback. Comparison variant `coracle_v1` = current
+global linear + DHW:|lat| on the Coracle panel (existing outputs, unchanged).
+
 ## Stage 3: hindcast evaluation with the new baseline
 
 Steps:
@@ -182,6 +188,18 @@ Steps:
   - Intervals: year bootstrap.
   - Also per region.
 - **Supporting figures:** regenerate 28 (R², coefficient by lead), 33 d/e and 42 (survey table).
+
+**Implementation (Stage 3)**
+1. HPC `26_survey_forecast_dhw.py v2`: validation surveys = Coracle Population surveys (allpop, same survey ids) + new
+   GBR surveys (gbr_external 04, ids appended) -> `surveys_v2.csv`, `survey_forecast_dhw_v2.parquet` (members 0-24,
+   leads 1-7), `survey_clim_dhw_v2.csv` (site x calendar-month mean observed DHW 1985-2024; was ad hoc before).
+2. Local `53_impact_models_v2.R`: both specs, full fit + leave-one-year-out refit per survey year, parameters and
+   covariances -> `model_outputs/<spec>/`; fixed effects for P3.
+3. `impact.py`: one function for heat-driven bleaching f(DHW) - f(0) per spec and region (linear / sigmoid / v1 lat),
+   parameter draws; region -> model: Coral_Triangle_S/NE -> Coral Triangle model, Eastern_Indo_Pacific / Other ->
+   global; surveys by forecast-location region (location_regions.csv).
+4. Hindcast scripts (31 loyo, 41, 43/44, 47, 40) take a spec argument; outputs to `model_outputs/<spec>/` and
+   `figs/hindcast_validation/<spec>/`; coracle_v1 paths unchanged.
 
 Watch:
 - Aerial-heavy years (2016: 814, 2020: 894, 1998, 2002) dominate the survey counts. The year bootstrap handles the uncertainty, but report how much the GBR drives pooled scores (all vs non-GBR).
