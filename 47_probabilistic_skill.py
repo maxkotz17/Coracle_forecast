@@ -11,6 +11,13 @@ OUT="model_outputs/" + (SPEC + "/" if SPEC else "")
 FIG="figs/hindcast_validation/" + (SPEC + "/" if SPEC else "")
 os.makedirs(FIG,exist_ok=True)
 VTAG="v2" if SPEC else "allpop"
+#Optional argument "t20" (after the spec): bleaching threshold 20% instead of 10%; outputs in <spec>/t20/ subfolders
+T20="t20" in sys.argv[2:]
+if T20:
+	OUT+="t20/"
+	FIG+="t20/"
+	os.makedirs(OUT,exist_ok=True)
+	os.makedirs(FIG,exist_ok=True)
 from coracle_utils import hindcast_only
 import matplotlib
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
@@ -117,7 +124,7 @@ print(Qd[(Qd.source=="fc")&Qd.lead.isin([1,4,7])&Qd.metric.isin(["roc","bss","bs
 
 #### Bleaching >= 10% (survey sample, member DHW and realisations identical to 41/44) ####
 N_REAL=1000
-thr=10
+thr=20 if T20 else 10
 D="data/bleach_validation/"
 S=pd.read_csv(D + "surveys_" + VTAG + ".csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw" + ("_v2" if SPEC else "") + ".csv"),on="survey")
 F=pd.read_parquet(D + "survey_forecast_dhw_" + VTAG + ".parquet")

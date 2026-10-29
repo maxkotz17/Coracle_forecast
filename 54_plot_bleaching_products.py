@@ -26,14 +26,16 @@ apply_figstyle()
 #Columns ROC | BSS | SEDI | H | F | FAR | bias (as 40/47); rows all / El Nino / non-El Nino surveys; lead 0 = observed
 #DHW; ROC: dashed = climatological reference (lead -1).
 #Outputs: figs/hindcast_validation/<spec>/bleaching_products.png, tables/bleaching_products_<spec>.{tex,pdf,jpg}
-#Usage: python 54_plot_bleaching_products.py <spec>. Run locally after 41, 44 and 47 <spec>.
+#Usage: python 54_plot_bleaching_products.py <spec> [regions] [ci] [t20] (t20: bleaching >= 20%, from 41/47/56 <spec> t20). Run locally after 41, 44 and 47 <spec>.
 
 SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
 REG="regions" in sys.argv[2:]
 CI="ci" in sys.argv[2:]
 SUF=("_regions" if REG else "") + ("_ci" if CI else "")
-OUT="model_outputs/" + SPEC + "/"
-FIG="figs/hindcast_validation/" + SPEC + "/"
+T20="t20" in sys.argv[2:]
+THR=20 if T20 else 10
+OUT="model_outputs/" + SPEC + "/" + ("t20/" if T20 else "")
+FIG="figs/hindcast_validation/" + SPEC + "/" + ("t20/" if T20 else "")
 Q=pd.read_csv(OUT + "probabilistic_bleaching.csv")
 A=pd.read_csv(OUT + "bleaching_agreement_scores.csv")
 AR=pd.read_csv(OUT + "bleaching_agreement_scores_by_region.csv").rename(columns={"group":"stratum"})
@@ -65,7 +67,7 @@ def series(prod,metric,stratum):
 	return d[d.stratum==stratum].set_index("lead")[["value","lo","hi"]].sort_index()
 
 strata=[("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño"),("GBR","Great Barrier Reef"),("Caribbean","Caribbean"),("Coral_Triangle","Coral Triangle"),("Other regions","Other regions")] if REG else [("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
-ylims={"roc":(0.5,1),"bss":(-0.4,0.6),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
+ylims={"roc":(0.5,1),"bss":(-0.6,0.6),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
 fig,axs=plt.subplots(len(strata),7,figsize=(WIDTH,1.55*len(strata)),sharex=True)
 L=np.arange(0,8)
 for r,(st,stl) in enumerate(strata):
@@ -88,7 +90,7 @@ for r,(st,stl) in enumerate(strata):
 			else:
 				sig=np.ones(len(L),bool)
 			ax.scatter(L+dx,d.value,s=6,color=c_,zorder=3,facecolors=np.where(sig,c_,"white"),linewidths=0.7)
-		if not REG:
+		if not REG and not T20:
 			v=series("V1",m,st).reindex(L)
 			ax.plot(L,v.value,":",color="0.4",lw=0.9)
 		if m=="roc":
@@ -105,11 +107,11 @@ for r,(st,stl) in enumerate(strata):
 		if r==len(strata)-1:
 			ax.set_xlabel("Lead (months)",fontsize=6.5)
 		if c==0:
-			ax.set_ylabel(stl + "\nn = " + format(NOBS[st][0],",") + " (" + format(NOBS[st][1],",") + " ≥ 10%)",fontsize=6)
+			ax.set_ylabel(stl + "\nn = " + format(NOBS[st][0],",") + " (" + format(NOBS[st][1],",") + " ≥ " + str(THR) + "%)",fontsize=6)
 for i in range(len(strata)):
 	axs[i,0].text(-0.55,1.04,"abcdefgh"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-h=[Line2D([],[],color=pcol["prob"],marker="o",ms=3,lw=0.9)]+[Line2D([],[],color=pcol[p],marker="o",ms=3,lw=0.9) for p in prods]+([] if REG else [Line2D([],[],color="0.4",ls=":",lw=0.9)])
-fig.legend(h,["Forecast probability (both products)"]+list(prods.values())+([] if REG else ["Coracle v1, 50% agreement"]),loc="upper center",ncol=4,frameon=False,fontsize=6.5)
+h=[Line2D([],[],color=pcol["prob"],marker="o",ms=3,lw=0.9)]+[Line2D([],[],color=pcol[p],marker="o",ms=3,lw=0.9) for p in prods]+([] if REG or T20 else [Line2D([],[],color="0.4",ls=":",lw=0.9)])
+fig.legend(h,["Forecast probability (both products)"]+list(prods.values())+([] if REG or T20 else ["Coracle v1, 50% agreement"]),loc="upper center",ncol=4,frameon=False,fontsize=6.5)
 fig.tight_layout(rect=(0,0,1,1-0.25/len(strata)),h_pad=0.4,w_pad=0.3)
 os.makedirs(FIG,exist_ok=True)
 fig.savefig(FIG + "bleaching_products" + SUF + ".png",dpi=300)
@@ -119,7 +121,7 @@ print("Saved " + FIG + "bleaching_products" + SUF + ".png")
 f=lambda v:"" if pd.isna(v) else format(v,".2f").replace("-","$-$")
 body=[]
 for st,stl in (strata if REG else strata[:1]):
-	for p,pl in list(prods.items())+([] if REG else [("V1","Coracle v1, 50\\%")]):
+	for p,pl in list(prods.items())+([] if REG or T20 else [("V1","Coracle v1, 50\\%")]):
 		for m,ml in cols:
 			if p=="P2" and m in ["roc","bss"]:
 				continue
@@ -129,9 +131,9 @@ for st,stl in (strata if REG else strata[:1]):
 				cells.append(f(d.value.get(l)) + " (" + f(d.lo.get(l)) + "--" + f(d.hi.get(l)) + ")" if l in d.index else "")
 			body.append(" & ".join(cells) + " \\\\")
 		body.append("\\hline")
-caption=("Hindcast skill of the bleaching ($\\geq$ 10\\%) forecast products, specification " + SPEC.replace("_","\\_") +
+caption=("Hindcast skill of the bleaching ($\\geq$ " + str(THR) + "\\%) forecast products, specification " + SPEC.replace("_","\\_") +
 	" (leave-one-year-out impact models; 1000 realisations = hindcast member $\\times$ parameter draw), all validation "
-	"surveys" + (" and per region (Coral Triangle = S + NE; all years)" if REG else "") + ". 50\\% agreement: $\\geq$ 50\\% of realisations predict $\\geq$ 10\\% heat-driven bleaching (zero-DHW "
+	"surveys" + (" and per region (Coral Triangle = S + NE; all years)" if REG else "") + ". 50\\% agreement: $\\geq$ 50\\% of realisations predict $\\geq$ " + str(THR) + "\\% heat-driven bleaching (zero-DHW "
 	"baseline); tuned k (regional): agreement level tuned per lead and region (Great Barrier Reef, Caribbean, Coral Triangle, other regions pooled) to frequency bias 1 (leave-one-year-out). ROC area and Brier skill score (against the leave-one-year-out base rate) "
 	"refer to the realisation fraction (shared by the first two products). Coracle v1: global model with latitude "
 	"interaction, Coracle surveys only. Lead 0: observed DHW. 95\\% intervals from resampling survey years.")
@@ -154,7 +156,7 @@ Product & Metric & Lead 0 (observed) & Lead 1 & Lead 4 & Lead 7 \\
 \end{document}
 """
 os.makedirs("tables",exist_ok=True)
-name="tables/bleaching_products_" + SPEC + SUF
+name="tables/bleaching_products_" + SPEC + SUF + ("_t20" if T20 else "")
 open(name + ".tex","w").write(tex)
 subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
 subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)

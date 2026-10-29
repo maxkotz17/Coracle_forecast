@@ -15,10 +15,10 @@ from skillplots import leads,yesno_metrics
 #k per tuning group, lead and held-out year). Strata as 54: all / El Nino / non-El Nino surveys and GBR, Caribbean,
 #Coral Triangle (S + NE), other regions. 1000 shuffles.
 #Output: model_outputs/<spec>/shuffle_significance.csv (stratum, lead, metric, value, null_p975, p_value, significant).
-#Usage: python 56_shuffle_significance.py <spec> (after 41 and 47 <spec>).
+#Usage: python 56_shuffle_significance.py <spec> [t20] (after 41 and 47 <spec> [t20]; t20: bleaching >= 20%).
 
 SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
-OUT="model_outputs/" + SPEC + "/"
+OUT="model_outputs/" + SPEC + "/" + ("t20/" if "t20" in sys.argv[2:] else "")
 NSH=1000
 rng=np.random.default_rng(7)
 P=pd.read_parquet(OUT + "survey_prob.parquet")

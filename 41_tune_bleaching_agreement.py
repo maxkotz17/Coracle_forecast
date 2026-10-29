@@ -10,6 +10,13 @@ OUT="model_outputs/" + (SPEC + "/" if SPEC else "")
 FIG="figs/hindcast_validation/" + (SPEC + "/" if SPEC else "")
 os.makedirs(FIG,exist_ok=True)
 VTAG="v2" if SPEC else "allpop"
+#Optional argument "t20" (after the spec): bleaching threshold 20% instead of 10%; outputs in <spec>/t20/ subfolders
+T20="t20" in sys.argv[2:]
+if T20:
+	OUT+="t20/"
+	FIG+="t20/"
+	os.makedirs(OUT,exist_ok=True)
+	os.makedirs(FIG,exist_ok=True)
 import matplotlib
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
@@ -36,7 +43,7 @@ apply_figstyle()
 #Run locally.
 
 N_REAL=1000
-thr=10
+thr=20 if T20 else 10
 nboot=500
 rng=np.random.default_rng(1)
 D="data/bleach_validation/"
