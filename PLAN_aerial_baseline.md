@@ -107,12 +107,29 @@ Sensitivities:
 
 Question to answer: is the interaction a cross-region contrast (low-latitude regions bleaching more per DHW)? If so, the GBR aerial data (steep slope at 14–24°) may cancel it rather than reveal it as spurious. Or does it also hold within regions?
 
+**2a results (18/19; `figs/latitude_interaction.png`, `tables/table_latitude_interaction.jpg`)**
+- Coracle: DHW:|lat| = -0.130 (0.045), robust to dropping any region (-0.11 to -0.15) and to region-balanced weights (-0.151).
+- New baseline: 0.004 (0.110); without the GBR -0.133 (0.043); region-balanced weights -0.172 (0.059). The interaction
+  vanishes only because the GBR (36% of surveys, steep slope at 10-24 deg) dominates the fit.
+- Within regions the interaction is not negative: Coral Triangle +0.91 (0.27), GBR +0.34 (0.17; aerial only +0.34,
+  in-water +0.38), Caribbean +0.22 (0.14), others ~0 (East Africa -0.07, Red Sea -0.07, SW Pacific -0.05). Ecoregions:
+  noisy, mostly positive or n.s. -> the global interaction is a cross-region contrast in sensitivity, not a within-region
+  latitude gradient. Aerial sensitivities (calibrated %, reefs <= 10 km) change nothing.
+
 **2b. Non-parametric binned FE models per region/ecoregion (Coracle Fig. 1 style)**
 - Coracle 08 spec: `i(DHW_bin) [+ i(DHW_bin, abs_lat)] | Site + Year`, bins 0.5-wide to 6, then 6–8 and ≥ 8, Conley 200 km.
 - Per region, use coarser bins where sparse: e.g. 0–1, 1–2, 2–4, 4–6, 6–8, ≥ 8, merging bins with < ~30 obs.
 - Add Ecoregion^Month where the region has several ecoregions.
 - Figure: binned coefficients ± 95% CI with the linear fit overlaid, one panel per region, plus global with and without aerial.
 - The GBR is shown for in-water only vs + aerial.
+
+**2b results (20/21; `figs/binned_models.png`, `tables/table_binned_models.jpg`)**
+- Response roughly linear above ~2-4 DHW, flat below (bins 1-2 and 2-4 near 0 in most regions; linear fits anchored at
+  the reference bin overstate bleaching at 2-4 DHW): threshold-like onset, then ~linear.
+- GBR: in-water bins (Coracle + transects + RHIS) and the new baseline agree within CIs at 4-8 DHW (20.6 / 28.8 vs
+  24.5 / 37.3); aerial mainly adds precision and the >= 8 bin (51 vs 27, in-water CI 4-50).
+- Flat in SW Pacific, Red Sea, Other; Caribbean shallow (8 at 4-8, 28 at >= 8); Coral Triangle and East Africa steeper.
+- Global: Coracle 17 at >= 8 DHW vs new baseline 42.
 
 **2c. Choose the model specification**
 Options:

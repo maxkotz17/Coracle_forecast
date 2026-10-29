@@ -26,6 +26,10 @@ Coracle data. Nothing here changes the main pipeline.
 | `15_aerial_vs_inwater.py` | Plan Stage 1c: aerial scores vs in-water surveys on the same reef / within 5 km → `data/aerial_inwater_pairs.csv`, `figs/aerial_vs_inwater.png`. |
 | `16_tables_aerial_diagnostics.py` | LaTeX/JPG tables of 13-15 → `tables/table_aerial_footprint.jpg`, `tables/table_aerial_vs_inwater.jpg`. |
 | `17_plot_aerial_vs_inwater_scatter.py` | In-water vs aerial % per aerial score with the 1:1 line and category bands → `figs/aerial_vs_inwater_scatter.png`. |
+| `18_latitude_interaction.R` | Plan Stage 2a: DHW x abs_lat in global samples (with/without GBR, region-balanced, leave-one-region-out), regions, ecoregions, aerial sensitivities → `data/model_outputs/latitude_interaction.csv`. |
+| `19_plot_latitude_interaction.py` | Forest plot and table of 18 → `figs/latitude_interaction.png`, `tables/table_latitude_interaction.jpg`. |
+| `20_binned_models.R` | Plan Stage 2b: binned FE models (Coracle 08 style) per region and GBR data step, plus linear fits on the same surveys → `data/model_outputs/binned_{models,linear}.csv`. |
+| `21_plot_binned_models.py` | Figure and table of 20 → `figs/binned_models.png`, `tables/table_binned_models.jpg`. |
 
 Python: pandas, numpy, scipy, geopandas (shapefiles), openpyxl and requests; versions used in `requirements.txt` (pandas
 >= 2.2 is needed). R 4.1.2 with fixest 0.14.2 and dplyr 1.2.1 for 06. `09_record_checksums.py` writes the SHA-256 of
