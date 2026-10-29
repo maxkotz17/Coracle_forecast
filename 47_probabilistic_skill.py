@@ -153,13 +153,19 @@ if SPEC:
 	pred_real=lambda dhw:IM.bleach(np.broadcast_to(dhw,(len(S),N_REAL)),models,years=S.Date_Year.values,eps=eps_m)
 	pred_central=lambda dhw:IM.bleach(dhw,models,years=S.Date_Year.values)
 member_idx=np.arange(N_REAL)%nmem
-prob={}
-for l in [-1,0]+list(leads):
-	dhw=DHW[l][:,member_idx] if l>0 else DHW[l]
-	prob[l]=(pred_real(dhw)>=thr).mean(1)
-#ROC score: p, except the climatological reference (continuous heat-driven score from climatological DHW, as Fig. 1d)
-rocscore=dict(prob)
-rocscore[-1]=pred_central(S.clim_dhw.values)
+#Baselines: zero (products 1 and 2) and, with a spec, the ecoregion fixed-effect baseline of 44 (product 3)
+BASELINES={"Zero":np.zeros(len(S))}
+if SPEC and os.path.exists(OUT + "survey_baselines.csv"):
+	BASELINES["Ecoregion"]=S.survey.map(pd.read_csv(OUT + "survey_baselines.csv").set_index("survey").B_eco).values
+def make_prob(Bv):
+	prob={}
+	for l in [-1,0]+list(leads):
+		dhw=DHW[l][:,member_idx] if l>0 else DHW[l]
+		prob[l]=(pred_real(dhw)+Bv[:,None]>=thr).mean(1)
+	#ROC score: p, except the climatological reference (continuous heat-driven score from climatological DHW, as Fig. 1d)
+	rocscore=dict(prob)
+	rocscore[-1]=pred_central(S.clim_dhw.values)+Bv
+	return prob,rocscore
 
 #Leave-one-year-out climatological base rate per stratum (reference forecast for the Brier skill score)
 years=S.Date_Year.values
@@ -184,37 +190,43 @@ def year_sums(v,m):
 	return np.bincount(year_idx[m],weights=v[m],minlength=len(uyears))
 
 rows,rel=[],[]
-for k,m in smask.items():
-	yy=y[m]
-	wsurv=lambda i:Wy[i][year_idx[m]]
-	roc_clim_b=np.array([auc_w(rocscore[-1][m],yy,wsurv(i)) for i in range(nboot)])
-	bs_ref=year_sums((y-base[k])**2,m)
-	for l in [-1,0]+list(leads):
-		p=prob[l]
-		#Per-year sums: Brier, expected contingency counts (pooled members) and the 50% rule
-		C=np.stack([year_sums((y-p)**2,m),year_sums(y*p,m),year_sums(y*(1-p),m),year_sums((1-y)*p,m),year_sums((1-y)*(1-p),m),
-			year_sums(y*(p>=0.5),m),year_sums(y*(p<0.5),m),year_sums((1-y)*(p>=0.5),m),year_sums((1-y)*(p<0.5),m),
-			year_sums(np.ones(len(S)),m),bs_ref],axis=1)
-		def from_counts(c):
-			tot=c[...,9]
-			out=dict(brier=c[...,0]/tot,bss=1-c[...,0]/c[...,10],base_rate=(c[...,1]+c[...,2])/tot)
-			out.update({"pooled_" + kk:v for kk,v in yesno_metrics(c[...,1],c[...,2],c[...,3],c[...,4]).items()
-				if kk in KEYS})
-			out.update({"rule50_" + kk:v for kk,v in yesno_metrics(c[...,5],c[...,6],c[...,7],c[...,8]).items()
-				if kk in KEYS})
-			return out
-		pt,bt=from_counts(C.sum(0)),from_counts(Wy@C)
-		pt["roc"]=auc_w(rocscore[l][m],yy,np.ones(m.sum()))
-		bt["roc"]=np.array([auc_w(rocscore[l][m],yy,wsurv(i)) for i in range(nboot)])
-		pt["roc_minus_clim"],bt["roc_minus_clim"]=pt["roc"]-auc_w(rocscore[-1][m],yy,np.ones(m.sum())),bt["roc"]-roc_clim_b
-		for kk,v in pt.items():
-			rows.append(dict(lead=l,stratum=k,metric=kk,value=float(v),lo=np.nanquantile(bt[kk],0.025),hi=np.nanquantile(bt[kk],0.975)))
-		if l in [0,1,4,7] and k in ["All","El Nino"]:
-			rel.append(reliability(yy.astype(float),(~yy).astype(float),p[m]).assign(lead=l,stratum=k))
+for bname,Bv in BASELINES.items():
+	prob,rocscore=make_prob(Bv)
+	for k,m in smask.items():
+		yy=y[m]
+		wsurv=lambda i:Wy[i][year_idx[m]]
+		roc_clim_b=np.array([auc_w(rocscore[-1][m],yy,wsurv(i)) for i in range(nboot)])
+		bs_ref=year_sums((y-base[k])**2,m)
+		for l in [-1,0]+list(leads):
+			p=prob[l]
+			#Per-year sums: Brier, expected contingency counts (pooled members) and the 50% rule
+			C=np.stack([year_sums((y-p)**2,m),year_sums(y*p,m),year_sums(y*(1-p),m),year_sums((1-y)*p,m),year_sums((1-y)*(1-p),m),
+				year_sums(y*(p>=0.5),m),year_sums(y*(p<0.5),m),year_sums((1-y)*(p>=0.5),m),year_sums((1-y)*(p<0.5),m),
+				year_sums(np.ones(len(S)),m),bs_ref],axis=1)
+			def from_counts(c):
+				tot=c[...,9]
+				out=dict(brier=c[...,0]/tot,bss=1-c[...,0]/c[...,10],base_rate=(c[...,1]+c[...,2])/tot)
+				out.update({"pooled_" + kk:v for kk,v in yesno_metrics(c[...,1],c[...,2],c[...,3],c[...,4]).items()
+					if kk in KEYS})
+				out.update({"rule50_" + kk:v for kk,v in yesno_metrics(c[...,5],c[...,6],c[...,7],c[...,8]).items()
+					if kk in KEYS})
+				return out
+			pt,bt=from_counts(C.sum(0)),from_counts(Wy@C)
+			pt["roc"]=auc_w(rocscore[l][m],yy,np.ones(m.sum()))
+			bt["roc"]=np.array([auc_w(rocscore[l][m],yy,wsurv(i)) for i in range(nboot)])
+			pt["roc_minus_clim"],bt["roc_minus_clim"]=pt["roc"]-auc_w(rocscore[-1][m],yy,np.ones(m.sum())),bt["roc"]-roc_clim_b
+			for kk,v in pt.items():
+				rows.append(dict(**({"baseline":bname} if SPEC else {}),lead=l,stratum=k,metric=kk,value=float(v),lo=np.nanquantile(bt[kk],0.025),hi=np.nanquantile(bt[kk],0.975)))
+			if l in [0,1,4,7] and k in ["All","El Nino"]:
+				rel.append(reliability(yy.astype(float),(~yy).astype(float),p[m]).assign(lead=l,stratum=k,**({"baseline":bname} if SPEC else {})))
 Qb=pd.DataFrame(rows)
 Qb.to_csv(OUT + "probabilistic_bleaching.csv",index=False)
 Rb=pd.concat(rel,ignore_index=True)
 Rb.to_csv(OUT + "probabilistic_bleaching_reliability.csv",index=False)
+if SPEC:
+	#Figures of this script: zero baseline (the ecoregion baseline is plotted by 54)
+	Qb=Qb[Qb.baseline=="Zero"]
+	Rb=Rb[Rb.baseline=="Zero"]
 print("Bleaching >= 10%")
 print(Qb[Qb.lead.isin([-1,0,1,4,7])&Qb.stratum.isin(strata)&Qb.metric.isin(["roc","bss","pooled_hit_rate","pooled_false_alarm_rate","pooled_freq_bias",
 	"pooled_sedi","rule50_sedi"])].pivot_table(index=["metric","stratum"],columns="lead",values="value").round(3).to_string())
