@@ -11,10 +11,8 @@ from matplotlib.lines import Line2D
 #Plan Stage 2b outputs from 20 (data/model_outputs/binned_models.csv, binned_linear.csv):
 # figs/binned_models.png: binned FE coefficients (relative to the lowest bin, at the bin's mean DHW, 95% CI; horizontal
 #   bar = bin extent) and the linear DHW-only fit on the same surveys (dashed: slope x (DHW - mean DHW of the reference
-#   bin)), per sample: global and GBR for Coracle (grey), GBR in-water (Coracle + transects + RHIS; orange) and the new
-#   baseline (colour); other regions new baseline only (= Coracle up to 16 Coral Sea transect surveys). Below each panel:
-#   histogram of the DHW of the surveys used (0.5-DHW steps, log scale; filled = new baseline, lines = Coracle /
-#   in-water), dotted = bin edges
+#   bin)), per sample: global and GBR for Coracle (grey) and the new baseline (colour); other regions new baseline only (= Coracle up to 16 Coral Sea transect surveys). Below each panel:
+#   histogram of the DHW of the surveys used (0.5-DHW steps, log scale; filled = new baseline, line = Coracle), dotted = bin edges
 # tables/table_binned_models.{tex,pdf,jpg}
 #Run from inside gbr_external/ after 20.
 
@@ -31,11 +29,11 @@ labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triang
 colors={"Global":"k","Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","East_Africa":"#1baf7a","GBR":"#e87ba4","SW_Pacific":"#6250d6",
 	"Red_Sea":"#c0392b","Other":"0.45"}
 scol={"Coracle":"0.6","In-water":"#eda100"}
-off={"Coracle":-0.25,"In-water":0.0,"New baseline":0.25}
+off={"Coracle":-0.2,"New baseline":0.2}
 x=np.linspace(0,12,50)
 
 H=pd.read_csv("data/model_outputs/binned_dhw.csv")
-slab={"Coracle":"Coracle","In-water":"In-water (Coracle + transects + RHIS)","New baseline":"New baseline (+ aerial)"}
+slab={"Coracle":"Coracle","New baseline":"New baseline"}
 fig=plt.figure(figsize=(WIDTH,5.4))
 gs=fig.add_gridspec(5,4,height_ratios=[3,1,0.55,3,1],hspace=0.12,wspace=0.3)
 hb=np.arange(0,12.5,0.5)
@@ -45,7 +43,7 @@ for k,reg in enumerate(order):
 	ax=fig.add_subplot(gs[row,k%4])
 	hx=fig.add_subplot(gs[row+1,k%4],sharex=ax)
 	axs.append(ax)
-	samples=[s_ for s_ in ["Coracle","In-water","New baseline"] if len(B[(B.region==reg)&(B["sample"]==s_)])]
+	samples=[s_ for s_ in ["Coracle","New baseline"] if len(B[(B.region==reg)&(B["sample"]==s_)])]
 	for s_ in samples:
 		d=B[(B.region==reg)&(B["sample"]==s_)]
 		c=colors[reg] if s_=="New baseline" else scol[s_]
@@ -95,7 +93,7 @@ os.makedirs("tables",exist_ok=True)
 f=lambda v,d=1:format(v,"." + str(d) + "f").replace("-","$-$")
 body=[]
 for reg in order:
-	for s in ["Coracle","In-water","New baseline"]:
+	for s in ["Coracle","New baseline"]:
 		d=B[(B.region==reg)&(B["sample"]==s)]
 		if not len(d):
 			continue
@@ -104,8 +102,8 @@ for reg in order:
 		bins="; ".join(binlab(r) + ": " + f(r.estimate) + " (" + f(r.se) + ")" for r in d.iloc[1:].itertuples())
 		body.append(" & ".join([labels[reg],s,format(int(l.n_used),","),binlab(d.iloc[0]),bins,f(l.slope,2) + " (" + f(l.se,2) + ")"]) + " \\\\")
 caption=("Binned fixed-effects bleaching models (Coracle 08 specification without latitude interaction): DHW bin dummies "
-	"$|$ site + year + ecoregion $\\times$ month fixed effects, per region (the Great Barrier Reef per data step: Coracle; "
-	"in-water = Coracle + transects + RHIS; new baseline = + aerial surveys). Bins 0--1, 1--2, 2--4, 4--6, 6--8, $\\geq$ 8 "
+	"$|$ site + year + ecoregion $\\times$ month fixed effects, per region (global and Great Barrier Reef: Coracle and "
+	"the new baseline = Coracle + GBR transects, RHIS and aerial surveys). Bins 0--1, 1--2, 2--4, 4--6, 6--8, $\\geq$ 8 "
 	"DHW; a bin with fewer than 30 surveys is merged into the bin below. Bin coefficients: \\% bleached relative to the "
 	"reference bin, standard errors in brackets (Conley 200 km; Great Barrier Reef clustered by survey year). Linear: DHW "
 	"slope of the linear model on the same surveys. Eastern Indo-Pacific: no estimable bins.")

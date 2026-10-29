@@ -2,7 +2,7 @@
 ### Non-parametric binned fixed-effects models (as Coracle 08_FE_binned_DHW_model.R): DHW bin dummies replace the linear
 ### DHW term, with 06's fixed effects (Site_ID + Date_Year + Ecoregion_Name^Date_Month), per sample:
 ###   global (Coracle, new baseline), each region of 06 (new baseline; the non-GBR regions are identical in Coracle up to
-###   16 Coral Sea transect surveys), and the GBR per data step (Coracle only, + transects + RHIS, + aerial)
+###   16 Coral Sea transect surveys), and the GBR for Coracle only and the new baseline
 ### Bins 0-1 (reference), 1-2, 2-4, 4-6, 6-8, >= 8 DHW; a bin with < 30 surveys is merged into the bin below. No latitude
 ### interaction (within-region slopes, 18); the global sample is also fitted with bin x |lat| as Coracle 08 (coefficients
 ### stored; not plotted). For comparison the linear DHW-only model on the same surveys: prediction relative to the
@@ -119,7 +119,6 @@ for (reg in setdiff(sort(unique(base$region)), "GBR"))
   tryCatch(fit(base %>% filter(region == reg), "New baseline", reg), error = function(e) cat("skipped", reg, "(no estimable bins)\n"))
 gbr <- base %>% filter(region == "GBR")
 fit(gbr %>% filter(survey_source == "Coracle"), "Coracle", "GBR")
-fit(gbr %>% filter(survey_source != "aerial"), "In-water", "GBR")
 fit(gbr, "New baseline", "GBR")
 write.csv(bind_rows(bins_out), paste0(out_dir, "binned_models.csv"), row.names = FALSE)
 write.csv(bind_rows(lin_out), paste0(out_dir, "binned_linear.csv"), row.names = FALSE)
