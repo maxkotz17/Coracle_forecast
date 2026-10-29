@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 #in the same month (the same record) are dropped. Each aerial score is compared with the mean of its in-water partners.
 #Partners are also split by in-water depth (column depth: all / <= 6 m / > 6 m).
 #Outputs: data/aerial_inwater_pairs.csv, tables printed, figs/aerial_vs_inwater.png (rows: in-water depth all / <= 6 m /
-#> 6 m; columns: same reef / within 5 km). Run from inside gbr_external/.
+#> 6 m; columns: same reef / within 5 km; red: median and interquartile range of the in-water values). Run from inside gbr_external/.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")
@@ -106,7 +106,7 @@ for r,dep in enumerate(deps):
 			ax.plot([c-0.4,c+0.4],[MID[c]]*2,color="k",lw=1)
 			if len(v):
 				ax.scatter(c+np.random.default_rng(c).uniform(-0.25,0.25,len(v)),v,s=4,color="#2a78d6",alpha=0.5,lw=0)
-				ax.plot(c,v.median(),"D",color="#c0392b",ms=4)
+				ax.errorbar(c,v.median(),yerr=[[v.median()-v.quantile(0.25)],[v.quantile(0.75)-v.median()]],fmt="D",color="#c0392b",ms=4,lw=1,capsize=2,zorder=3)
 			ax.text(c,103,"n=" + str(len(v)),ha="center",fontsize=6)
 		ax.set_xticks(range(5))
 		ax.set_xticklabels(["<1","1-10","10-30","30-60",">60"])
