@@ -16,7 +16,8 @@ import matplotlib.pyplot as plt
 #1 km) = "same reef"; looser alternative: within 5 km of the aerial position. Coracle rows with exactly the aerial %
 #in the same month (the same record) are dropped. Each aerial score is compared with the mean of its in-water partners.
 #Partners are also split by in-water depth (column depth: all / <= 6 m / > 6 m).
-#Outputs: data/aerial_inwater_pairs.csv, tables printed, figs/aerial_vs_inwater.png. Run from inside gbr_external/.
+#Outputs: data/aerial_inwater_pairs.csv, tables printed, figs/aerial_vs_inwater.png (rows: in-water depth all / <= 6 m /
+#> 6 m; columns: same reef / within 5 km). Run from inside gbr_external/.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")
@@ -92,25 +93,33 @@ for (dep,how),m in M.groupby(["depth","match"]):
 	print("by year:",m.groupby("year").apply(lambda d:f"n={len(d)} diff={np.mean(d.pct-d.inwater):.1f}").to_dict())
 	print("by in-water source:",R[(R.match==how)&(R.depth==dep)].groupby("ref").apply(lambda d:f"n={len(d)} diff={np.mean(d.pct-d.pct_w):.1f} rho={spearmanr(d.pct,d.pct_w).statistic:.2f}").to_dict())
 
-fig,axs=plt.subplots(1,2,figsize=(WIDTH*0.75,2.6),sharey=True)
-for ax,(how,m) in zip(axs,M[M.depth=="all"].groupby("match",sort=False)):
-	for c in range(5):
-		v=m.inwater[m["cat"]==c]
-		ax.add_patch(plt.Rectangle((c-0.4,RANGE[c][0]),0.8,RANGE[c][1]-RANGE[c][0],color="0.9",lw=0))
-		ax.plot([c-0.4,c+0.4],[MID[c]]*2,color="k",lw=1)
-		if len(v):
-			ax.scatter(c+np.random.default_rng(c).uniform(-0.25,0.25,len(v)),v,s=4,color="#2a78d6",alpha=0.5,lw=0)
-			ax.plot(c,v.median(),"D",color="#c0392b",ms=4)
-		ax.text(c,103,"n=" + str(len(v)),ha="center",fontsize=6)
-	ax.set_xticks(range(5))
-	ax.set_xticklabels(["<1","1-10","10-30","30-60",">60"])
-	ax.set_xlabel("Aerial category (% bleached)")
-	ax.set_title(how,fontsize=7)
-	ax.set_ylim(-3,108)
-	ax.spines[["top","right"]].set_visible(False)
-axs[0].set_ylabel("In-water bleaching (%)")
-for i,ax in enumerate(axs):
-	ax.text(-0.02,1.04,"ab"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+#Rows: in-water surveys of all depths / <= 6 m / > 6 m; columns: same reef / within 5 km
+deps={"all":"all depths","<= 6 m":"≤ 6 m","> 6 m":"> 6 m"}
+fig,axs=plt.subplots(3,2,figsize=(WIDTH*0.75,6.6),sharex=True,sharey=True)
+for r,dep in enumerate(deps):
+	for k,how in enumerate(["same reef","within 5 km"]):
+		ax=axs[r,k]
+		m=M[(M.depth==dep)&(M.match==how)]
+		for c in range(5):
+			v=m.inwater[m["cat"]==c]
+			ax.add_patch(plt.Rectangle((c-0.4,RANGE[c][0]),0.8,RANGE[c][1]-RANGE[c][0],color="0.9",lw=0))
+			ax.plot([c-0.4,c+0.4],[MID[c]]*2,color="k",lw=1)
+			if len(v):
+				ax.scatter(c+np.random.default_rng(c).uniform(-0.25,0.25,len(v)),v,s=4,color="#2a78d6",alpha=0.5,lw=0)
+				ax.plot(c,v.median(),"D",color="#c0392b",ms=4)
+			ax.text(c,103,"n=" + str(len(v)),ha="center",fontsize=6)
+		ax.set_xticks(range(5))
+		ax.set_xticklabels(["<1","1-10","10-30","30-60",">60"])
+		if r==2:
+			ax.set_xlabel("Aerial category (% bleached)")
+		if r==0:
+			ax.set_title(how,fontsize=7)
+		if k==0:
+			ax.set_ylabel("In-water bleaching (%)\n" + deps[dep])
+		ax.set_ylim(-3,108)
+		ax.spines[["top","right"]].set_visible(False)
+for i,ax in enumerate(axs.ravel()):
+	ax.text(-0.02,1.04,"abcdef"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 fig.tight_layout()
 os.makedirs("figs",exist_ok=True)
 fig.savefig("figs/aerial_vs_inwater.png",dpi=300)
