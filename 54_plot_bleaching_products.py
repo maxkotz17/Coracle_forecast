@@ -16,7 +16,8 @@ apply_figstyle()
 # P1 "50% agreement": >= 50% of realisations predict >= 10% heat-driven bleaching (zero-DHW baseline)    (47, Zero)
 # P2 "tuned k": >= k of realisations, k tuned per lead by LOYO to frequency bias 1                       (41)
 #(P3 "50% + fixed effects" (44, 47 Ecoregion) is no longer shown: user decision 2026-10-29)
-#Argument "regions": rows = all surveys, GBR, Caribbean, Coral Triangle (S + NE) instead of El Nino strata
+#Argument "regions": rows = all surveys, El Nino, non-El Nino, GBR, Caribbean, Coral Triangle (S + NE), other regions;
+#row labels give the number of surveys (and with >= 10% bleaching)
 #ROC area and Brier skill score (vs the LOYO base rate) are those of the realisation fraction p, so P1 and P2 share them.
 #Grey dotted: P1 of coracle_v1 (global model with latitude interaction, Coracle surveys only; 47 without spec).
 #Products shown (user decision 2026-10-29): 50% agreement and k tuned per region (41: GBR, Caribbean, Coral Triangle,
@@ -39,6 +40,13 @@ AR=pd.read_csv(OUT + "bleaching_agreement_scores_by_region.csv").rename(columns=
 A=pd.concat([A,AR[AR.stratum!="All"]],ignore_index=True)
 V1=pd.read_csv("model_outputs/probabilistic_bleaching.csv")
 SH=pd.read_csv(OUT + "shuffle_significance.csv").set_index(["stratum","lead","metric"])
+#Sample sizes per row (surveys, surveys with >= 10% bleaching)
+PS=pd.read_parquet(OUT + "survey_prob.parquet")
+_reg=PS.region.fillna("Other")
+_m={"All":np.ones(len(PS),bool),"El Nino":PS.elnino.values,"non-El Nino":~PS.elnino.values,"GBR":(_reg=="GBR").values,
+	"Caribbean":(_reg=="Caribbean").values,"Coral_Triangle":_reg.isin(["Coral_Triangle_S","Coral_Triangle_NE"]).values,
+	"Other regions":~_reg.isin(["Coral_Triangle_S","Coral_Triangle_NE","GBR","Caribbean"]).values}
+NOBS={k:(int(m.sum()),int(PS.y.values[m].sum())) for k,m in _m.items()}
 yn={"sedi":"SEDI","hit_rate":"Hit rate H","false_alarm_rate":"False alarm rate F","false_alarm_ratio":"False alarm ratio",
 	"freq_bias":"Frequency bias"}
 cols=[("roc","ROC area"),("bss","Brier skill score")]+list(yn.items())
@@ -56,7 +64,7 @@ def series(prod,metric,stratum):
 		d=Q[(Q.baseline==base)&(Q.metric==(metric if metric in ["roc","bss","roc_minus_clim"] else "rule50_" + metric))]
 	return d[d.stratum==stratum].set_index("lead")[["value","lo","hi"]].sort_index()
 
-strata=[("All","All surveys"),("GBR","Great Barrier Reef"),("Caribbean","Caribbean"),("Coral_Triangle","Coral Triangle"),("Other regions","Other regions")] if REG else [("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
+strata=[("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño"),("GBR","Great Barrier Reef"),("Caribbean","Caribbean"),("Coral_Triangle","Coral Triangle"),("Other regions","Other regions")] if REG else [("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
 ylims={"roc":(0.5,1),"bss":(-0.4,0.6),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
 fig,axs=plt.subplots(len(strata),7,figsize=(WIDTH,1.55*len(strata)),sharex=True)
 L=np.arange(0,8)
@@ -97,7 +105,7 @@ for r,(st,stl) in enumerate(strata):
 		if r==len(strata)-1:
 			ax.set_xlabel("Lead (months)",fontsize=6.5)
 		if c==0:
-			ax.set_ylabel(stl,fontsize=6.5)
+			ax.set_ylabel(stl + "\nn = " + format(NOBS[st][0],",") + " (" + format(NOBS[st][1],",") + " ≥ 10%)",fontsize=6)
 for i in range(len(strata)):
 	axs[i,0].text(-0.55,1.04,"abcdefgh"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h=[Line2D([],[],color=pcol["prob"],marker="o",ms=3,lw=0.9)]+[Line2D([],[],color=pcol[p],marker="o",ms=3,lw=0.9) for p in prods]+([] if REG else [Line2D([],[],color="0.4",ls=":",lw=0.9)])
