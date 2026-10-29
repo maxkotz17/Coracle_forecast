@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 #    mean |lat|, shading 95% CIs (Conley 200 km; GBR regional model clustered by survey year, see 06)
 # thin dotted lines: the same estimates from the Coracle panel only (= the original figure)
 # rugs: observed DHW of all surveys of the variant (black, every panel) and of the region's surveys (region colour, b-f)
-#Usage (from inside gbr_external/): python 07_plot_impact_curves.py [plus_transect | plus_transect_rhis]
+#Usage (from inside gbr_external/): python 07_plot_impact_curves.py [plus_transect | plus_transect_rhis | plus_transect_rhis_aerial]
 #Output: figs/impact_curves_regional_<variant>.png
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))

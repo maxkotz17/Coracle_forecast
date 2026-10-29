@@ -18,6 +18,7 @@ Coracle data. Nothing here changes the main pipeline.
 | `07_plot_impact_curves.py <variant>` | Version of `figs/impact_curves_regional.png` per variant, Coracle-only estimates dotted → `figs/impact_curves_regional_<variant>.png`. |
 | `08_summary_tables.py` | LaTeX → PDF/JPG summary tables: `tables/table_gbr_sources` (Coracle panel and every new source by measurement type: years, observations, sites, observations at new sites, ≥ 10% bleached, DHW median/range/% ≥ 4; needs `05_extract_obs_dhw.py all` on the HPC) and `tables/table_gbr_panel` (surveys in the 06 refits by model region, GBR regional slopes). |
 | `09_record_checksums.py` | SHA-256 of the derived data files (incl. the HPC DHW outputs) → `checksums.sha256` (tracked). |
+| `10_build_coracle_csv.py` | Coracle extravars CSV + new GBR surveys (core columns and DHW) → `data/Coracle_extravars_plus_GBR_transect_RHIS[_aerial].csv`. |
 
 Python: pandas, numpy, scipy, geopandas (shapefiles), openpyxl and requests; versions used in `requirements.txt` (pandas
 >= 2.2 is needed). R 4.1.2 with fixest 0.14.2 and dplyr 1.2.1 for 06. `09_record_checksums.py` writes the SHA-256 of
@@ -47,6 +48,14 @@ the derived data files (including the HPC-produced DHW files) to the tracked `ch
 - **One observation per site-month**: surveys of the same site in the same year-month (separate spots, habitats or
   depths, often the same day; they share DHW and all fixed effects) are averaged, as in the Coracle panel. This
   removes most former transect "repeats" (they were replicate habitats/depths in one month).
+- **Aerial reef scores (exploratory third survey type, 04)**: category -> % with the Eakin et al. 2026 mid-points;
+  treated as independent observations (only literal copies of Coracle records dropped; none); site = normalised GBRMPA
+  reef ID (new Site_IDs from 950000) even where positions differ between years; one observation per reef-month; reefs
+  with >= 2 site-months; 1998 scores without a month assigned March. 2020 excluded for now (`INCLUDE_AERIAL_2020`):
+  the data package has classes 0-5 while Hughes et al. 2021 describe 0-4. Variant `plus_transect_rhis_aerial` in 06/07.
+- **Coracle-format CSVs (10)**: `data/Coracle_extravars_plus_GBR_transect_RHIS[_aerial].csv` = Coracle's
+  `Final_Combined_Data_all_levels_01July2026_extravars.csv` plus the additions (core columns and DHW only; Source
+  GBR_transect / GBR_RHIS / GBR_aerial; Bleaching_Level Population).
 - **Standard errors**: Conley 200 km for the global and regional models; the GBR regional model is clustered by survey
   year in every variant (Conley is not positive definite for the GBR fits with the new data at 200-500 km, and the
   region has only 2 Coracle ecoregions).
