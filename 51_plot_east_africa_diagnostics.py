@@ -55,8 +55,8 @@ month_axis(ax)
 ax.set_ylabel("Attribution shift (°C)")
 #b
 ax=axs[0,1]
-w=X[X.lead_month.isin(win)].groupby(["coord_id","region"]).shift.mean().reset_index()
-data=[w.shift[w.region==r].values for r in regions]
+w=X[X.lead_month.isin(win)].groupby(["coord_id","region"])["shift"].mean().reset_index()
+data=[w["shift"][w.region==r].values for r in regions]
 bp=ax.boxplot(data,vert=True,widths=0.6,showfliers=False,patch_artist=True,medianprops=dict(color="k",lw=0.8))
 for p,r in zip(bp["boxes"],regions):
 	p.set_facecolor(col[r])
@@ -97,7 +97,8 @@ ax.axhline(0,color="0.6",lw=0.6)
 ax.set_xticks(range(len(regions)))
 ax.set_xticklabels([lab[r] for r in regions],rotation=55,ha="right",fontsize=5.5)
 ax.set_ylabel("SST anomaly, Nov-Apr (°C)")
-ax.legend(frameon=False,fontsize=5,loc="upper left",title="Observed El Niño",title_fontsize=5,handletextpad=0.2)
+ax.set_ylim(top=ax.get_ylim()[1]+0.45)
+ax.legend(frameon=False,fontsize=5,loc="upper right",ncol=2,title="Observed El Niño",title_fontsize=5,handletextpad=0.2,columnspacing=0.8)
 #f
 ax=axs[1,2]
 for i,r in enumerate(regions):
@@ -118,7 +119,8 @@ ax.set_xticklabels([lab[r] for r in regions],rotation=55,ha="right",fontsize=5.5
 ax.set_ylabel("Hotspot, 3 warmest months (°C)")
 ax.plot([],[],"o",color="k",ms=3,label="Forecast")
 ax.plot([],[],"o",color="k",ms=3,mfc="white",label="Counterfactual")
-ax.legend(frameon=False,fontsize=5.5,loc="lower left")
+
+ax.legend(frameon=False,fontsize=5.5,loc="lower center",bbox_to_anchor=(0.45,0.0))
 #g, i
 for ax,sel,title in [(axs[2,0],V.init_month==10,"October starts"),(axs[2,2],np.ones(len(V),bool),"All start months")]:
 	for r in regions:
@@ -150,7 +152,7 @@ for i,ax in enumerate(axs.ravel()):
 	ax.yaxis.label.set_size(6.5)
 	ax.text(-0.02,1.04,"abcdefghi"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h,l=axs[0,0].get_legend_handles_labels()
-fig.legend(h,l,loc="upper center",ncol=9,frameon=False,fontsize=6,columnspacing=0.9,handlelength=1.4)
-fig.tight_layout(rect=(0,0,1,0.965),h_pad=0.6,w_pad=0.8)
+fig.legend(h,l,loc="upper center",ncol=5,frameon=False,fontsize=6,columnspacing=0.9,handlelength=1.4)
+fig.tight_layout(rect=(0,0,1,0.95),h_pad=0.6,w_pad=0.8)
 fig.savefig("figs/Nino_forecast/east_africa_diagnostics.png",dpi=300)
 print("Saved figs/Nino_forecast/east_africa_diagnostics.png")
