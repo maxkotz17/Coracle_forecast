@@ -133,6 +133,11 @@ xaxis(axg,"ROC area (bleaching ≥ 10%)")
 for ax in [axc,axe,axf]:
 	ax.axhline(0,color="0.6",lw=0.5)
 axf.legend(frameon=False,loc="upper right",ncol=1,fontsize=6,handlelength=1.4)
+#Climatology reference (dashed, in each stratum's / region's colour) labelled in the ROC panels
+from matplotlib.lines import Line2D
+clim=[Line2D([],[],color="0.3",ls="--",lw=0.7)]
+axd.legend(clim,["Climatology"],frameon=False,loc="lower left",fontsize=6)
+axg.legend(clim,["Climatology"],frameon=False,loc="upper right",fontsize=6)
 #Common skill scale (user 2026-10-29): no skill to perfect, i.e. 0-1 for anomaly correlation and SEDI, 0.5-1 for ROC area
 for ax in [axb,axc,axe,axf]:
 	ax.set_ylim(0,1.02)
