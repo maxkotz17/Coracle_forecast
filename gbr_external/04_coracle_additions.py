@@ -36,8 +36,10 @@ from scipy.cluster.hierarchy import fcluster,linkage
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 SITE_KM=0.5
 AERIAL_SITE_ID0=950000
-#2020 aerial scores: the data package has classes 0-5 although Hughes et al. 2021 describe 0-4; pending a decision
-INCLUDE_AERIAL_2020=False
+#2020 aerial scores (Hughes et al. 2021 Mendeley data, bleach_2020.csv): classes 0-5 although the paper describes 0-4
+#(0 <1%, 1 1-10%, 2 10-30%, 3 30-60%, 4 >60%); classes 3-5 are all "severe" (bin.score) as 3-4 in other years, so 4 and
+#5 are both treated as >60% (decided with the user) and mapped to the >60% mid-point (80.5%)
+INCLUDE_AERIAL_2020=True
 DEPTH_SPLIT=6
 SITE_ID0=900000
 
@@ -128,7 +130,11 @@ d=km_matrix(A.site_lat.values,A.site_lon.values,L.lat.values,L.lon.values)
 A["coord_id"]=L.coord_id.values[d.argmin(1)]
 A["coord_km"]=d.min(1)
 A["meow"]=L.ECOREGION.values[d.argmin(1)]
-gbr=A.meow.isin(["Torres Strait Northern Great Barrier Reef","Central and Southern Great Barrier Reef"])
+#Far-northern (Torres Strait) aerial reefs whose nearest forecast location falls in an adjacent MEOW ecoregion are
+#treated as Torres Strait (Central and northern GBR)
+torres_adj=["Arnhem Coast to Gulf of Carpenteria","Gulf of Papua","Arafura Sea"]
+print("Sites with nearest location in a Torres Strait-adjacent MEOW ecoregion:",A[A.meow.isin(torres_adj)].Site_ID.nunique())
+gbr=A.meow.isin(["Torres Strait Northern Great Barrier Reef","Central and Southern Great Barrier Reef"]+torres_adj)
 A["Ecoregion_Name"]=np.select([A.meow=="Coral Sea",gbr&(A.site_lat>-20.5),gbr,A.meow=="Tweed-Moreton"],
 	["Coral Sea","Central and northern Great Barrier Reef","Southern Great Barrier Reef","Moreton Bay, eastern Australia"],"")
 assert (A.Ecoregion_Name!="").all(),A.loc[A.Ecoregion_Name=="","meow"].unique()

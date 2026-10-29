@@ -51,8 +51,10 @@ the derived data files (including the HPC-produced DHW files) to the tracked `ch
 - **Aerial reef scores (exploratory third survey type, 04)**: category -> % with the Eakin et al. 2026 mid-points;
   treated as independent observations (only literal copies of Coracle records dropped; none); site = normalised GBRMPA
   reef ID (new Site_IDs from 950000) even where positions differ between years; one observation per reef-month; reefs
-  with >= 2 site-months; 1998 scores without a month assigned March. 2020 excluded for now (`INCLUDE_AERIAL_2020`):
-  the data package has classes 0-5 while Hughes et al. 2021 describe 0-4. Variant `plus_transect_rhis_aerial` in 06/07.
+  with >= 2 site-months; 1998 scores without a month assigned March. 2020 included (`INCLUDE_AERIAL_2020`): the data package has classes 0-5
+  while Hughes et al. 2021 describe 0-4; 3-5 are all "severe", so 4 and 5 are both treated as >60% (80.5%; user
+  decision). 6 far-northern reefs nearest a Torres Strait-adjacent MEOW ecoregion count as Central and northern GBR.
+  Variant `plus_transect_rhis_aerial` in 06/07.
 - **Coracle-format CSVs (10)**: `data/Coracle_extravars_plus_GBR_transect_RHIS[_aerial].csv` = Coracle's
   `Final_Combined_Data_all_levels_01July2026_extravars.csv` plus the additions (core columns and DHW only; Source
   GBR_transect / GBR_RHIS / GBR_aerial; Bleaching_Level Population).
