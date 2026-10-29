@@ -4,6 +4,7 @@
 ###   coracle            Coracle panel only (reproduces 07)
 ###   plus_transect      + transect surveys
 ###   plus_transect_rhis + transect and RHIS surveys
+###   plus_transect_rhis_aerial + transect, RHIS and aerial reef scores (exploratory)
 ### New surveys: Bleaching_Level Population, own Site_IDs (>= 900000), one per site-month (04), ecoregions mapped to
 ### Coracle's names (04), DHW = observed CoralTemp monthly max at the nearest forecast location (05).
 ### Standard errors (decided with the user): Conley 200 km for the global model and the regional models (residual
@@ -75,7 +76,8 @@ regions <- c("Caribbean", "Coral_Triangle", "East_Africa", "GBR", "SW_Pacific")
 
 variants <- list(coracle            = prep(DF),
                  plus_transect      = bind_rows(prep(DF), prep(S[S$survey_type == "transect", ])),
-                 plus_transect_rhis = bind_rows(prep(DF), prep(S)))
+                 plus_transect_rhis = bind_rows(prep(DF), prep(S[S$survey_type %in% c("transect", "rhis"), ])),
+                 plus_transect_rhis_aerial = bind_rows(prep(DF), prep(S)))
 summary_rows <- list()
 for (v in names(variants)) {
   d <- variants[[v]]

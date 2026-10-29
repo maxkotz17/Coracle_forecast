@@ -35,6 +35,9 @@ from scipy.cluster.hierarchy import fcluster,linkage
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 SITE_KM=0.5
+AERIAL_SITE_ID0=950000
+#2020 aerial scores: the data package has classes 0-5 although Hughes et al. 2021 describe 0-4; pending a decision
+INCLUDE_AERIAL_2020=False
 DEPTH_SPLIT=6
 SITE_ID0=900000
 
@@ -84,6 +87,34 @@ keys=A[SK].drop_duplicates().sort_values(SK).reset_index(drop=True)
 keys["Site_ID"]=SITE_ID0 + np.arange(len(keys))
 A=A.merge(keys,on=SK)
 A["source_id"]=A.Site_ID.astype(str) + "_" + A.year.astype(int).astype(str) + A.month.astype(int).astype(str).str.zfill(2)
+
+#Aerial reef scores (third survey type): category converted to % with the Eakin et al. 2026 mid-points (02). Treated as
+#independent observations (only literal copies of Coracle records would be dropped; there are none). Site = GBRMPA reef
+#ID (normalised: AIMS "S" suffix removed, reef-part letters lower case), even where positions differ between years;
+#one observation per reef and year-month, reefs with >= 2 site-months; own Site_IDs from AERIAL_SITE_ID0. 1998 scores
+#without a month (survey window 9 Mar - 10 Apr 1998) are assigned March.
+ae=H[(H.data_type=="aerial")&H.site_id_source.notna()&~in_coracle].copy()
+ae["percent_bleached"]=ae.percent_bleached_converted
+if INCLUDE_AERIAL_2020:
+	sc=ae.bleaching_measure_original.astype(str).str.extract(r"score (\d)")[0].astype(float)
+	m20=ae.year==2020
+	ae.loc[m20,"percent_bleached"]=sc[m20].map({0:0.0,1:5.5,2:20.5,3:45.5,4:80.5,5:80.5})
+ae=ae[ae.percent_bleached.notna()]
+ae.loc[ae.month.isna()&(ae.year==1998),"month"]=3
+ae["site_k"]=ae.site_id_source.astype(str).str.replace(r"S$","",regex=True).str.lower()
+ae["sub_source"]=ae.sub_source.fillna("").astype(str)
+G=ae.groupby(["site_k","year","month"])
+ae=G.agg(day=("day","min"),percent_bleached=("percent_bleached","mean"),lat=("lat","mean"),lon=("lon","mean"),
+	depth_m=("depth_m","mean"),n_surveys=("percent_bleached","size"),source=("source",lambda v:"; ".join(sorted(set(v)))),
+	sub_source=("sub_source",lambda v:"; ".join(sorted(set(v)))),source_ids=("source_id",lambda v:";".join(v))).reset_index()
+ae["n_site"]=ae.groupby("site_k").lat.transform("size")
+ae=ae[ae.n_site>=2].copy()
+rk=np.sort(ae.site_k.unique())
+ae["Site_ID"]=AERIAL_SITE_ID0 + np.searchsorted(rk,ae.site_k)
+ae=ae.assign(survey_type="aerial",programme="aerial",depth_band="none")
+ae["source_id"]=ae.Site_ID.astype(str) + "_" + ae.year.astype(int).astype(str) + ae.month.astype(int).astype(str).str.zfill(2)
+print("Aerial site-months:",len(ae),"at",ae.Site_ID.nunique(),"reefs; years",sorted(ae.year.unique()))
+A=pd.concat([A,ae],ignore_index=True)
 site_pos=A.groupby("Site_ID")[["lat","lon"]].mean()
 A["site_lat"]=A.Site_ID.map(site_pos.lat)
 A["site_lon"]=A.Site_ID.map(site_pos.lon)
@@ -105,7 +136,7 @@ A["Realm_Name"]="Central Indo-Pacific"
 
 out=pd.DataFrame(dict(Site_ID=A.Site_ID,Latitude_Degrees=A.site_lat,Longitude_Degrees=A.site_lon,Date_Year=A.year,
 	Date_Month=A.month,Date_Day=A.day,Percent_Bleached=A.percent_bleached,Ecoregion_Name=A.Ecoregion_Name,
-	Realm_Name=A.Realm_Name,Country_Name="Australia",Source="GBR_external_" + A.survey_type,Bleaching_Level="Population",
+	Realm_Name=A.Realm_Name,Country_Name="Australia",Source="GBR_" + A.survey_type.map({"transect":"transect","rhis":"RHIS","aerial":"aerial"}),Bleaching_Level="Population",
 	survey_type=A.survey_type,programme=A.programme,depth_band=A.depth_band,source=A.source,sub_source=A.sub_source,source_id=A.source_id,n_surveys=A.n_surveys,
 	source_ids=A.source_ids,survey_lat=A.lat,survey_lon=A.lon,
 	depth_m=A.depth_m,coord_id=A.coord_id,coord_km=A.coord_km,meow_ecoregion=A.meow))

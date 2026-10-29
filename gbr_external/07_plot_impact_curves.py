@@ -40,7 +40,8 @@ order=["Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific"]
 labels={"Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","East_Africa":"East Africa",
 	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific"}
 colors={"Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","East_Africa":"#1baf7a","GBR":"#e87ba4","SW_Pacific":"#6250d6"}
-vlab={"plus_transect":"+ GBR transects","plus_transect_rhis":"+ GBR transects and RHIS"}[variant]
+vlab={"plus_transect":"+ GBR transects","plus_transect_rhis":"+ GBR transects and RHIS",
+	"plus_transect_rhis_aerial":"+ GBR transects, RHIS and aerial surveys"}[variant]
 x=np.linspace(0,8,50)
 z=1.96
 
