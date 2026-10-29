@@ -61,7 +61,8 @@ def plot_series(ax,var,reg):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.9",lw=0.5)
 	ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
-	ax.xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=[1,4,7,10]))
+	#Ticks every 3 months from the first forecast month (initialization), e.g. Oct/Jan/Apr or May/Aug/Nov
+	ax.set_xticks(sorted(dhw.month.unique())[::3])
 
 def nlabel(reg,sep=" "):
 	n=int(dhw.loc[dhw.region==reg,"nsites"].iloc[0])
