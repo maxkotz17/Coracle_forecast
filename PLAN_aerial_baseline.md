@@ -141,6 +141,13 @@ Question to answer: is the interaction a cross-region contrast (low-latitude reg
 - Flat in SW Pacific, Red Sea, Other; Caribbean shallow (8 at 4-8, 28 at >= 8); Coral Triangle and East Africa steeper.
 - Global: Coracle 17 at >= 8 DHW vs new baseline 42.
 
+**2b follow-up: finer bins (20/21 `fine`; `figs/binned_models_fine.png`)** - 1-DHW bins to 8: GBR binned estimates run
+~parallel to the linear fit above ~4 DHW (2.9-9.5 DHW: 6.6 vs linear 6.26 %/DHW), 3-5 points below it; the gap opens
+at 1-4 DHW (-5 to -9): little bleaching up to ~2-3 DHW, then a steep rise. Same in the global panel. The linear
+model (zero-DHW baseline) therefore over-predicts bleaching levels at 1-4 DHW; attributable changes (slope x dDHW)
+are unaffected above ~3 DHW.
+- User decision (2026-10-29): regional models (DHW only) as the main specification.
+
 **2c. Choose the model specification**
 Options:
 - keep DHW:|lat|;

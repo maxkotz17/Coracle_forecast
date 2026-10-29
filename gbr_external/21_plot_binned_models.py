@@ -14,15 +14,16 @@ from matplotlib.lines import Line2D
 #   bin)), per sample: global and GBR for Coracle (grey) and the new baseline (colour); other regions new baseline only (= Coracle up to 16 Coral Sea transect surveys). Below each panel:
 #   histogram of the DHW of the surveys used (0.5-DHW steps, log scale; filled = new baseline, line = Coracle), dotted = bin edges
 # tables/table_binned_models.{tex,pdf,jpg}
-#Run from inside gbr_external/ after 20.
+#Usage: python 21_plot_binned_models.py [fine] (bins of 20 fine; outputs with suffix _fine). Run from inside gbr_external/ after 20.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 apply_figstyle()
-B=pd.read_csv("data/model_outputs/binned_models.csv")
+SUF="_fine" if "fine" in sys.argv[1:] else ""
+B=pd.read_csv("data/model_outputs/binned_models" + SUF + ".csv")
 B=B[~B.lat_int]
-L=pd.read_csv("data/model_outputs/binned_linear.csv")
+L=pd.read_csv("data/model_outputs/binned_linear" + SUF + ".csv")
 order=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific","Red_Sea","Other"]
 labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","East_Africa":"East Africa","GBR":"Great Barrier Reef",
 	"SW_Pacific":"SW Pacific","Red_Sea":"Red Sea","Other":"Other reefs"}
@@ -32,7 +33,7 @@ scol={"Coracle":"0.6","In-water":"#eda100"}
 off={"Coracle":-0.2,"New baseline":0.2}
 x=np.linspace(0,12,50)
 
-H=pd.read_csv("data/model_outputs/binned_dhw.csv")
+H=pd.read_csv("data/model_outputs/binned_dhw" + SUF + ".csv")
 slab={"Coracle":"Coracle","New baseline":"New baseline"}
 fig=plt.figure(figsize=(WIDTH,5.4))
 gs=fig.add_gridspec(5,4,height_ratios=[3,1,0.55,3,1],hspace=0.12,wspace=0.3)
@@ -85,8 +86,8 @@ h=[Line2D([],[],ls="",marker="o",mfc="0.3",mec="0.3",ms=4),Line2D([],[],color="0
 fig.legend(h,["Binned model (95% CI; bar = bin extent)","Linear model"],loc="upper center",ncol=2,frameon=False)
 fig.subplots_adjust(left=0.07,right=0.99,top=0.93,bottom=0.08)
 os.makedirs("figs",exist_ok=True)
-fig.savefig("figs/binned_models.png",dpi=300)
-print("Saved figs/binned_models.png")
+fig.savefig("figs/binned_models" + SUF + ".png",dpi=300)
+print("Saved figs/binned_models" + SUF + ".png")
 
 #Table
 os.makedirs("tables",exist_ok=True)
@@ -103,7 +104,7 @@ for reg in order:
 		body.append(" & ".join([labels[reg],s,format(int(l.n_used),","),binlab(d.iloc[0]),bins,f(l.slope,2) + " (" + f(l.se,2) + ")"]) + " \\\\")
 caption=("Binned fixed-effects bleaching models (Coracle 08 specification without latitude interaction): DHW bin dummies "
 	"$|$ site + year + ecoregion $\\times$ month fixed effects, per region (global and Great Barrier Reef: Coracle and "
-	"the new baseline = Coracle + GBR transects, RHIS and aerial surveys). Bins 0--1, 1--2, 2--4, 4--6, 6--8, $\\geq$ 8 "
+	"the new baseline = Coracle + GBR transects, RHIS and aerial surveys). Bins " + ("1 DHW wide to 8, then 8--10, 10--12, $\\geq$ 12" if SUF else "0--1, 1--2, 2--4, 4--6, 6--8, $\\geq$ 8") + " "
 	"DHW; a bin with fewer than 30 surveys is merged into the bin below. Bin coefficients: \\% bleached relative to the "
 	"reference bin, standard errors in brackets (Conley 200 km; Great Barrier Reef clustered by survey year). Linear: DHW "
 	"slope of the linear model on the same surveys. Eastern Indo-Pacific: no estimable bins.")
@@ -127,9 +128,9 @@ tex=r"""\documentclass[border=12pt]{standalone}
 \end{minipage}
 \end{document}
 """
-open("tables/table_binned_models.tex","w").write(tex)
-subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables","tables/table_binned_models.tex"],check=True,stdout=subprocess.DEVNULL)
-subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile","tables/table_binned_models.pdf","tables/table_binned_models"],check=True)
+open("tables/table_binned_models" + SUF + ".tex","w").write(tex)
+subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables","tables/table_binned_models" + SUF + ".tex"],check=True,stdout=subprocess.DEVNULL)
+subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile","tables/table_binned_models" + SUF + ".pdf","tables/table_binned_models" + SUF + ""],check=True)
 for ext in ["aux","log"]:
-	os.remove("tables/table_binned_models." + ext)
-print("Saved tables/table_binned_models.{tex,pdf,jpg}")
+	os.remove("tables/table_binned_models" + SUF + "." + ext)
+print("Saved tables/table_binned_models" + SUF + ".{tex,pdf,jpg}")

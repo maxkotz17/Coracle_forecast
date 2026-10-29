@@ -13,7 +13,7 @@
 ### stable bin mean after the fixed effects.
 ### Outputs: data/model_outputs/binned_models.csv (bin coefficients), data/model_outputs/binned_linear.csv (linear fits),
 ### data/model_outputs/binned_dhw.csv (DHW of the surveys used, for the histograms of 21).
-### Run from inside gbr_external/ after 04/05.
+### Usage: Rscript 20_binned_models.R [fine] (outputs with suffix _fine). Run from inside gbr_external/ after 04/05.
 
 library(dplyr)
 library(fixest)
@@ -58,7 +58,10 @@ assign_region <- function(eco, realm) {
 }
 with_region <- function(d) { d$region <- assign_region(d$Ecoregion_Name, d$Realm_Name); d }
 
-edges <- c(0, 1, 2, 4, 6, 8, Inf)
+# Bin schemes: default as above; argument "fine": 1-DHW bins to 8, then 8-10, 10-12, >= 12 (same merging rule)
+fine <- "fine" %in% commandArgs(trailingOnly = TRUE)
+edges <- if (fine) c(0:8, 10, 12, Inf) else c(0, 1, 2, 4, 6, 8, Inf)
+suffix <- if (fine) "_fine" else ""
 make_bins <- function(dhw) {
   e <- edges
   repeat {
@@ -120,7 +123,7 @@ for (reg in setdiff(sort(unique(base$region)), "GBR"))
 gbr <- base %>% filter(region == "GBR")
 fit(gbr %>% filter(survey_source == "Coracle"), "Coracle", "GBR")
 fit(gbr, "New baseline", "GBR")
-write.csv(bind_rows(bins_out), paste0(out_dir, "binned_models.csv"), row.names = FALSE)
-write.csv(bind_rows(lin_out), paste0(out_dir, "binned_linear.csv"), row.names = FALSE)
-write.csv(bind_rows(dhw_out), paste0(out_dir, "binned_dhw.csv"), row.names = FALSE)
+write.csv(bind_rows(bins_out), paste0(out_dir, "binned_models", suffix, ".csv"), row.names = FALSE)
+write.csv(bind_rows(lin_out), paste0(out_dir, "binned_linear", suffix, ".csv"), row.names = FALSE)
+write.csv(bind_rows(dhw_out), paste0(out_dir, "binned_dhw", suffix, ".csv"), row.names = FALSE)
 cat("Saved binned_models.csv, binned_linear.csv\n")
