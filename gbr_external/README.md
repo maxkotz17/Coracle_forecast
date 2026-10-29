@@ -30,6 +30,9 @@ Coracle data. Nothing here changes the main pipeline.
 | `19_plot_latitude_interaction.py` | Forest plot and table of 18 → `figs/latitude_interaction.png`, `tables/table_latitude_interaction.jpg`. |
 | `20_binned_models.R` | Plan Stage 2b: binned FE models (Coracle 08 style) per region and GBR data step, plus linear fits on the same surveys → `data/model_outputs/binned_{models,linear}.csv`. |
 | `21_plot_binned_models.py` | Figure and table of 20 → `figs/binned_models.png`, `tables/table_binned_models.jpg`. |
+| `22_thermal_history.py` | HPC: DHW SD and hotspot SD 1985-2004 (Coracle 08 recipe) at forecast locations of the new and Coracle sites (reproduces Coracle's values exactly) → `data/thermal_history.csv`. |
+| `23_thermal_interaction.R` | DHW x z with z = standardised abs_lat / DHW SD / hotspot SD, global and per region → `data/model_outputs/thermal_interaction.csv`. |
+| `24_plot_thermal_interaction.py` | Forest plot and table of 23 → `figs/thermal_interaction.png`, `tables/table_thermal_interaction.jpg`. |
 
 Python: pandas, numpy, scipy, geopandas (shapefiles), openpyxl and requests; versions used in `requirements.txt` (pandas
 >= 2.2 is needed). R 4.1.2 with fixest 0.14.2 and dplyr 1.2.1 for 06. `09_record_checksums.py` writes the SHA-256 of

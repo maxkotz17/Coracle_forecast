@@ -117,6 +117,14 @@ Question to answer: is the interaction a cross-region contrast (low-latitude reg
   latitude gradient. Aerial sensitivities (calibrated %, reefs <= 10 km) change nothing.
 - User (2026-10-29): no per-ecoregion fits (too little data); "regions" = the 8 large regions. Ecoregion fits removed.
 
+**2a follow-up: thermal history (22-24; `figs/thermal_interaction.png`)**
+- DHW SD / hotspot SD 1985-2004 (Coracle 08 recipe; reproduced exactly at Coracle sites), standardised; per SD:
+  global Coracle: |lat| -0.89 (0.31), DHW SD -0.26 (0.37), hotspot SD -0.61 (0.27); new baseline region-balanced:
+  |lat| -1.18 (0.41), DHW SD +0.21 (0.56), hotspot SD -0.03 (0.65) -> thermal history does not explain the
+  cross-region contrast that |lat| captures. Within regions: DHW SD mostly negative but n.s. (Caribbean -0.72 (0.41),
+  Other -1.0 (0.62)); GBR positive for all three (|lat| +2.3, DHW SD +1.3, hotspot SD +1.7, all significant). No
+  consistent within-region picture; GBR stands out.
+
 **2b. Non-parametric binned FE models per region/ecoregion (Coracle Fig. 1 style)**
 - Coracle 08 spec: `i(DHW_bin) [+ i(DHW_bin, abs_lat)] | Site + Year`, bins 0.5-wide to 6, then 6–8 and ≥ 8, Conley 200 km.
 - Per region, use coarser bins where sparse: e.g. 0–1, 1–2, 2–4, 4–6, 6–8, ≥ 8, merging bins with < ~30 obs.
