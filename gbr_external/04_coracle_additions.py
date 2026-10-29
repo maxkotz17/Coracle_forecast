@@ -36,10 +36,12 @@ from scipy.cluster.hierarchy import fcluster,linkage
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 SITE_KM=0.5
 AERIAL_SITE_ID0=950000
-#2020 aerial scores (Hughes et al. 2021 Mendeley data, bleach_2020.csv): classes 0-5 although the paper describes 0-4
-#(0 <1%, 1 1-10%, 2 10-30%, 3 30-60%, 4 >60%); classes 3-5 are all "severe" (bin.score) as 3-4 in other years, so 4 and
-#5 are both treated as >60% (decided with the user) and mapped to the >60% mid-point (80.5%)
+#2020 aerial scores (Hughes et al. 2021 Mendeley data, bleach_2020.csv): classes 0-5 although the paper describes 0-4.
+#The 2020 survey (AIMS/GBRMPA/JCU) uses the AIMS 6-class scale (AIMS SOP 11; Cantin et al. 2024 report: 0 none, 1 1-10%,
+#2 11-30%, 3 31-60%, 4 61-90%, 5 >90%); bin.score (severe = classes 3-5) splits at the same class as in other years.
+#Mapped to the range mid-points 0 / 5.5 / 20.5 / 45.5 / 75.5 / 95 (user decision 2026-10-29; before: 4 and 5 both 80.5)
 INCLUDE_AERIAL_2020=True
+AERIAL_2020_MID={0:0.0,1:5.5,2:20.5,3:45.5,4:75.5,5:95.0}
 DEPTH_SPLIT=6
 SITE_ID0=900000
 
@@ -100,7 +102,7 @@ ae["percent_bleached"]=ae.percent_bleached_converted
 if INCLUDE_AERIAL_2020:
 	sc=ae.bleaching_measure_original.astype(str).str.extract(r"score (\d)")[0].astype(float)
 	m20=ae.year==2020
-	ae.loc[m20,"percent_bleached"]=sc[m20].map({0:0.0,1:5.5,2:20.5,3:45.5,4:80.5,5:80.5})
+	ae.loc[m20,"percent_bleached"]=sc[m20].map(AERIAL_2020_MID)
 ae=ae[ae.percent_bleached.notna()]
 ae.loc[ae.month.isna()&(ae.year==1998),"month"]=3
 ae["site_k"]=ae.site_id_source.astype(str).str.replace(r"S$","",regex=True).str.lower()

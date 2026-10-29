@@ -25,6 +25,7 @@ Coracle data. Nothing here changes the main pipeline.
 | `14_aerial_dhw_spread.py` | HPC: observed DHW at every cell of each aerial reef in the survey month (range, area-weighted mean vs DHW used) → `data/aerial_dhw_spread.csv`. |
 | `15_aerial_vs_inwater.py` | Plan Stage 1c: aerial scores vs in-water surveys on the same reef / within 5 km → `data/aerial_inwater_pairs.csv`, `figs/aerial_vs_inwater.png`. |
 | `16_tables_aerial_diagnostics.py` | LaTeX/JPG tables of 13-15 → `tables/table_aerial_footprint.jpg`, `tables/table_aerial_vs_inwater.jpg`. |
+| `17_plot_aerial_vs_inwater_scatter.py` | In-water vs aerial % per aerial score with the 1:1 line and category bands → `figs/aerial_vs_inwater_scatter.png`. |
 
 Python: pandas, numpy, scipy, geopandas (shapefiles), openpyxl and requests; versions used in `requirements.txt` (pandas
 >= 2.2 is needed). R 4.1.2 with fixest 0.14.2 and dplyr 1.2.1 for 06. `09_record_checksums.py` writes the SHA-256 of
@@ -58,8 +59,8 @@ the derived data files (including the HPC-produced DHW files) to the tracked `ch
   treated as independent observations (only literal copies of Coracle records dropped; none); site = normalised GBRMPA
   reef ID (new Site_IDs from 950000) even where positions differ between years; one observation per reef-month; reefs
   with >= 2 site-months; 1998 scores without a month assigned March. 2020 included (`INCLUDE_AERIAL_2020`): the data package has classes 0-5
-  while Hughes et al. 2021 describe 0-4; 3-5 are all "severe", so 4 and 5 are both treated as >60% (80.5%; user
-  decision). 6 far-northern reefs nearest a Torres Strait-adjacent MEOW ecoregion count as Central and northern GBR.
+  (AIMS 6-class scale: 4 = 61-90%, 5 = >90%; mid-points 75.5 / 95, `AERIAL_2020_MID`; user decision 2026-10-29,
+  previously both 80.5). 6 far-northern reefs nearest a Torres Strait-adjacent MEOW ecoregion count as Central and northern GBR.
   Variant `plus_transect_rhis_aerial` in 06/07.
 - **Coracle-format CSVs (10)**: `data/Coracle_extravars_plus_GBR_transect_RHIS[_aerial].csv` = Coracle's
   `Final_Combined_Data_all_levels_01July2026_extravars.csv` plus the additions (core columns and DHW only; Source
@@ -78,7 +79,7 @@ the derived data files (including the HPC-produced DHW files) to the tracked `ch
   point-intercept and photogrammetry plots, and it is the type comparable to GCBD `Percent_Bleached` at Population
   level. Where `method_detail` says "inferred", the method is not stated in the source.
 - **aerial**: reef-level visual score from aircraft at about 150 m, on categories 0-4 (<1, 1-10, 10-30, 30-60
-  and >60% of coral bleached). The 2020 survey uses 6 classes (0-5) that are not defined in its data package.
+  and >60% of coral bleached). The 2020 survey uses the AIMS 6-class scale (0 none, 1-10, 11-30, 31-60, 61-90, >90%; Cantin et al. 2024 report).
 - **manta_tow**: towed-diver categorical estimates per tow. None are openly available (see `sources.csv`).
 - **citizen_science**: Eye on the Reef tourism-operator and rapid monitoring.
 - **other**: Reef Health and Impact Surveys (RHIS) by GBRMPA, QPWS or crown-of-thorns control teams, which are

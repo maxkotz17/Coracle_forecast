@@ -73,14 +73,17 @@ render("table_aerial_footprint",caption,"lrrrrrrrr",header,body)
 
 #Aerial vs in-water
 MID={0:0.0,1:5.5,2:20.5,3:45.5,4:80.5}
+RANGE={0:(0,1),1:(1,10),2:(10,30),3:(30,60),4:(60,100)}
 CAT={0:"$<$ 1",1:"1--10",2:"10--30",3:"30--60",4:"$>$ 60"}
 M=pd.read_csv("data/aerial_inwater_pairs.csv")
 def mrow(c,m,bold=False):
 	cells=[CAT[c] if c is not None else "All",f(MID[c]) if c is not None else ""]
 	for how in ["same reef","within 5 km"]:
 		v=m[m.match==how].inwater
+		c_=m[m.match==how]["cat"]
+		inr=(v>=c_.map(lambda k:RANGE[k][0]))&(v<=c_.map(lambda k:RANGE[k][1]))
 		cells+= [str(len(v)),f(v.median(),0) + " (" + f(v.quantile(0.25),0) + "--" + f(v.quantile(0.75),0) + ")" if len(v) else "",
-			f((m[m.match==how].pct-v).mean()).replace("-","$-$")]
+			f((m[m.match==how].pct-v).mean()).replace("-","$-$"),f(100*inr.mean(),0) if len(v) else ""]
 	if bold:
 		cells=["\\textbf{" + x + "}" if x else x for x in cells]
 	return " & ".join(cells) + " \\\\"
@@ -92,8 +95,8 @@ caption=("Aerial bleaching categories vs in-water surveys on the Great Barrier R
 	"bleached). Same reef: in-water position inside the reef outline buffered by 1 km; within 5 km: of the aerial reef "
 	"position. Coracle records identical to the aerial value were dropped (same record). Each aerial score is compared with "
 	"the mean of its in-water partners. n: aerial scores with partners; in-water \\%: median (IQR); difference: mean of "
-	"aerial mid-point minus in-water \\%. All pairs are from 2016 and 2017. Spearman correlation: same reef " + f(rho["same reef"],2) +
+	"aerial mid-point minus in-water \\%; in range: share of in-water values within the aerial category range. All pairs are from 2016 and 2017. Spearman correlation: same reef " + f(rho["same reef"],2) +
 	", within 5 km " + f(rho["within 5 km"],2) + ".")
-header=("Aerial & Mid-point & \\multicolumn{3}{c}{Same reef} & \\multicolumn{3}{c}{Within 5 km} \\\\\n"
-	"category (\\%) & (\\%) & n & In-water \\% & Difference & n & In-water \\% & Difference \\\\")
-render("table_aerial_vs_inwater",caption,"lrrrrrrrr",header,body,width="16cm")
+header=("Aerial & Mid-point & \\multicolumn{4}{c}{Same reef} & \\multicolumn{4}{c}{Within 5 km} \\\\\n"
+	"category (\\%) & (\\%) & n & In-water \\% & Difference & In range (\\%) & n & In-water \\% & Difference & In range (\\%) \\\\")
+render("table_aerial_vs_inwater",caption,"lrrrrrrrrr",header,body,width="18cm")
