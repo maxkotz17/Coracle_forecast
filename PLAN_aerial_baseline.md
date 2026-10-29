@@ -220,7 +220,7 @@ Watch:
 
 **Checkpoint 3:** choose the main product; the other two go to the SI.
 
-**To fix before Stage 4 (found 2026-10-29):** region definitions differ between fitting (53: Coracle ecoregion names,
+**FIXED 2026-10-29 (63, impact_regions.csv; Stage 3 rerun). Consequence: East Africa slope 3.41 -> -1.89 (SE 2.18; 619 surveys): ~130 MERMAID Madagascar surveys (name variants, before fitted in the global model) now in East Africa; without them 3.39. Open: how to treat East Africa.** Was: region definitions differ between fitting (53: Coracle ecoregion names,
 lists of 06/07) and application (impact.py: forecast regions of 15 / location_regions). 632 of 14,925 validation surveys
 (4%) get a different model than they were fitted with: Southern Red Sea / Gulf of Aden (fitted Red Sea, applied global),
 Mayotte and Comoros / South Madagascar (fitted East Africa, applied global), name variants (e.g. 'Sulu Sea, Philippines'

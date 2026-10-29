@@ -5,14 +5,17 @@ import pandas as pd
 # coracle_v1: global linear model with latitude interaction (07; LOYO refits of 37): f = (b + b_lat |lat|) DHW
 # v2_mixed / v2_linear: regional models of 53 (model_outputs/<spec>/params.csv, vcov_<model>.csv):
 #   linear f = b DHW; sigmoid f = A / (1 + exp(-(DHW - x0) / s)); heat-driven bleaching (zero-DHW baseline) f(DHW) - f(0)
-#Forecast / survey regions (pixel_map / location_regions) -> model: Coral_Triangle_S/NE -> Coral_Triangle; regions
-#without a regional model (Eastern_Indo_Pacific, Other) -> Global.
+#Model per forecast location (coord_id): its impact region (data/impact_regions.csv, 63: one region definition for fitting
+#in 53 and application here, by MEOW ecoregion); impact regions without a regional model (Eastern_Indo_Pacific, Other)
+#-> Global. Forecast regions (pixel_map) are only used to group products and evaluation.
 #Leave-one-year-out: held_out = survey year; a year absent from a model's data uses that model's full fit.
 #Uncertainty: draws(n) gives parameter perturbations from the full-fit covariance (added to the central or LOYO values,
 #as 41), one row per realisation; A clipped to [0, 100] and s to >= 0.1 after perturbation.
 
-MODEL_OF={"Caribbean":"Caribbean","Coral_Triangle":"Coral_Triangle","Coral_Triangle_S":"Coral_Triangle","Coral_Triangle_NE":"Coral_Triangle",
-	"East_Africa":"East_Africa","GBR":"GBR","SW_Pacific":"SW_Pacific","Red_Sea":"Red_Sea"}
+REGIONAL=["Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific","Red_Sea"]
+_loc=pd.read_csv("data/location_regions.csv").set_index("coord_id").ECOREGION
+_ir=pd.read_csv("data/impact_regions.csv").set_index("ECOREGION").impact_region
+IMPACT_REGION=_loc.map(_ir)
 SPECS=("coracle_v1","v2_mixed","v2_linear")
 
 def logistic(D,A,x0,s):
@@ -42,11 +45,12 @@ class Impact:
 			names=["DHW"] if form=="linear" else ["A","x0","s"]
 			self.vcov[m]=V.loc[names,names].values
 
-	def model_of(self,region):
-		"""Model name per region (array-like of forecast / survey regions)."""
+	def model_of(self,coord_id):
+		"""Model name per forecast location (array-like of coord_id; also used for surveys via their location)."""
 		if self.spec=="coracle_v1":
-			return np.full(len(region),"Global",dtype=object)
-		return pd.Series(np.asarray(region)).map(MODEL_OF).fillna("Global").values
+			return np.full(len(coord_id),"Global",dtype=object)
+		r=IMPACT_REGION.reindex(np.asarray(coord_id)).values
+		return np.array([m if m in self.form else "Global" for m in r],dtype=object)
 
 	def params(self,model,years=None):
 		"""Central parameters, shape (n, k): full fit (years None) or leave-one-year-out per year."""

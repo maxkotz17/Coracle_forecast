@@ -59,7 +59,7 @@ if spec is None:
 else:
 	from impact import Impact
 	IM=Impact(spec)
-	S["model"]=IM.model_of(S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region).values)
+	S["model"]=IM.model_of(S.coord_id.values)
 	print("Surveys per impact model: " + str(S.model.value_counts().to_dict()))
 S["y"]=S.Percent_Bleached>=thr
 t=pd.PeriodIndex.from_fields(year=S.Date_Year,month=S.Date_Month,freq="M")

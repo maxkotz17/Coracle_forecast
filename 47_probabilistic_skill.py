@@ -159,7 +159,7 @@ pred_central=lambda dhw:(b0+b1*alat)*dhw
 if SPEC:
 	from impact import Impact
 	IM=Impact(SPEC)
-	models=IM.model_of(S.region.values)
+	models=IM.model_of(S.coord_id.values)
 	eps_m=IM.draws(N_REAL,rng_b)
 	pred_real=lambda dhw:IM.bleach(np.broadcast_to(dhw,(len(S),N_REAL)),models,years=S.Date_Year.values,eps=eps_m)
 	pred_central=lambda dhw:IM.bleach(dhw,models,years=S.Date_Year.values)
