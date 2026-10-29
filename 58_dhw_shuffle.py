@@ -12,10 +12,31 @@ from coracle_utils import *
 #calendar-month climatological frequency (22's clim4), SEDI of the 50% rule (>= 13 of 25 members); all / El Nino /
 #non-El Nino target months (windows as 24), target months up to HINDCAST_END. 1000 random forecasts.
 #Inputs: 57's cell counts (OUT_DIR/skill/cell_counts/), 22's observed DHW and climatology.
-#Output: OUT_DIR/skill/dhw_shuffle_significance.csv (copy to data/skill/). HPC, 8 CPUs (memory) / 2 h.
+#Output: OUT_DIR/skill/dhw_shuffle_significance.csv (copy to data/skill/). HPC: 10 chunks, 2 CPUs / 1 h each, then combine.
 
-NSH=1000
-rng=np.random.default_rng(11)
+#Usage (small jobs backfill quickly): python 58_dhw_shuffle.py <chunk 0-9> (100 random forecasts each, own seed; writes
+#OUT_DIR/skill/dhw_shuffle/null_<chunk>.csv and obs.csv), then python 58_dhw_shuffle.py combine (writes the output above)
+import os
+import sys
+SH_DIR=OUT_DIR + "skill/dhw_shuffle/"
+os.makedirs(SH_DIR,exist_ok=True)
+if sys.argv[1]=="combine":
+	obs=pd.read_csv(SH_DIR + "obs.csv")
+	N=pd.concat([pd.read_csv(f) for f in sorted(glob.glob(SH_DIR + "null_*.csv"))])
+	rows=[]
+	for (s_,l,m),g in N.groupby(["stratum","lead","metric"]):
+		v=obs[(obs.stratum==s_)&(obs.lead==l)&(obs.metric==m)].value.iloc[0]
+		nv=g.value.values
+		q=np.nanquantile(nv,0.975)
+		rows.append(dict(stratum=s_,lead=l,metric=m,value=v,null_median=np.nanmedian(nv),null_p975=q,n_null=len(nv),
+			p_value=(np.sum(nv>=v)+1)/(np.isfinite(nv).sum()+1),significant=bool(v>q)))
+	R=pd.DataFrame(rows)
+	R.to_csv(OUT_DIR + "skill/dhw_shuffle_significance.csv",index=False)
+	print(R.pivot_table(index=["stratum","metric"],columns="lead",values=["value","null_p975"]).round(3).to_string())
+	sys.exit()
+chunk=int(sys.argv[1])
+NSH=100
+rng=np.random.default_rng(11+chunk)
 O=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".nc")[["obs","clim4"]] for p in range(1,9)],dim="coord_id")
 ids=O.coord_id.values
 months=pd.DatetimeIndex(O.month.values).to_period("M")
@@ -79,19 +100,14 @@ def scores(perm):
 	return out
 
 obs_s=scores(np.arange(Ny))
-print({k:round(v,3) for k,v in obs_s.items() if k[2]=="roc" and k[0]=="All"},flush=True)
-null={k:[] for k in obs_s}
+if chunk==0:
+	pd.DataFrame([dict(stratum=k[0],lead=k[1],metric=k[2],value=v) for k,v in obs_s.items()]).to_csv(SH_DIR + "obs.csv",index=False)
+	print({k:round(v,3) for k,v in obs_s.items() if k[2]=="roc" and k[0]=="All"},flush=True)
+rows=[]
 for b in range(NSH):
 	for k,v in scores(rng.permutation(Ny)).items():
-		null[k].append(v)
-	if b%50==0:
+		rows.append(dict(shuffle=chunk*NSH+b,stratum=k[0],lead=k[1],metric=k[2],value=v))
+	if b%10==0:
 		print("shuffle",b,flush=True)
-rows=[]
-for k,v in obs_s.items():
-	nv=np.array(null[k])
-	q=np.nanquantile(nv,0.975)
-	rows.append(dict(stratum=k[0],lead=k[1],metric=k[2],value=v,null_median=np.nanmedian(nv),null_p975=q,
-		p_value=(np.sum(nv>=v)+1)/(np.isfinite(nv).sum()+1),significant=bool(v>q)))
-R=pd.DataFrame(rows)
-R.to_csv(OUT_DIR + "skill/dhw_shuffle_significance.csv",index=False)
-print(R.pivot_table(index=["stratum","metric"],columns="lead",values=["value","null_p975"]).round(3).to_string())
+pd.DataFrame(rows).to_csv(SH_DIR + "null_" + str(chunk) + ".csv",index=False)
+print("Saved chunk",chunk)
