@@ -1,0 +1,135 @@
+import sys
+import numpy as np
+import pandas as pd
+import matplotlib
+from figstyle import WIDTH,LETTER,apply as apply_figstyle
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import matplotlib.gridspec as gridspec
+from matplotlib.collections import LineCollection
+from coracle_utils import hindcast_only
+from skillplots import leads,regions,rlab,rcol
+apply_figstyle()
+
+#Main "forecast system skill" figure, new baseline (PLAN_aerial_baseline.md, Stage 3; replaces 33 for the paper).
+#Layout: a | b on top; ROC (c, e) and SEDI (d, f) for DHW (c, d) and bleaching (e, f).
+# a: global % of reef cells with DHW >= 4, observed vs each initialization's 7-month trajectory (as 33)
+# b: anomaly correlation of the regional % of cells with DHW >= 4 (24), globally and per region
+# c, d: ROC area and SEDI (>= 50% of members) of forecast DHW >= 4, cell level, all / El Nino / non-El Nino target months
+#    (58; dashed in c: climatological ROC reference of 32)
+# e, f: bleaching >= 10% per region (GBR, Caribbean, Coral Triangle S + NE, other regions; all years): ROC area of the
+#    forecast probability (fraction of 1000 realisations, leave-one-year-out regional impact models of <spec>; 47) and SEDI of
+#    the regionally tuned agreement rule (41); lead 0 = observed DHW; dashed in e: climatological reference per region
+#Filled markers: skill significantly better than random forecasts (year-shuffled; 59 for b, 58 for c-d, 56 for e-f;
+#Jacox et al. 2022); SEDI also > 0. No intervals (leave-one-year-out point estimates).
+#Usage: python 60_plot_skill_overview_v2.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_overview.png
+
+SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
+OUT="model_outputs/" + SPEC + "/"
+D="data/skill/"
+G=hindcast_only(pd.read_csv(D + "global_pct_by_init.csv",parse_dates=["init","target"]))
+G=G[G.threshold==4]
+A=pd.read_csv(D + "skill_regional_pct.csv")
+A=A[(A.threshold==4)&(A.stratum=="all")]
+AS=pd.read_csv(D + "anomcorr_shuffle_significance.csv").set_index(["region","lead_month"])
+Rd=pd.read_csv(D + "dhw_roc.csv")
+Rd=Rd[Rd.threshold==4]
+DS=pd.read_csv(D + "dhw_shuffle_significance.csv")
+Q=pd.read_csv(OUT + "probabilistic_bleaching.csv")
+Q=Q[Q.baseline=="Zero"]
+AR=pd.read_csv(OUT + "bleaching_agreement_scores_by_region.csv")
+AR=AR[AR.rule=="Tuned k (regional)"]
+SH=pd.read_csv(OUT + "shuffle_significance.csv").set_index(["stratum","lead","metric"])
+
+def line(ax,x,v,sig,c,lab,lw=1.2,zorder=2):
+	ax.plot(x,v,color=c,lw=lw,label=lab,zorder=zorder)
+	ax.scatter(x,v,s=9,color=c,facecolors=np.where(sig,c,"white"),linewidths=0.8,zorder=zorder+1)
+
+#Layout (user 2026-10-29): a | b on top; ROC (left) and SEDI (right) for DHW (c, d) and bleaching (e, f) below
+fig=plt.figure(figsize=(WIDTH,7.8))
+gs=gridspec.GridSpec(3,3,figure=fig,height_ratios=[1,1,1],width_ratios=[1,0.12,1],hspace=0.45,wspace=0.25,left=0.07,right=0.97,top=0.97,bottom=0.07)
+gs0=gs[0,:].subgridspec(1,2,width_ratios=[2.1,1],wspace=0.35)
+axa,axb=fig.add_subplot(gs0[0]),fig.add_subplot(gs0[1])
+axc,axd=fig.add_subplot(gs[1,0]),fig.add_subplot(gs[1,2])
+axe,axf=fig.add_subplot(gs[2,0]),fig.add_subplot(gs[2,2])
+
+#### a: time series (as 33) ####
+t0,t1=pd.Timestamp("2005-01-01"),pd.Timestamp("2025-12-01")
+cmap=plt.get_cmap("viridis_r",7)
+segs,cols=[],[]
+for init,d in G[(G.init>=t0)&(G.target<=t1)].groupby("init"):
+	d=d.sort_values("lead_month")
+	x=matplotlib.dates.date2num(d.target)
+	y=d.fc_pct.values
+	for k in range(len(x)-1):
+		segs.append([(x[k],y[k]),(x[k+1],y[k+1])])
+		cols.append(cmap(d.lead_month.values[k+1]-1))
+axa.add_collection(LineCollection(segs,colors=cols,linewidths=0.6,alpha=0.8))
+O=G[(G.target>=t0)&(G.target<=t1)].drop_duplicates("target").sort_values("target")
+axa.plot(O.target,O.obs_pct,color="k",lw=1.4,zorder=3,label="Observed (CoralTemp)")
+axa.set_xlim(t0,t1)
+axa.set_ylim(0,None)
+axa.set_ylabel("Reef cells with DHW ≥ 4 (%)")
+axa.legend(frameon=False,loc="upper left")
+sm=plt.cm.ScalarMappable(cmap=cmap,norm=matplotlib.colors.BoundaryNorm(np.arange(0.5,8.5),7))
+cb=fig.colorbar(sm,ax=axa,fraction=0.03,pad=0.01,ticks=leads,aspect=15)
+cb.set_label("Forecast lead month")
+
+#### b: anomaly correlation ####
+for k in ["Global"]+regions:
+	d=A[A.region==k].sort_values("lead_month")
+	sig=np.array([bool(AS.significant.get((k,l),False)) for l in d.lead_month])
+	line(axb,d.lead_month,d.anom_corr,sig,"k" if k=="Global" else rcol[k],"Global" if k=="Global" else rlab[k],
+		lw=1.8 if k=="Global" else 1.1,zorder=3 if k=="Global" else 2)
+axb.set_xticks(leads)
+axb.set_xlabel("Forecast lead month")
+axb.set_ylabel("Anomaly correlation (% cells DHW ≥ 4)")
+axb.set_ylim(0.25,1.02)
+axb.legend(frameon=False,loc="lower left",ncol=2,fontsize=5.5,columnspacing=0.6,handlelength=1.2)
+
+#### c, d: DHW ROC and SEDI ####
+scol={"All":"k","El Nino":"#eb6834","non-El Nino":"#1baf7a"}
+slab={"All":"All months","El Nino":"El Niño","non-El Nino":"Non-El Niño"}
+for ax,m,yl in [(axc,"roc","ROC area (DHW ≥ 4)"),(axd,"sedi","SEDI (DHW ≥ 4)")]:
+	for k in scol:
+		d=DS[(DS.stratum==k)&(DS.metric==m)].sort_values("lead")
+		sig=d.significant.values&((d.value>0).values if m=="sedi" else True)
+		line(ax,d.lead,d.value,sig,scol[k],slab[k])
+		if m=="roc":
+			c=Rd[(Rd.source=="clim")&(Rd.stratum==k)&(Rd.lead_month==1)]
+			if len(c):
+				ax.axhline(c.auc.iloc[0],color=scol[k],ls="--",lw=0.7)
+	ax.set_xticks(leads)
+	ax.set_xlabel("Forecast lead month")
+	ax.set_ylabel(yl)
+axc.legend(frameon=False,loc="lower left",fontsize=6)
+
+#### e, f: bleaching per region ####
+breg={"GBR":("Great Barrier Reef","#e87ba4"),"Caribbean":("Caribbean","#2a78d6"),"Coral_Triangle":("Coral Triangle","#eb6834"),
+	"Other regions":("Other regions","0.45")}
+X=np.arange(0,8)
+for k,(lab,c) in breg.items():
+	d=Q[(Q.stratum==k)&(Q.metric=="roc")].set_index("lead")
+	sig=np.array([bool(SH.significant.get((k,l,"roc"),False)) for l in X])
+	line(axe,X,d.value.reindex(X).values,sig,c,lab)
+	axe.axhline(d.value.get(-1,np.nan),color=c,ls="--",lw=0.7)
+	d=AR[(AR.group==k)&(AR.metric=="sedi")].set_index("lead").value.reindex(X)
+	sig=np.array([bool(SH.significant.get((k,l,"sedi_P2"),False)) and d.get(l,np.nan)>0 for l in X])
+	line(axf,X,d.values,sig,c,lab)
+for ax,yl in [(axe,"ROC area (bleaching ≥ 10%)"),(axf,"SEDI (bleaching ≥ 10%, tuned k)")]:
+	ax.set_xticks(X)
+	ax.set_xticklabels(["Obs."]+[str(l) for l in leads])
+	ax.set_xlabel("Forecast lead month")
+	ax.set_ylabel(yl)
+axf.axhline(0,color="0.6",lw=0.5)
+axe.legend(frameon=False,loc="lower left",ncol=2,fontsize=6)
+
+for ax in [axa,axb,axc,axd,axe,axf]:
+	ax.spines[["top","right"]].set_visible(False)
+	ax.grid(axis="y",color="0.92",lw=0.5)
+for i,ax in enumerate([axa,axb,axc,axd,axe,axf]):
+	ax.text(-0.02 if i>0 else -0.01,1.04,"abcdef"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+import os
+os.makedirs("figs/hindcast_validation/" + SPEC,exist_ok=True)
+fig.savefig("figs/hindcast_validation/" + SPEC + "/skill_overview.png",dpi=300)
+print("Saved figs/hindcast_validation/" + SPEC + "/skill_overview.png")
