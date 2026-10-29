@@ -12,8 +12,44 @@ from skillplots import leads,regions,rlab,rcol
 apply_figstyle()
 
 #Main "forecast system skill" figure, new baseline (PLAN_aerial_baseline.md, Stage 3; replaces 33 for the paper).
+#Layout (user decision 2026-10-29): a alone on top; b-d DHW; e-g bleaching.
+# a: global % of reef cells with DHW >= 4, observed vs each initialization's 7-month trajectory (as 33)
+# b: anomaly correlation of the regional % of cells with DHW >= 4 (24), globally and per region
+# c, d: SEDI (>= 50% of members) and ROC area of forecast DHW >= 4, cell level, all / El Nino / non-El Nino target months
+#    (58; dashed in d: climatological ROC reference of 32)
+# e: SEDI of the regionally tuned bleaching (>= 10%) rule (41), all / El Nino / non-El Nino surveys
+# f, g: SEDI of the regionally tuned rule and ROC area of the forecast probability (fraction of 1000 realisations; 47) per
+#    region (GBR, Caribbean, Coral Triangle S + NE, other regions; all years); leave-one-year-out regional impact models of
+#    <spec>; lead 0 = observed DHW; dashed in g: climatological reference per region
+#Filled markers: skill significantly better than random forecasts (year-shuffled; 59 for b, 58 for c-d, 56 for e-g;
+#Jacox et al. 2022); SEDI also > 0. No intervals (leave-one-year-out point estimates).
+#Usage: python 60_plot_skill_overview_v2.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_overview.png
+
+SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
+OUT="model_outputs/" + SPEC + "/"
+D="data/skill/"
+G=hindcast_only(pd.read_csv(D + "global_pct_by_init.csv",parse_dates=["init","target"]))
+G=G[G.threshold==4]
+A=pd.read_csv(D + "skill_regional_pct.csv")
+A=A[(A.threshold==4)&(A.stratum=="all")]
+AS=pd.read_csv(D + "anomcorr_shuffle_significance.csv").set_index(["region","lead_month"])
+Rd=pd.read_csv(D + "dhw_roc.csv")
+Rd=Rd[Rd.threshold==4]
+DS=pd.read_csv(D + "dhw_shuffle_significance.csv")
+Q=pd.read_csv(OUT + "probabilistic_bleaching.csv")
+Q=Q[Q.baseline=="Zero"]
+AR=pd.read_csv(OUT + "bleaching_agreement_scores_by_region.csv")
+AR=AR[AR.rule=="Tuned k (regional)"]
+AS_=pd.read_csv(OUT + "bleaching_agreement_scores.csv")
+AS_=AS_[AS_.rule=="Tuned k (regional)"]
+SH=pd.read_csv(OUT + "shuffle_significance.csv").set_index(["stratum","lead","metric"])
+
+def line(ax,x,v,sig,c,lab,lw=1.2,zorder=2):
+	ax.plot(x,v,color=c,lw=lw,label=lab,zorder=zorder)
+	ax.scatter(x,v,s=9,color=c,facecolors=np.where(sig,c,"white"),linewidths=0.8,zorder=zorder+1)
+
 fig=plt.figure(figsize=(WIDTH,7.6))
-gs=gridspec.GridSpec(3,3,figure=fig,height_ratios=[1.05,1,1],hspace=0.48,wspace=0.32,left=0.07,right=0.93,top=0.97,bottom=0.07)
+gs=gridspec.GridSpec(3,3,figure=fig,height_ratios=[1.05,1,1],hspace=0.48,wspace=0.42,left=0.07,right=0.95,top=0.97,bottom=0.07)
 axa=fig.add_subplot(gs[0,:])
 axb,axc,axd=[fig.add_subplot(gs[1,k]) for k in range(3)]
 axe,axf,axg=[fig.add_subplot(gs[2,k]) for k in range(3)]
@@ -50,7 +86,7 @@ axb.set_xticks(leads)
 axb.set_xlabel("Forecast lead month")
 axb.set_ylabel("Anomaly correlation (% cells DHW ≥ 4)")
 axb.set_ylim(0.25,1.02)
-axb.legend(frameon=False,loc="lower left",ncol=2,fontsize=5.5,columnspacing=0.6,handlelength=1.2)
+axb.legend(frameon=False,loc="lower left",ncol=2,fontsize=5.2,columnspacing=0.4,handlelength=1.0)
 
 #### c, d: DHW SEDI and ROC ####
 scol={"All":"k","El Nino":"#eb6834","non-El Nino":"#1baf7a"}
@@ -96,7 +132,7 @@ xaxis(axf,"SEDI (bleaching ≥ 10%)")
 xaxis(axg,"ROC area (bleaching ≥ 10%)")
 for ax in [axc,axe,axf]:
 	ax.axhline(0,color="0.6",lw=0.5)
-axf.legend(frameon=False,loc="lower left",ncol=2,fontsize=6)
+axf.legend(frameon=False,loc="upper right",ncol=2,fontsize=6,columnspacing=0.8,handlelength=1.4)
 for ax in [axc,axe,axf]:
 	ax.set_ylim(-0.1,1.0)
 
