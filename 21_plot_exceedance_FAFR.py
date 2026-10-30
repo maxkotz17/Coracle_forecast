@@ -25,6 +25,17 @@ far_thresholds=np.round(np.arange(0,1.0001,0.01),2)
 #Regions = impact regions (70) and bleaching thresholds 10% / 40% for the v2 specs (19 <tag> <spec>; no-model regions: DHW
 #panels only); the coracle_v1 products keep 10% / 20%
 _V2=any(a in ("v2_mixed","v2_linear") for a in sys.argv[1:])
+#Forecast product for the exposure that conditions the FAFR panels (19; user 2026-10-30): rule=k (bleaching exposure with
+#the tuned k) or rule=p50 (>= 50% of realisations); v2 specs without rule= make both (file suffix _k / _p50)
+RULE=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("rule=")),None)
+RSX="" if RULE is None else "_" + RULE
+def run_both_rules():
+	"""v2 specs without rule=: rerun the calling script once per product."""
+	if _V2 and RULE is None:
+		import subprocess
+		for r in ["k","p50"]:
+			subprocess.run([sys.executable,sys.argv[0]]+sys.argv[1:]+["rule=" + r],check=True)
+		sys.exit(0)
 regions=["Global","Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea",
 	"Tropical_Eastern_Pacific"]
 col_scen={"fact":"#d62728","cf":"black"}
@@ -54,7 +65,8 @@ def fafr_panel(ax,M,reg,var,thresholds,lw=2,fontsize=7,min_n=10):
 	for i,t in enumerate(thresholds):
 		k=var + str(t)
 		s=M if reg=="Global" else M[M.region==reg]
-		fafr=s.loc[s["exposed_" + k + "_fact"],"FAFR_" + k].values
+		ex="exposed_" + k + "_fact" + ("_50" if RULE=="p50" and ("exposed_" + k + "_fact_50") in s else "")
+		fafr=s.loc[s[ex],"FAFR_" + k].values
 		n=len(fafr)
 		label=(("DHW ≥ " + str(t)) if var=="DHW" else ("Bleaching ≥ " + str(t) + "%")) + " (n=" + format(n,",") + ")"
 		if n<min_n:
@@ -79,6 +91,7 @@ def spec_args(argv):
 	return spec,"" if spec is None else "_" + spec,figdir
 
 if __name__=="__main__":
+	run_both_rules()
 	tag=sys.argv[1]
 	SPEC,SUF,FIGDIR=spec_args(sys.argv[2:])
 	E=pd.read_csv("data/exceedance_curves_pixels_" + tag + SUF + ".csv")
@@ -102,6 +115,6 @@ if __name__=="__main__":
 		h,l=axs[0,0].get_legend_handles_labels()
 		fig.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="upper center",ncol=2)
 		fig.tight_layout(rect=(0,0,1,0.96))
-		fig.savefig(FIGDIR + "exceedance_FAFR_" + reg + "_pixels_" + tag + ".png",dpi=300)
+		fig.savefig(FIGDIR + "exceedance_FAFR_" + reg + "_pixels_" + tag + RSX + ".png",dpi=300)
 		plt.close(fig)
-	print("Saved " + FIGDIR + "exceedance_FAFR_<region>_pixels_" + tag + ".png for " + ", ".join(regions))
+	print("Saved " + FIGDIR + "exceedance_FAFR_<region>_pixels_" + tag + RSX + ".png for " + ", ".join(regions))

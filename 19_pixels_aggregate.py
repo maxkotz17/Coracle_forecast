@@ -24,6 +24,13 @@ from coracle_utils import *
 #region and lead to frequency bias 1 over all hindcast years (41 <spec> [t40]: bleaching_agreement_k_regional_allyears.csv,
 #copied to model_outputs/<spec>/[t40/] on the HPC); counterfactual with the same k. The 50% rule on the window maximum is
 #kept as exposed_*_50. FAFR (1 - P_cf / P_f of the window maximum) is unchanged.
+#Two forecast products (user 2026-10-30): "p50" = a location counts where >= 50% of members (DHW forecast) / realisations
+#(bleaching, counterfactual) reach the threshold (conservative, fewer false positives); "k" = bleaching where the fraction of
+#realisations reaches the tuned k (expected frequency; DHW: no k is tuned, the k product uses the 50% rule for DHW).
+#Regional time series (column rule): "p50" and "k" per lead month (k: p05 / p95 = with the largest / smallest k of the
+#leave-one-year-out folds, bleaching_agreement_k_regional.csv), and "realisations" (median and 5-95% range over members /
+#realisations of the % of locations reaching the threshold). Summary table and FAFR curves (window l0-l1): rule "k" and
+#"p50".
 
 tag=sys.argv[1]
 SPEC=next((a for a in sys.argv[2:] if a in ("v2_mixed","v2_linear")),None)
@@ -50,6 +57,10 @@ if SPEC:
 	KREG={t:pd.read_csv("model_outputs/" + SPEC + "/" + ("" if t==10 else "t" + str(t) + "/") + "bleaching_agreement_k_regional_allyears.csv")
 		.set_index(["group","lead"]).k for v,t in thresholds if v=="Bleaching"}
 	print("Tuned k per region and lead (forecast rule):",{t:K.unstack().to_dict("index") for t,K in KREG.items()})
+	KL={t:pd.read_csv("model_outputs/" + SPEC + "/" + ("" if t==10 else "t" + str(t) + "/") + "bleaching_agreement_k_regional.csv")
+		.groupby(["group","lead"]).k for v,t in thresholds if v=="Bleaching"}
+	KMIN={t:g.min() for t,g in KL.items()}
+	KMAX={t:g.max() for t,g in KL.items()}
 	print("Bleaching thresholds evaluated with the models:",REACH)
 	def bleach_field(X,models):
 		"""Heat-driven bleaching (real, lead_month, Site_ID) from DHW, realisation j with parameter draw j."""
@@ -62,6 +73,7 @@ if SPEC:
 
 rows=[]
 counts={}
+rcounts={}
 nloc={}
 for p in parts:
 	D=xr.open_dataset(OUT_DIR + "DHW_pixels" + str(p) + "_" + tag + ".nc")
@@ -139,6 +151,23 @@ for p in parts:
 				c=(fields[(var,scen)].isel(Site_ID=sel)>=t).sum("Site_ID").transpose(...,"lead_month").values
 				key=(reg,var,t,scen)
 				counts[key]=counts.get(key,0)+c
+	#Rule-based regional counts per lead month: locations where the fraction of members / realisations reaching the
+	#threshold is >= 0.5 (p50) or >= the tuned k (k; k_lo / k_hi with the largest / smallest LOYO k)
+	for var,t in thresholds:
+		ok=valid[(var,t)]
+		for scen in ["fact","cf"]:
+			fdim="member" if (var=="DHW" and scen=="fact") else "real"
+			pl=(fields[(var,scen)]>=t).mean(fdim).transpose("lead_month","Site_ID").values
+			rules={"p50":np.full(pl.shape,0.5)}
+			if SPEC and var=="Bleaching":
+				for rname,K in [("k",KREG[t]),("k_lo",KMAX[t]),("k_hi",KMIN[t])]:
+					rules[rname]=np.stack([pd.Series(models).map(K.xs(l+1,level="lead")).values.astype(float) for l in range(pl.shape[0])])
+			for rname,kk in rules.items():
+				yes=(pl>=kk)&ok[None,:]
+				for reg in regions:
+					rsel=(np.ones(len(region),bool) if reg=="Global" else region==reg)&ok
+					key=(reg,var,t,scen,rname)
+					rcounts[key]=rcounts.get(key,0)+yes[:,rsel].sum(1)
 	print("Part " + str(p) + " done")
 
 P=pd.concat(rows,ignore_index=True)
@@ -152,8 +181,16 @@ for (reg,var,t,scen),c in counts.items():
 	pct=100*c/nloc[(reg,var,t)]
 	for l in range(nlead):
 		x=pct[:,l]
-		ts.append(dict(region=reg,nlocations=nloc[(reg,var,t)],variable=var,threshold=t,scenario=scen,lead_month=l+1,
-			month=months[l],median=np.median(x),p05=np.quantile(x,0.05),p95=np.quantile(x,0.95)))
+		ts.append(dict(region=reg,nlocations=nloc[(reg,var,t)],variable=var,threshold=t,scenario=scen,rule="realisations",
+			lead_month=l+1,month=months[l],median=np.median(x),p05=np.quantile(x,0.05),p95=np.quantile(x,0.95)))
+for (reg,var,t,scen,rname),c in rcounts.items():
+	if nloc[(reg,var,t)]==0 or rname in ("k_lo","k_hi"):
+		continue
+	pct=100*c/nloc[(reg,var,t)]
+	lo,hi=(100*rcounts[(reg,var,t,scen,"k_lo")]/nloc[(reg,var,t)],100*rcounts[(reg,var,t,scen,"k_hi")]/nloc[(reg,var,t)]) if rname=="k" else (pct,pct)
+	for l in range(nlead):
+		ts.append(dict(region=reg,nlocations=nloc[(reg,var,t)],variable=var,threshold=t,scenario=scen,rule=rname,
+			lead_month=l+1,month=months[l],median=pct[l],p05=lo[l],p95=hi[l]))
 pd.DataFrame(ts).to_csv(OUT_DIR + "region_timeseries_pixels_" + tag + SUF + ".csv",index=False)
 
 #Summary table and FAFR curves (window l0-l1)
@@ -161,21 +198,23 @@ window=months[l0-1].strftime("%b %Y") + "-" + months[l1-1].strftime("%b %Y")
 far_thresholds=np.round(np.arange(0,1.0001,0.01),2)
 table=[]
 curves=[]
-for var,t in thresholds:
-	k=var + str(t)
-	for reg in regions:
-		s=P if reg=="Global" else P[P.region==reg]
-		s=s[s["valid_" + k]]
-		n=len(s)
-		if n==0:
-			continue
-		e=s["exposed_" + k + "_fact"]
-		a=e & ~s["exposed_" + k + "_cf"]
-		table.append(dict(window=window,region=reg,nlocations=n,metric=var + " >= " + str(t) + ("%" if var=="Bleaching" else ""),
-			pct_exposed=100*e.mean(),pct_of_exposed_attributable=100*a.sum()/max(e.sum(),1),
-			pct_attributable=100*a.mean(),pct_FAFR_gt_0p5=100*(s["FAFR_" + k]>0.5).sum()/n))
-		for x in far_thresholds:
-			curves.append(dict(region=reg,variable=var,threshold=t,FAFR_threshold=x,pct_sites=100*(s["FAFR_" + k]>=x).sum()/n))
+for rule in (["k","p50"] if SPEC else ["p50"]):
+	for var,t in thresholds:
+		k=var + str(t)
+		sx="_50" if (rule=="p50" and SPEC and var=="Bleaching") else ""
+		for reg in regions:
+			s=P if reg=="Global" else P[P.region==reg]
+			s=s[s["valid_" + k]]
+			n=len(s)
+			if n==0:
+				continue
+			e=s["exposed_" + k + "_fact" + sx]
+			a=e & ~s["exposed_" + k + "_cf" + sx]
+			table.append(dict(window=window,rule=rule,region=reg,nlocations=n,metric=var + " >= " + str(t) + ("%" if var=="Bleaching" else ""),
+				pct_exposed=100*e.mean(),pct_of_exposed_attributable=100*a.sum()/max(e.sum(),1),
+				pct_attributable=100*a.mean(),pct_FAFR_gt_0p5=100*(s["FAFR_" + k]>0.5).sum()/n))
+			for x in far_thresholds:
+				curves.append(dict(rule=rule,region=reg,variable=var,threshold=t,FAFR_threshold=x,pct_sites=100*(s["FAFR_" + k]>=x).sum()/n))
 table=pd.DataFrame(table)
 table.to_csv(OUT_DIR + "forecast_stats_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + SUF + ".csv",index=False)
 pd.DataFrame(curves).to_csv(OUT_DIR + "FAFR_curves_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + SUF + ".csv",index=False)

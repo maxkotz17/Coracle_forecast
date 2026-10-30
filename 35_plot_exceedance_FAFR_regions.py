@@ -21,6 +21,7 @@ apply_figstyle()
 #spec (v2_mixed / v2_linear): 20/19 outputs with suffix _<spec> -> figs/Nino_forecast/<spec>/
 
 P=importlib.import_module("21_plot_exceedance_FAFR")
+P.run_both_rules()
 tag=sys.argv[1]
 SPEC,SUF,FIGDIR=P.spec_args(sys.argv[2:])
 E=pd.read_csv("data/exceedance_curves_pixels_" + tag + SUF + ".csv")
@@ -77,8 +78,8 @@ def draw_exceedance(ax,reg,j):
 fig,axs=region_grid(draw_exceedance,"Reef locations\nexceeding level (%)",["Peak DHW (°C-weeks)","Peak bleaching (%)"],top=0.955)
 h,l=axs[0,0].get_legend_handles_labels()
 fig.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="upper center",ncol=2)
-fig.savefig(FIGDIR + "exceedance_regions_pixels_" + tag + ".png",dpi=300)
-print("Saved " + FIGDIR + "exceedance_regions_pixels_" + tag + ".png")
+fig.savefig(FIGDIR + "exceedance_regions_pixels_" + tag + P.RSX + ".png",dpi=300)
+print("Saved " + FIGDIR + "exceedance_regions_pixels_" + tag + P.RSX + ".png")
 plt.close(fig)
 
 def draw_fafr(ax,reg,j):
@@ -89,5 +90,5 @@ def draw_fafr(ax,reg,j):
 	ax.xaxis.set_major_formatter(lambda v,pos: format(v,"g"))
 
 fig,axs=region_grid(draw_fafr,"Exposed locations at or\nabove threshold (%)",["FAFR threshold","FAFR threshold"],ylim_top=112)
-fig.savefig(FIGDIR + "FAFR_regions_pixels_" + tag + ".png",dpi=300)
-print("Saved " + FIGDIR + "FAFR_regions_pixels_" + tag + ".png")
+fig.savefig(FIGDIR + "FAFR_regions_pixels_" + tag + P.RSX + ".png",dpi=300)
+print("Saved " + FIGDIR + "FAFR_regions_pixels_" + tag + P.RSX + ".png")

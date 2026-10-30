@@ -16,7 +16,11 @@ from coracle_utils import *
 #Shading: 5-95% range across members (and impact-model coefficient draws) for the solid lines
 #pixels mode (all forecast locations, 19_pixels_aggregate.py): row 2 shows bleaching >= 10% (solid)
 #and >= 20% (dashed), global impact model only
-#Usage: python 09_plot_timeseries.py <tag, e.g. 2026-10_dGMT2025_coraltemp> [pixels] [spec]
+#Usage: python 09_plot_timeseries.py <tag, e.g. 2026-10_dGMT2025_coraltemp> [pixels] [spec] [rule=k|p50]
+#Two forecast products for the v2 specs (19 rule column; user 2026-10-30), one figure each: rule=p50 (% of locations
+#where >= 50% of members / realisations reach the threshold; no shading) -> timeseries_pixels_<tag>_p50.png, rule=k
+#(bleaching: fraction of realisations >= the k tuned per impact region and lead, shading = range of the leave-one-year-out
+#k; DHW as p50) -> timeseries_pixels_<tag>_k.png. Without rule= both are made.
 #spec (v2_mixed / v2_linear; pixels only): bleaching of the impact models of 53 (19 <tag> <spec>) -> figs/Nino_forecast/<spec>/
 
 tag=sys.argv[1]
@@ -29,6 +33,14 @@ os.makedirs(FIGDIR,exist_ok=True)
 IN_DIR=OUT_DIR if os.path.exists(OUT_DIR) else "data/"
 if pixels:
 	ts=pd.read_csv(IN_DIR + "region_timeseries_pixels_" + tag + SUF + ".csv",parse_dates=["month"]).rename(columns={"nlocations":"nsites"})
+	RULE=next((a.split("=")[1] for a in sys.argv[2:] if a.startswith("rule=")),None)
+	if "rule" in ts.columns and RULE is None:
+		import subprocess
+		for r in ["k","p50"]:
+			subprocess.run([sys.executable,sys.argv[0]]+sys.argv[1:]+["rule=" + r],check=True)
+		sys.exit(0)
+	if "rule" in ts.columns:
+		ts=ts[(ts.rule==RULE)|((ts.variable=="DHW")&(ts.rule=="p50"))] if RULE=="k" else ts[ts.rule==RULE]
 	dhw=ts[ts.variable=="DHW"]
 	bl=ts[ts.variable=="Bleaching"].assign(model=lambda d: np.where(d.threshold==10,"global","b20"))
 	#second bleaching threshold: 20% (coracle_v1) or 40% (v2 specs; 19 <tag> <spec>)
@@ -119,6 +131,6 @@ else:
 		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8"),
 		Line2D([],[],color="0.3",ls=":",lw=1.5,label="Regional impact model")]
 fig.legend(handles=handles,loc="lower center",ncol=(4 if pixels else 3),frameon=False,bbox_to_anchor=(0.5,0.0))
-fname=FIGDIR + "timeseries_" + ("pixels_" if pixels else "") + tag + ".png"
+fname=FIGDIR + "timeseries_" + ("pixels_" if pixels else "") + tag + ("_" + RULE if pixels and RULE else "") + ".png"
 fig.savefig(fname,dpi=300,bbox_inches="tight")
 print("Saved " + fname)
