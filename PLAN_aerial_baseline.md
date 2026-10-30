@@ -227,6 +227,12 @@ Mayotte and Comoros / South Madagascar (fitted East Africa, applied global), nam
 not in the Coral Triangle list). Fix: fit 53 on the forecast regions of each survey's location (location_regions), so
 fitting and application use one definition; rerun Stage 3.
 
+**CHANGED 2026-10-30 (user, after 67/68 `figs/hindcast_validation/binned_linear_sigmoid.png`):** sigmoid only for GBR and
+global (other regions: Delta BIC negative only for East Africa and Coral Triangle, where the sigmoid is not credible: East
+Africa plateau from 31 surveys at >= 8 DHW, A = 46 +- 24; Coral Triangle A at the bound 100, x0 = 9.5 beyond the data). Other
+reefs (impact regions Other + Eastern Indo-Pacific) get their own linear model (0.55 +- 0.48 %/DHW) instead of the global
+fallback (GBR-dominated, 4.77). SW Pacific and Red Sea keep their own (flat) models. Stage 3 and 4 rerun.
+
 ## Stage 4: forecasts with the new baseline
 
 **DONE 2026-10-30 (user go-ahead): 19 `<tag> v2_mixed` on the HPC for inits 2026-05 to 2026-10; time series + GIF (09/52), combined attribution maps (12), monthly forecast maps + GIF (62) in `figs/Nino_forecast/v2_mixed/`. Exposure: 50% rule (regional tuned k not applied to maps). Not yet regenerated with v2: FAFR / exceedance curves (14/20/21/35), impact curves (10/34), site products (08).**

@@ -5,7 +5,7 @@
 ###   v2_mixed  (main): GBR and global sigmoid  f = A / (1 + exp(-(DHW - x0) / s))  (fixest feNmlm, gaussian; 0 <= A <= 100:
 ###             heat-driven bleaching cannot exceed 100%, binding only for the GBR fit without 2017); Caribbean,
 ###             Coral Triangle, East Africa, SW Pacific, Red Sea linear  f = b DHW; global = fallback for the other regions
-###   v2_linear (sensitivity): linear DHW-only in all six regions and globally
+###   v2_linear (sensitivity): linear DHW-only in all seven regions and globally
 ### Heat-driven bleaching (zero-DHW baseline) = f(DHW) - f(0); with fixed effects = f(DHW) + FE (impact.py).
 ### For each specification and model: full fit and leave-one-year-out refits (each panel year left out once).
 ### Standard errors of the full fits (draws around the LOYO estimates use these, as 41): Conley 200 km (global and
@@ -48,9 +48,10 @@ base$region <- ir$impact_region[match(loc$ECOREGION[match(base$coord_id, loc$coo
 stopifnot(!any(is.na(base$region)))
 cat("New baseline:", nrow(base), "surveys\n"); print(table(base$region))
 
-regions <- c("Caribbean", "Coral_Triangle", "East_Africa", "GBR", "SW_Pacific", "Red_Sea")
+regions <- c("Caribbean", "Coral_Triangle", "East_Africa", "GBR", "SW_Pacific", "Red_Sea", "Other")
+model_regions <- list(Other = c("Other", "Eastern_Indo_Pacific"))
 specs <- list(v2_mixed  = c(Global = "sigmoid", Caribbean = "linear", Coral_Triangle = "linear", East_Africa = "linear",
-                            GBR = "sigmoid", SW_Pacific = "linear", Red_Sea = "linear"),
+                            GBR = "sigmoid", SW_Pacific = "linear", Red_Sea = "linear", Other = "linear"),
               v2_linear = c(Global = "linear", setNames(rep("linear", length(regions)), regions)))
 fe_rhs <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"
 
@@ -113,7 +114,7 @@ for (spec in names(specs)) {
   P <- list(); FE <- list()
   for (model in names(specs[[spec]])) {
     form <- specs[[spec]][[model]]
-    d <- if (model == "Global") base else base %>% filter(region == model)
+    d <- if (model == "Global") base else base %>% filter(region %in% (if (is.null(model_regions[[model]])) model else model_regions[[model]]))
     m <- fit_one(d, form)
     V <- vc(m, model)
     write.csv(V, paste0(out_dir, spec, "/vcov_", model, ".csv"))
