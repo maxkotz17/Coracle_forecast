@@ -27,12 +27,15 @@ apply_figstyle()
 #(0-1; ROC 0.5-1).
 #Usage: python 60_plot_skill_overview_v2.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_overview.png
 
-SPEC=sys.argv[1] if len(sys.argv)>1 and not sys.argv[1].startswith("sig=") else "v2_mixed"
+SPEC=sys.argv[1] if len(sys.argv)>1 and not sys.argv[1].startswith("sig=") and sys.argv[1]!="allyears" else "v2_mixed"
 #Bleaching significance (filled markers): "sig=obs" random-year exposure (72 staged, random_year_obs_significance.csv),
 #"sig=full" random exposure + random regional impact model (random_year_full_significance.csv), default: year shuffle (56)
 SIGNAME=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("sig=")),None)
 SIGFILE={"obs":"random_year_obs_significance.csv","full":"random_year_full_significance.csv",None:"shuffle_significance.csv"}[SIGNAME]
 SIGSUF="" if SIGNAME is None else "_sig-" + SIGNAME
+#"allyears": regional bleaching panels (f-g, i-j) over all years instead of El Nino windows (user 2026-10-30) -> *_allyears
+ALLY="allyears" in sys.argv[1:]
+SIGSUF+="_allyears" if ALLY else ""
 
 OUT="model_outputs/" + SPEC + "/"
 D="data/skill/"
@@ -135,7 +138,7 @@ def bleach_row(axes,o,thr):
 	xaxis(ax1,"SEDI (bleaching ≥ " + str(thr) + "%)")
 	ax1.legend(frameon=False,loc="lower left",fontsize=6)
 	for r in bleach_regions:
-		k=r + "|El Nino"
+		k=r if ALLY else r + "|El Nino"
 		if not (AR.group==k).any():
 			continue   #region not evaluated at this threshold (fitted response below it, or < 10 events)
 		c=rcol[r]
@@ -146,8 +149,8 @@ def bleach_row(axes,o,thr):
 		sig=np.array([bool(SH.significant.get((k,l,"roc"),False)) for l in X])
 		line(ax3,X,d.value.reindex(X).values,sig,c,rlab[r])
 		ax3.axhline(d.value.get(-1,np.nan),color=c,ls="--",lw=0.7)
-	xaxis(ax2,"SEDI (bleaching ≥ " + str(thr) + "%), El Niño")
-	xaxis(ax3,"ROC area (bleaching ≥ " + str(thr) + "%), El Niño")
+	xaxis(ax2,"SEDI (bleaching ≥ " + str(thr) + "%)" + ("" if ALLY else ", El Niño"))
+	xaxis(ax3,"ROC area (bleaching ≥ " + str(thr) + "%)" + ("" if ALLY else ", El Niño"))
 bleach_row((axe,axf,axg),OUT,10)
 bleach_row((axh,axi,axj),OUT + "t40/",40)
 for ax in [axc,axe,axf,axh,axi]:
