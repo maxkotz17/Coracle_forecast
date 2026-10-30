@@ -94,6 +94,8 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 65_survey_exclusions.py | local | Targeted survey exclusions of the v2 baseline (user 2026-10-29, option (a); reasons in `data_exclusions.txt`): Tanzania Jul-Nov 2024 MERMAID post-peak mortality surveys (86), Madagascar 2016 MERMAID surveys without a pale category (31) → `data/excluded_surveys.csv`; read by 53 and `impact.drop_excluded` (v2 samples of 31/41/44/47/55). GBR Keppel June/Oct 2020 post-peak rounds excluded in gbr_external |
 | 66_postpeak_sensitivity.R | local | Sensitivity (option b): general post-peak rule (max DHW previous 6/9 months >= 4 and DHW at survey < half of it; + Madagascar 2016 rule), linear slopes per model vs all surveys and the targeted exclusions → `tables/postpeak_sensitivity.{tex,pdf,jpg}`, `model_outputs/postpeak_sensitivity.csv` |
 | 67_binned_linear_sigmoid.R → 68_plot_binned_linear_sigmoid.py | local | Main figure for the impact-model choice: shape of the DHW-bleaching relationship per impact region on the v2 sample (53's FE, exclusions, 63 regions): binned FE (one rule: candidate edges 1 DHW to 8, 2 DHW to 16, 16-20, >= 20; highest bin with < 30 surveys merged down; x axis to the 99th percentile, >= 12), linear and sigmoid fits (profile-grid starts, sigmoid_fit.R) on the same surveys incl. all additions (panel_additions.R), ΔBIC = BIC(sigmoid) − BIC(linear) from RSS (iid); Coral Triangle split test → `binned_linear_sigmoid_ct_split.png`; `model_outputs/shape/`, `figs/hindcast_validation/binned_linear_sigmoid.png`, `tables/binned_linear_sigmoid.{tex,pdf,jpg}` (replaces gbr_external 21's figure; no Coracle-sample comparison) |
+| 70_forecast_regions.py | local + HPC | Forecast regions = impact regions (user 2026-10-30): `region` of `data/location_regions.csv` (and `data/pixel_map.csv` on the HPC) set from 63's impact regions (Tropical Eastern Pacific = `Tropical_Eastern_Pacific`, no "Other"); old regions kept as `region_2026_10_29`. Rerun after 15/16 or 63 |
+| panel_additions.R | — | All survey additions (hawaii_external, nwpacific_external, Atlantic_external, noaa_crw_external, mermaid_topup) for 53/67; `options(panel_additions=...)` restricts sources |
 | 55_bias_decomposition.py | local | Frequency bias of heat-driven bleaching >= 10% (observed DHW, LOYO) for coracle_v1 / v2_linear / v2_mixed by survey source and region → `tables/bias_decomposition.jpg` |
 | 29_bleaching_case_studies.py → 30_plot_bleaching_case_studies.py | local | Bleaching case studies (all population surveys): ROC area, hit rate, FAR for >=10% bleaching, observed vs forecast DHW by lead |
 | 48_obs_hotspot_monthly.py | HPC | Observed CoralTemp monthly-mean hotspot (SST − MMM) at all locations 1985–2024 (from 17's daily files) → `PIXEL_DIR/obs_hotspot_monthly_1985_2024.nc` (wrapper `run_48_obs_monthly.sh`) |
@@ -119,7 +121,11 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   `/esarchive/Coracle/GMT_attr_stats/slopes.nc` (central slopes).
 
 ## Decisions (agreed with the user)
-- Regions (full-reef products): MEOW-based (15); the Coral Triangle is split by MEOW ecoregion into
+- Benchmark bleaching dataset (user 2026-10-30): `data/benchmark_bleaching_panel_v2.csv`, written by 53 = the exact v2
+  fitting sample (Coracle population surveys + gbr_external + panel_additions.R, targeted exclusions applied; column
+  `dataset` = source, `region` = impact region); the v2 validation sample (26 v2, `data/bleach_validation/surveys_v2.csv`)
+  is Coracle allpop + the same additions (24,938 surveys). Sources and rules: `data_sources_search.md`.
+- Regions since 2026-10-30: forecast regions = impact regions (70). Earlier (kept as region_2026_10_29): MEOW-based (15); the Coral Triangle is split by MEOW ecoregion into
   `Coral_Triangle_S` "Southern Coral Triangle" (Sunda Shelf, Andaman, Java Transitional + Sulawesi/
   Makassar, Lesser Sunda, Banda Sea, Papua; high exposure) and `Coral_Triangle_NE` "Northern & Eastern
   Coral Triangle" (Philippines/N Borneo, Bismarck Sea, W Caroline Is.; low exposure). 19/20 read regions
