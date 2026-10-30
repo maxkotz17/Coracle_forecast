@@ -15,7 +15,10 @@ from coracle_utils import *
 #zero-DHW baseline. Usage: python 19_pixels_aggregate.py <tag> [first lead, default 2] [last lead, default 7] [spec]
 #spec (v2_mixed / v2_linear, PLAN_aerial_baseline.md Stage 4): impact models of 53 via impact.py instead (regional model
 #per location from its impact region, f(DHW) - f(0) clipped to 0-100, central full-fit parameters + one covariance draw
-#per realisation); outputs with suffix _<spec>.
+#per realisation); outputs with suffix _<spec>. Bleaching thresholds 10% and 40% (user 2026-10-30), each only at locations
+#whose impact model reaches it (impact.regions_reaching; no-model regions Red Sea & Arabia, SW Pacific & E Indo-Pacific,
+#Tropical Eastern Pacific: NaN), so bleaching percentages are of the locations with a model reaching the threshold.
+#Regions = impact regions (70, data/pixel_map.csv).
 
 tag=sys.argv[1]
 SPEC=next((a for a in sys.argv[2:] if a in ("v2_mixed","v2_linear")),None)
@@ -25,8 +28,8 @@ l0=nums[0] if len(nums)>0 else 2
 l1=nums[1] if len(nums)>1 else 7
 parts=range(1,9)
 region_of=pd.read_csv("data/pixel_map.csv").set_index("coord_id").region
-regions=["Global","Caribbean","Coral_Triangle_S","Coral_Triangle_NE","East_Africa","GBR","SW_Pacific","Red_Sea","Eastern_Indo_Pacific","Other"]
-thresholds=[("DHW",4),("DHW",8),("Bleaching",10),("Bleaching",20)]
+regions=["Global","Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea","Tropical_Eastern_Pacific"]
+thresholds=[("DHW",4),("DHW",8),("Bleaching",10),("Bleaching",40 if SPEC else 20)]
 
 #Global impact model coefficient draws, one per realisation
 rng=np.random.default_rng(42)
@@ -37,6 +40,9 @@ if SPEC:
 	from impact import Impact
 	IM=Impact(SPEC)
 	eps=IM.draws(N_REAL,np.random.default_rng(42))
+	from impact import regions_reaching
+	REACH={t:sorted(regions_reaching(SPEC,t)) for v,t in thresholds if v=="Bleaching"}
+	print("Bleaching thresholds evaluated with the models:",REACH)
 	def bleach_field(X,models):
 		"""Heat-driven bleaching (real, lead_month, Site_ID) from DHW, realisation j with parameter draw j."""
 		X=X.transpose("real","lead_month","Site_ID")
@@ -69,6 +75,8 @@ for p in parts:
 		B_f=(slope*f_real).clip(min=0)
 		B_c=(slope*c_real).clip(min=0)
 	fields={("DHW","fact"):f_mem,("DHW","cf"):c_real,("Bleaching","fact"):B_f,("Bleaching","cf"):B_c}
+	#Locations where a threshold is evaluated (bleaching: a model reaching it)
+	valid={(var,t):np.isin(models,REACH[t]) if (SPEC and var=="Bleaching") else np.ones(len(region),bool) for var,t in thresholds}
 
 	#Per-location metrics: whole forecast for maps, window l0-l1 for exposure/FAFR
 	med=f_mem.median("member")
@@ -89,6 +97,10 @@ for p in parts:
 		p_f=(fields[(var,"fact")].sel(**win).max("lead_month")>=t).mean(fdim).values
 		p_c=(fields[(var,"cf")].sel(**win).max("lead_month")>=t).mean("real").values
 		k=var + str(t)
+		ok=valid[(var,t)]
+		p_f=np.where(ok,p_f,np.nan)
+		p_c=np.where(ok,p_c,np.nan)
+		out["valid_" + k]=ok
 		out["P_" + k + "_fact"]=p_f
 		out["P_" + k + "_cf"]=p_c
 		out["exposed_" + k + "_fact"]=p_f>=0.5
@@ -99,9 +111,10 @@ for p in parts:
 
 	#Regional exceedance counts per member/realisation and month
 	for reg in regions:
-		sel=np.ones(len(region),bool) if reg=="Global" else region==reg
-		nloc[reg]=nloc.get(reg,0)+int(sel.sum())
+		rsel=np.ones(len(region),bool) if reg=="Global" else region==reg
 		for var,t in thresholds:
+			sel=rsel&valid[(var,t)]
+			nloc[(reg,var,t)]=nloc.get((reg,var,t),0)+int(sel.sum())
 			for scen in ["fact","cf"]:
 				c=(fields[(var,scen)].isel(Site_ID=sel)>=t).sum("Site_ID").transpose(...,"lead_month").values
 				key=(reg,var,t,scen)
@@ -114,10 +127,12 @@ P.to_csv(OUT_DIR + "pixel_metrics_" + tag + SUF + ".csv",index=False)
 #Regional time series
 ts=[]
 for (reg,var,t,scen),c in counts.items():
-	pct=100*c/max(nloc[reg],1)
+	if nloc[(reg,var,t)]==0:
+		continue
+	pct=100*c/nloc[(reg,var,t)]
 	for l in range(nlead):
 		x=pct[:,l]
-		ts.append(dict(region=reg,nlocations=nloc[reg],variable=var,threshold=t,scenario=scen,lead_month=l+1,
+		ts.append(dict(region=reg,nlocations=nloc[(reg,var,t)],variable=var,threshold=t,scenario=scen,lead_month=l+1,
 			month=months[l],median=np.median(x),p05=np.quantile(x,0.05),p95=np.quantile(x,0.95)))
 pd.DataFrame(ts).to_csv(OUT_DIR + "region_timeseries_pixels_" + tag + SUF + ".csv",index=False)
 
@@ -130,7 +145,10 @@ for var,t in thresholds:
 	k=var + str(t)
 	for reg in regions:
 		s=P if reg=="Global" else P[P.region==reg]
+		s=s[s["valid_" + k]]
 		n=len(s)
+		if n==0:
+			continue
 		e=s["exposed_" + k + "_fact"]
 		a=e & ~s["exposed_" + k + "_cf"]
 		table.append(dict(window=window,region=reg,nlocations=n,metric=var + " >= " + str(t) + ("%" if var=="Bleaching" else ""),

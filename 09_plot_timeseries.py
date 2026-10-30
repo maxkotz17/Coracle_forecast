@@ -31,6 +31,8 @@ if pixels:
 	ts=pd.read_csv(IN_DIR + "region_timeseries_pixels_" + tag + SUF + ".csv",parse_dates=["month"]).rename(columns={"nlocations":"nsites"})
 	dhw=ts[ts.variable=="DHW"]
 	bl=ts[ts.variable=="Bleaching"].assign(model=lambda d: np.where(d.threshold==10,"global","b20"))
+	#second bleaching threshold: 20% (coracle_v1) or 40% (v2 specs; 19 <tag> <spec>)
+	BL2=int(ts.loc[(ts.variable=="Bleaching")&(ts.threshold!=10),"threshold"].iloc[0])
 	bl_series=[("global","-"),("b20","--")]
 	unit="Reef locations"
 else:
@@ -40,12 +42,14 @@ else:
 	unit="Sites"
 
 if pixels:
-	regions=["Global","Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific"]
+	regions=(["Global","Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific",
+		"Red_Sea","Tropical_Eastern_Pacific"] if SPEC else ["Global","Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific"])
 else:
 	regions=["Global","Caribbean","East_Africa","Coral_Triangle","GBR","SW_Pacific"]
-labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","East_Africa":"East Africa",
+labels={"Global":"Global","Caribbean":"Tropical Atlantic" if SPEC else "Caribbean","NW_Pacific":"NW Pacific",
+	"Western_Indian_Ocean":"Western Indian Ocean","Red_Sea":"Red Sea & Arabia","Tropical_Eastern_Pacific":"Tropical Eastern Pacific","Coral_Triangle":"Coral Triangle","East_Africa":"East Africa",
 	"Coral_Triangle_S":"Southern Coral Triangle","Coral_Triangle_NE":"N. & E. Coral Triangle",
-	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific"}
+	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific & E Indo-Pacific" if SPEC else "SW Pacific"}
 col={"fact":"tab:red","cf":"tab:blue"}
 
 import matplotlib.gridspec as gridspec
@@ -109,7 +113,7 @@ handles=[Line2D([],[],color=col["fact"],lw=1.5,label="Forecast"),
 	Line2D([],[],color=col["cf"],lw=1.5,label="Counterfactual forecast")]
 if pixels:
 	handles+=[Line2D([],[],color="0.3",ls="-",lw=1.5,label="DHW ≥ 4 / bleaching ≥ 10%"),
-		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8 / bleaching ≥ 20%")]
+		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8 / bleaching ≥ " + str(BL2) + "%")]
 else:
 	handles+=[Line2D([],[],color="0.3",ls="-",lw=1.5,label="DHW ≥ 4 / global impact model"),
 		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8"),

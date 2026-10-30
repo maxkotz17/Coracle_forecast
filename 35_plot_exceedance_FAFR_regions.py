@@ -13,7 +13,7 @@ apply_figstyle()
 # exceedance_regions_*: per region, % of reef locations whose peak DHW (left) / heat-driven bleaching (right)
 #    exceeds each level, forecast vs counterfactual forecast
 # FAFR_regions_*: per region, % of exposed locations with a fraction of attributable forecast risk at or above
-#    each threshold, DHW >= 4/8 (left) and bleaching >= 10/20% (right); thresholds with < 10 exposed
+#    each threshold, DHW >= 4/8 (left) and bleaching >= 10/20% (right; v2 specs: 10/40%); thresholds with < 10 exposed
 #    locations are not drawn
 #Two regions per row (DHW | bleaching pairs), one panel letter per region.
 #Run locally on 20_exceedance_curves.py and 19_pixels_aggregate.py output.
@@ -26,12 +26,13 @@ SPEC,SUF,FIGDIR=P.spec_args(sys.argv[2:])
 E=pd.read_csv("data/exceedance_curves_pixels_" + tag + SUF + ".csv")
 M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + SUF + ".csv")
 
-regions=["Caribbean","Red_Sea","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific",
-	"Eastern_Indo_Pacific","Other"]
-rlab={"Caribbean":"Caribbean","Red_Sea":"Red Sea","East_Africa":"East Africa",
+#Impact regions (70); Red Sea & Arabia, SW Pacific & E Indo-Pacific and Tropical Eastern Pacific have no bleaching model
+regions=["Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea",
+	"Tropical_Eastern_Pacific"]
+rlab={"Caribbean":"Tropical Atlantic","GBR":"Great Barrier Reef","NW_Pacific":"NW Pacific",
 	"Coral_Triangle_S":"Southern Coral Triangle","Coral_Triangle_NE":"Northern & Eastern Coral Triangle",
-	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific","Eastern_Indo_Pacific":"Eastern Indo-Pacific",
-	"Other":"Other reefs"}
+	"Western_Indian_Ocean":"Western Indian Ocean","SW_Pacific":"SW Pacific & E Indo-Pacific","Red_Sea":"Red Sea & Arabia",
+	"Tropical_Eastern_Pacific":"Tropical Eastern Pacific"}
 nrow=(len(regions)+1)//2
 
 def region_grid(draw,ylabel,xlabels,ylim_top=None,top=0.975):

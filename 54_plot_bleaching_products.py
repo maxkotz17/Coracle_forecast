@@ -34,9 +34,11 @@ CI="ci" in sys.argv[2:]
 #"elnino" (with regions): regional rows within El Nino windows (user 2026-10-30) -> *_regions_elnino*
 EN="elnino" in sys.argv[2:]
 #Bleaching significance (filled markers): "sig=obs" random-year exposure (72 staged, random_year_obs_significance.csv),
-#"sig=full" random exposure + random regional impact model (random_year_full_significance.csv), default: year shuffle (56)
+#"sig=full" random exposure + random regional impact model (survey-weighted draws, random_year_full_significance.csv), "sig=full_uniform"
+#the same with uniform draws of the regional model (user 2026-10-30: main), default: year shuffle (56)
 SIGNAME=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("sig=")),None)
-SIGFILE={"obs":"random_year_obs_significance.csv","full":"random_year_full_significance.csv",None:"shuffle_significance.csv"}[SIGNAME]
+SIGFILE={"obs":"random_year_obs_significance.csv","full":"random_year_full_significance.csv",
+	"full_uniform":"random_year_full_uniform_significance.csv",None:"shuffle_significance.csv"}[SIGNAME]
 SIGSUF="" if SIGNAME is None else "_sig-" + SIGNAME
 
 SUF=("_regions" if REG else "") + ("_elnino" if EN else "") + ("_ci" if CI else "")

@@ -11,7 +11,8 @@ from coracle_utils import *
 #realisation before quantiles are taken. Global impact model, coefficient draws as 19.
 #Usage: python 20_exceedance_curves.py <tag> [first lead, default 2] [last lead, default 7] [spec]
 #spec (v2_mixed / v2_linear): bleaching of the impact models of 53 via impact.py, parameter draws as 19 <tag> <spec>;
-#output with suffix _<spec>.
+#output with suffix _<spec>. Regions = impact regions (70); bleaching curves only over locations with a bleaching model
+#(no-model regions: DHW curves only).
 
 tag=sys.argv[1]
 SPEC=next((a for a in sys.argv[2:] if a in ("v2_mixed","v2_linear")),None)
@@ -20,7 +21,7 @@ nums=[int(a) for a in sys.argv[2:] if a.isdigit()]
 l0=nums[0] if len(nums)>0 else 2
 l1=nums[1] if len(nums)>1 else 7
 region_of=pd.read_csv("data/pixel_map.csv").set_index("coord_id").region
-regions=["Global","Caribbean","Coral_Triangle_S","Coral_Triangle_NE","East_Africa","GBR","SW_Pacific","Red_Sea","Eastern_Indo_Pacific","Other"]
+regions=["Global","Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea","Tropical_Eastern_Pacific"]
 #v2 sigmoid models reach up to ~70% bleaching
 levels={"DHW":np.arange(0,30.01,0.5),"Bleaching":np.arange(0,(100 if SPEC else 60)+0.01,1.0)}
 
@@ -52,10 +53,12 @@ for p in range(1,9):
 		B_f=np.clip(slope*f_real,0,None)
 		B_c=np.clip(slope*c_real,0,None)
 	fields={("DHW","fact"):f_mem,("DHW","cf"):c_real,("Bleaching","fact"):B_f,("Bleaching","cf"):B_c}
+	has=np.array([m!="None" for m in models]) if SPEC else np.ones(len(region),bool)
 	for reg in regions:
-		sel=np.ones(len(region),bool) if reg=="Global" else region==reg
-		nloc[reg]=nloc.get(reg,0)+int(sel.sum())
+		rsel=np.ones(len(region),bool) if reg=="Global" else region==reg
 		for (var,scen),v in fields.items():
+			sel=rsel&has if var=="Bleaching" else rsel
+			nloc[(reg,var)]=nloc.get((reg,var),0)+(int(sel.sum()) if scen=="fact" else 0)
 			vs=v[:,sel]
 			c=np.stack([(vs>x).sum(1) for x in levels[var]],axis=1)
 			counts[(reg,var,scen)]=counts.get((reg,var,scen),0)+c
@@ -63,10 +66,12 @@ for p in range(1,9):
 
 rows=[]
 for (reg,var,scen),c in counts.items():
-	pct=100*c/max(nloc[reg],1)
+	if nloc[(reg,var)]==0:
+		continue
+	pct=100*c/nloc[(reg,var)]
 	q=np.quantile(pct,[0.025,0.5,0.975,0.99],axis=0)
 	for k,x in enumerate(levels[var]):
-		rows.append(dict(region=reg,nlocations=nloc[reg],variable=var,scenario=scen,level=x,
+		rows.append(dict(region=reg,nlocations=nloc[(reg,var)],variable=var,scenario=scen,level=x,
 			p025=q[0,k],median=q[1,k],p975=q[2,k],p99=q[3,k]))
 pd.DataFrame(rows).to_csv(OUT_DIR + "exceedance_curves_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + SUF + ".csv",index=False)
 print("Saved exceedance curves")

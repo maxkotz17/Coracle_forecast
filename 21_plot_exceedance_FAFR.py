@@ -22,17 +22,25 @@ import os
 #The panel functions are also used by 35_plot_exceedance_FAFR_regions.py.
 
 far_thresholds=np.round(np.arange(0,1.0001,0.01),2)
-regions=["Global","Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific"]
+#Regions = impact regions (70) and bleaching thresholds 10% / 40% for the v2 specs (19 <tag> <spec>; no-model regions: DHW
+#panels only); the coracle_v1 products keep 10% / 20%
+_V2=any(a in ("v2_mixed","v2_linear") for a in sys.argv[1:])
+regions=["Global","Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea",
+	"Tropical_Eastern_Pacific"]
 col_scen={"fact":"#d62728","cf":"black"}
 lab_scen={"fact":"Forecast","cf":"Counterfactual forecast"}
 col_thr={0:"#2a78d6",1:"#eb6834"}
-variables=[("DHW","Peak DHW (°C-weeks)",[4,8]),("Bleaching","Peak heat-driven bleaching (% of colonies)",[10,20])]
+variables=[("DHW","Peak DHW (°C-weeks)",[4,8]),("Bleaching","Peak heat-driven bleaching (% of colonies)",[10,40] if _V2 else [10,20])]
 
 def exceedance_panel(ax,E,reg,var,lw=2):
 	"""% of locations exceeding each level: forecast and counterfactual median, 95% range and the
 	counterfactual's 99th percentile."""
 	for scen in ["cf","fact"]:
 		d=E[(E.region==reg)&(E.variable==var)&(E.scenario==scen)].sort_values("level")
+		if not len(d):
+			#no bleaching model in this region: empty panel
+			ax.set_xlim(0,100)
+			return
 		if scen=="cf":
 			ax.fill_between(d.level,d.p975,d.p99,color="0.85",lw=0)
 		ax.fill_between(d.level,d.p025,d.p975,color=col_scen[scen],alpha=0.2 if scen=="fact" else 0.25,lw=0)
