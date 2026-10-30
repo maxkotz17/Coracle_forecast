@@ -2,8 +2,8 @@
 ### Shape of the DHW-bleaching relationship per impact region for the v2 baseline (53's sample: Coracle Population
 ### surveys + GBR transects/RHIS/aerial, targeted exclusions of 65, regions of 63), with 53's fixed effects
 ### (Site_ID + Date_Year + Ecoregion_Name^Date_Month), three models on the same surveys:
-###   binned: DHW bin dummies with the bins of gbr_external/figs/binned_models.png (user 2026-10-30; per region, after
-###           that script's merging of sparse bins)
+###   binned: DHW bin dummies; one rule for all panels (user 2026-10-30): candidate edges 1 DHW wide to 8, 2 DHW wide to
+###           16, 16-20, >= 20; the highest bin with < 30 surveys is merged into the bin below until none is left
 ###   linear: b DHW;  sigmoid: A / (1 + exp(-(DHW - x0) / s)), 0 <= A <= 100, s >= 0.1 (53's fit_sigmoid)
 ### Sigmoid fitted with profile-grid starting values (sigmoid_fit.R).
 ### Delta BIC = BIC(sigmoid) - BIC(linear) from the residual sums of squares with the same fixed effects
@@ -67,15 +67,13 @@ vc <- function(m, group) {
   list(V = vcov(m, cluster = ~Date_Year), method = "year_cluster")
 }
 source("~/Documents/projects/Coracle_forecast/sigmoid_fit.R")   # fit_sigmoid(d, fe_rhs): profile-grid starts
-edges <- list(Global = c(0:8, 10, 12, Inf), GBR = c(0:8, 10, Inf), Caribbean = c(0, 1, 2, 4, 8, Inf),
-              Coral_Triangle = c(0, 1, 2, 4, 6, Inf), East_Africa = c(0, 2, 6, Inf), SW_Pacific = c(0, 1, 2, 6, Inf),
-              Red_Sea = c(0, 2, 6, Inf))
-# Groups new on 2026-10-30 (NW Pacific, Coral Triangle parts): gbr_external 20's rule (0-1, 1-2, 2-4, 4-6, 6-8, >= 8; a bin
-# with < 30 surveys merged into the bin below); Western Indian Ocean keeps the East Africa bins
-edges$Western_Indian_Ocean <- edges$East_Africa
-merge_edges <- function(dhw, e = c(0, 1, 2, 4, 6, 8, Inf)) {
+# Bins (one rule for all panels, user 2026-10-30): candidate edges 1 DHW wide to 8, 2 DHW wide to 16, then 16-20 and >= 20;
+# repeatedly merge the highest bin with fewer than MIN_BIN surveys into the bin below (gbr_external 20's merge rule)
+MIN_BIN <- 30
+CANDIDATE_EDGES <- c(0:8, 10, 12, 14, 16, 20, Inf)
+merge_edges <- function(dhw, e = CANDIDATE_EDGES, nmin = MIN_BIN) {
   repeat {
-    k <- which(table(cut(dhw, e, right = FALSE)) < 30)
+    k <- which(table(cut(dhw, e, right = FALSE)) < nmin)
     k <- k[k > 1]
     if (length(k) == 0) return(e)
     e <- e[-(max(k))]
@@ -84,7 +82,7 @@ merge_edges <- function(dhw, e = c(0, 1, 2, 4, 6, 8, Inf)) {
 make_bins <- function(dhw, e) list(bin = cut(dhw, e, right = FALSE, labels = paste0("bin", seq_len(length(e) - 1))), edges = e)
 sig <- function(A, x0, s, x) A / (1 + exp(-(x - x0) / s))
 
-xg <- seq(0, 16, by = 0.1)
+xg <- seq(0, 22, by = 0.1)
 B_out <- list(); F_out <- list(); C_out <- list(); H_out <- list()
 for (g in names(groups)) {
   cat("Group", g, "\n")
@@ -94,9 +92,7 @@ for (g in names(groups)) {
   d <- d[obs(ml), ]
   ml <- feols(as.formula(paste("Percent_Bleached ~ DHW", fe_rhs)), data = d, notes = FALSE)
   n <- nobs(ml)
-  # Caribbean and NW Pacific: fine bins (user 2026-10-30, enough data after the survey additions), sparse bins merged
-  Bn <- make_bins(d$DHW, if (g %in% c("Caribbean", "NW_Pacific")) merge_edges(d$DHW, c(0:8, 10, 12, Inf))
-                         else if (is.null(edges[[g]])) merge_edges(d$DHW) else edges[[g]])
+  Bn <- make_bins(d$DHW, merge_edges(d$DHW))
   d$DHW_bin <- Bn$bin
   ref <- levels(d$DHW_bin)[1]
   mb <- feols(as.formula(paste0("Percent_Bleached ~ i(DHW_bin, ref = \"", ref, "\")", fe_rhs)), data = d, notes = FALSE)

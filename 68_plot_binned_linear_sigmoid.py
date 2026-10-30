@@ -30,11 +30,13 @@ labels={"Global":"Global","Caribbean":"Tropical Atlantic","Coral_Triangle":"Cora
 	"CT_S":"Southern Coral Triangle","CT_NE":"N. & E. Coral Triangle"}
 colors={"Global":"k","Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","Western_Indian_Ocean":"#1baf7a","GBR":"#e87ba4",
 	"SW_Pacific":"#6250d6","Red_Sea":"#c0392b","NW_Pacific":"#8c6d31","CT_S":"#c4501c","CT_NE":"#f2a46b"}
-XMAX=12
-hb=np.arange(0,XMAX+0.5,0.5)
+#x axis per panel: 99th percentile of the panel's survey DHW, rounded up to an even number, at least 12
+xmax=lambda g:max(12,2*int(np.ceil(H[H.group==g].DHW.quantile(0.99)/2)))
 
 def panel(ax,hx,g):
 	"""Binned, linear and sigmoid fits of group g, histogram of its survey DHW below."""
+	XMAX=xmax(g)
+	hb=np.arange(0,XMAX+0.5,0.5)
 	c=colors[g]
 	f=F.loc[g]
 	cv=C[(C.group==g)&(C.DHW<=XMAX)]
