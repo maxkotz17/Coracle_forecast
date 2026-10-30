@@ -34,6 +34,17 @@ def drop_excluded(S):
 	print("drop_excluded:",int(nomodel.sum()),"surveys in regions without a bleaching model removed",flush=True)
 	return S[keep.values&~nomodel]
 
+def threshold_arg(argv,default=10):
+	"""Bleaching threshold from a "t<N>" argument (e.g. t40 -> 40) and its output subfolder ("t40/"; "" for the default)."""
+	t=next((a for a in argv if len(a)>1 and a[0]=="t" and a[1:].isdigit()),None)
+	return (int(t[1:]),t + "/") if t else (default,"")
+
+def regions_reaching(spec,thr,dhw_max=20):
+	"""Impact models whose central heat-driven bleaching f(dhw_max) - f(0) reaches thr (user 2026-10-30: a threshold is only
+	evaluated where the fitted response can reach it within the observed heat range)."""
+	I=Impact(spec)
+	return {m for m in I.form if I.bleach(np.array([dhw_max]),np.array([m]))[0]>=thr}
+
 def logistic(D,A,x0,s):
 	return A/(1+np.exp(-(D-x0)/s))
 

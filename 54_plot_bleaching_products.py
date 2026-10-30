@@ -32,10 +32,11 @@ SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
 REG="regions" in sys.argv[2:]
 CI="ci" in sys.argv[2:]
 SUF=("_regions" if REG else "") + ("_ci" if CI else "")
-T20="t20" in sys.argv[2:]
-THR=20 if T20 else 10
-OUT="model_outputs/" + SPEC + "/" + ("t20/" if T20 else "")
-FIG="figs/hindcast_validation/" + SPEC + "/" + ("t20/" if T20 else "")
+from impact import threshold_arg
+THR,TSUB=threshold_arg(sys.argv[2:])
+T20=THR!=10
+OUT="model_outputs/" + SPEC + "/" + TSUB
+FIG="figs/hindcast_validation/" + SPEC + "/" + TSUB
 Q=pd.read_csv(OUT + "probabilistic_bleaching.csv")
 A=pd.read_csv(OUT + "bleaching_agreement_scores.csv")
 AR=pd.read_csv(OUT + "bleaching_agreement_scores_by_region.csv").rename(columns={"group":"stratum"})
@@ -156,7 +157,7 @@ Product & Metric & Lead 0 (observed) & Lead 1 & Lead 4 & Lead 7 \\
 \end{document}
 """
 os.makedirs("tables",exist_ok=True)
-name="tables/bleaching_products_" + SPEC + SUF + ("_t20" if T20 else "")
+name="tables/bleaching_products_" + SPEC + SUF + ("_t" + str(THR) if T20 else "")
 open(name + ".tex","w").write(tex)
 subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
 subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)

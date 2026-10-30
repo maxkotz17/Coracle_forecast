@@ -11,10 +11,12 @@ FIG="figs/hindcast_validation/" + (SPEC + "/" if SPEC else "")
 os.makedirs(FIG,exist_ok=True)
 VTAG="v2" if SPEC else "allpop"
 #Optional argument "t20" (after the spec): bleaching threshold 20% instead of 10%; outputs in <spec>/t20/ subfolders
-T20="t20" in sys.argv[2:]
+from impact import threshold_arg
+THR_ARG,TSUB=threshold_arg(sys.argv[2:])
+T20=THR_ARG!=10   #(name kept) True for any non-default threshold "t<N>"
 if T20:
-	OUT+="t20/"
-	FIG+="t20/"
+	OUT+=TSUB
+	FIG+=TSUB
 	os.makedirs(OUT,exist_ok=True)
 	os.makedirs(FIG,exist_ok=True)
 import matplotlib
@@ -43,7 +45,7 @@ apply_figstyle()
 #Run locally.
 
 N_REAL=1000
-thr=20 if T20 else 10
+thr=THR_ARG
 nboot=500
 rng=np.random.default_rng(1)
 D="data/bleach_validation/"
@@ -51,6 +53,12 @@ S=pd.read_csv(D + "surveys_" + VTAG + ".csv",low_memory=False).merge(pd.read_csv
 if SPEC:
 	from impact import drop_excluded
 	S=drop_excluded(S)  #targeted exclusions of 65 (v2 sample only)
+	if T20:
+		#Higher thresholds: only regions whose fitted response reaches the threshold within the observed heat range
+		from impact import regions_reaching,Impact
+		keep_m=regions_reaching(SPEC,THR_ARG)
+		print("Threshold",THR_ARG,"% evaluated for models:",sorted(keep_m),flush=True)
+		S=S[np.isin(Impact(SPEC).model_of(S.coord_id.values),list(keep_m))]
 F=pd.read_parquet(D + "survey_forecast_dhw_" + VTAG + ".parquet")
 #Member DHW per survey and lead: surveys x leads x 25 members (sample of 31: all leads available)
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")

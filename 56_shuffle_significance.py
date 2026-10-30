@@ -18,7 +18,8 @@ from skillplots import leads,yesno_metrics
 #Usage: python 56_shuffle_significance.py <spec> [t20] (after 41 and 47 <spec> [t20]; t20: bleaching >= 20%).
 
 SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
-OUT="model_outputs/" + SPEC + "/" + ("t20/" if "t20" in sys.argv[2:] else "")
+from impact import threshold_arg
+OUT="model_outputs/" + SPEC + "/" + threshold_arg(sys.argv[2:])[1]
 NSH=1000
 rng=np.random.default_rng(7)
 P=pd.read_parquet(OUT + "survey_prob.parquet")
