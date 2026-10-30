@@ -30,6 +30,8 @@ mo=P.Date_Month.values
 reg=P.region.fillna("Other").values
 L=[0]+list(leads)
 p={l:P["p_" + str(l)].values for l in L}
+#ROC on the continuous score of 47 (mean predicted heat-driven bleaching; user 2026-10-30), p for BSS and yes/no
+sc={l:P["s_" + str(l)].values for l in L}
 
 #Regionally tuned yes/no (41): k per tuning group, lead, held-out year
 K=pd.read_csv(OUT + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
@@ -64,7 +66,7 @@ def scores(idx):
 		yy=y[m]
 		for l in L:
 			pl=p[l][idx][m]
-			out[(s,l,"roc")]=auc(pl,yy)
+			out[(s,l,"roc")]=auc(sc[l][idx][m],yy)
 			out[(s,l,"bss")]=1-np.mean((yy-pl)**2)/np.mean((yy-base[s][m])**2)
 			for prod in ["P1","P2"]:
 				f=yes[(prod,l)][idx][m]

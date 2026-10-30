@@ -180,13 +180,15 @@ BASELINES={"Zero":np.zeros(len(S))}
 if False:
 	BASELINES["Ecoregion"]=S.survey.map(pd.read_csv(OUT + "survey_baselines.csv").set_index("survey").B_eco).values
 def make_prob(Bv):
-	prob={}
+	prob,rocscore={},{}
 	for l in [-1,0]+list(leads):
 		dhw=DHW[l][:,member_idx] if l>0 else DHW[l]
-		prob[l]=(pred_real(dhw)+Bv[:,None]>=thr).mean(1)
-	#ROC score: p, except the climatological reference (continuous heat-driven score from climatological DHW, as Fig. 1d)
-	rocscore=dict(prob)
-	rocscore[-1]=pred_central(S.clim_dhw.values)+Bv
+		B=pred_real(np.broadcast_to(dhw,(len(S),N_REAL)) if dhw.shape[1]==1 else dhw)+Bv[:,None]
+		prob[l]=(B>=thr).mean(1)
+		#ROC score (user 2026-10-30): the same continuous score for forecasts and the climatological reference, the mean
+		#predicted heat-driven bleaching over the realisations (threshold-free; the exceedance probability p is tied at 0
+		#for most surveys at high thresholds and lost discrimination, e.g. 0.69 vs 0.77 for the Tropical Atlantic at 40%)
+		rocscore[l]=B.mean(1)
 	return prob,rocscore
 
 #Leave-one-year-out climatological base rate per stratum (reference forecast for the Brier skill score)
@@ -217,7 +219,7 @@ for bname,Bv in BASELINES.items():
 	if SPEC and bname=="Zero":
 		#Per-survey forecast probabilities (zero baseline) for the shuffle significance test (56)
 		pd.DataFrame({"survey":S.survey.values,"Date_Year":S.Date_Year.values,"Date_Month":S.Date_Month.values,"region":S.region.values,
-			"y":y,"elnino":elnino,**{"p_" + str(l):prob[l] for l in [0]+list(leads)},"clim_score":rocscore[-1]}).to_parquet(OUT + "survey_prob.parquet",index=False)
+			"y":y,"elnino":elnino,**{"p_" + str(l):prob[l] for l in [0]+list(leads)},**{"s_" + str(l):rocscore[l] for l in [0]+list(leads)},"clim_score":rocscore[-1]}).to_parquet(OUT + "survey_prob.parquet",index=False)
 	for k,m in smask.items():
 		yy=y[m]
 		wsurv=lambda i:Wy[i][year_idx[m]]
