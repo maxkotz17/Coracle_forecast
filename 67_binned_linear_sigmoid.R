@@ -8,7 +8,8 @@
 ### Delta BIC = BIC(sigmoid) - BIC(linear) from the residual sums of squares with the same fixed effects
 ### (n log(RSS_sig / RSS_lin) + 2 log n; negative favours the sigmoid). Gaussian iid likelihood, so it ignores the
 ### spatial / within-year correlation of the residuals (as any BIC here; the effective n is smaller).
-### Panels: global, the six fitted regions and "Other reefs" (impact regions Other + Eastern Indo-Pacific).
+### Panels: global and the seven impact regions of 63 (groups of MEOW provinces, user 2026-10-30); the Coral Triangle is
+### also fitted in its two parts (CT_S / CT_NE, 63's ct_part) to test a split.
 ### Curve bands: 95% of 2000 parameter draws from the full-fit covariance (Conley 200 km; GBR clustered by year; year
 ### clusters where the Conley matrix is not positive definite).
 ### Outputs: model_outputs/shape/{binned,fits,curves,dhw}.csv -> 68_plot_binned_linear_sigmoid.py
@@ -44,8 +45,10 @@ base$region <- ir$impact_region[match(loc$ECOREGION[match(base$coord_id, loc$coo
 stopifnot(!any(is.na(base$region)))
 cat("v2 baseline:", nrow(base), "surveys\n")
 
-groups <- list(Global = NULL, Caribbean = "Caribbean", Coral_Triangle = "Coral_Triangle", East_Africa = "East_Africa",
-               GBR = "GBR", SW_Pacific = "SW_Pacific", Red_Sea = "Red_Sea", Other = c("Other", "Eastern_Indo_Pacific"))
+base$ct_part <- ir$ct_part[match(loc$ECOREGION[match(base$coord_id, loc$coord_id)], ir$ECOREGION)]
+base$region2 <- ifelse(base$region == "Coral_Triangle", paste0("CT_", base$ct_part), base$region)
+groups <- list(Global = NULL, Caribbean = "Caribbean", Coral_Triangle = "Coral_Triangle", Western_Indian_Ocean = "Western_Indian_Ocean",
+               GBR = "GBR", SW_Pacific = "SW_Pacific", Red_Sea = "Red_Sea", NW_Pacific = "NW_Pacific", CT_S = "CT_S", CT_NE = "CT_NE")
 fe_rhs <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"
 
 vc <- function(m, group) {
@@ -80,7 +83,18 @@ fit_sigmoid <- function(d) {
 }
 edges <- list(Global = c(0:8, 10, 12, Inf), GBR = c(0:8, 10, Inf), Caribbean = c(0, 1, 2, 4, 8, Inf),
               Coral_Triangle = c(0, 1, 2, 4, 6, Inf), East_Africa = c(0, 2, 6, Inf), SW_Pacific = c(0, 1, 2, 6, Inf),
-              Red_Sea = c(0, 2, 6, Inf), Other = c(0, 1, 2, 4, 8, Inf))
+              Red_Sea = c(0, 2, 6, Inf))
+# Groups new on 2026-10-30 (NW Pacific, Coral Triangle parts): gbr_external 20's rule (0-1, 1-2, 2-4, 4-6, 6-8, >= 8; a bin
+# with < 30 surveys merged into the bin below); Western Indian Ocean keeps the East Africa bins
+edges$Western_Indian_Ocean <- edges$East_Africa
+merge_edges <- function(dhw, e = c(0, 1, 2, 4, 6, 8, Inf)) {
+  repeat {
+    k <- which(table(cut(dhw, e, right = FALSE)) < 30)
+    k <- k[k > 1]
+    if (length(k) == 0) return(e)
+    e <- e[-(max(k))]
+  }
+}
 make_bins <- function(dhw, e) list(bin = cut(dhw, e, right = FALSE, labels = paste0("bin", seq_len(length(e) - 1))), edges = e)
 sig <- function(A, x0, s, x) A / (1 + exp(-(x - x0) / s))
 
@@ -88,13 +102,13 @@ xg <- seq(0, 16, by = 0.1)
 B_out <- list(); F_out <- list(); C_out <- list(); H_out <- list()
 for (g in names(groups)) {
   cat("Group", g, "\n")
-  d <- if (is.null(groups[[g]])) base else base %>% filter(region %in% groups[[g]])
+  d <- if (is.null(groups[[g]])) base else base %>% filter(region %in% groups[[g]] | region2 %in% groups[[g]])
   # Linear first; the binned and sigmoid fits use its surveys (singletons removed by fixest) so all three share them
   ml <- feols(as.formula(paste("Percent_Bleached ~ DHW", fe_rhs)), data = d, notes = FALSE)
   d <- d[obs(ml), ]
   ml <- feols(as.formula(paste("Percent_Bleached ~ DHW", fe_rhs)), data = d, notes = FALSE)
   n <- nobs(ml)
-  Bn <- make_bins(d$DHW, edges[[g]])
+  Bn <- make_bins(d$DHW, if (is.null(edges[[g]])) merge_edges(d$DHW) else edges[[g]])
   d$DHW_bin <- Bn$bin
   ref <- levels(d$DHW_bin)[1]
   mb <- feols(as.formula(paste0("Percent_Bleached ~ i(DHW_bin, ref = \"", ref, "\")", fe_rhs)), data = d, notes = FALSE)

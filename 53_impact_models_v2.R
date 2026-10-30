@@ -37,8 +37,8 @@ drop <- paste(base$Site_ID, base$Date_Year, base$Date_Month) %in% paste(X$Site_I
 cat("Excluded surveys (65):", sum(drop), "\n")
 base <- base[!drop, ]
 
-# Regions (user decision 2026-10-29): one definition for fitting and application, data/impact_regions.csv (63; 07's rule
-# in MEOW ecoregion names) via each survey's forecast location (Coracle sites: data/sites_map.csv; new GBR surveys: own
+# Regions (user decisions 2026-10-29/30): one definition for fitting and application, data/impact_regions.csv (63; groups
+# of MEOW provinces) via each survey's forecast location (Coracle sites: data/sites_map.csv; new GBR surveys: own
 # coord_id); impact.py applies the models with the same table
 pr <- "~/Documents/projects/Coracle_forecast/data/"
 sm <- read.csv(paste0(pr, "sites_map.csv"))
@@ -48,10 +48,10 @@ base$region <- ir$impact_region[match(loc$ECOREGION[match(base$coord_id, loc$coo
 stopifnot(!any(is.na(base$region)))
 cat("New baseline:", nrow(base), "surveys\n"); print(table(base$region))
 
-regions <- c("Caribbean", "Coral_Triangle", "East_Africa", "GBR", "SW_Pacific", "Red_Sea", "Other")
-model_regions <- list(Other = c("Other", "Eastern_Indo_Pacific"))
-specs <- list(v2_mixed  = c(Global = "sigmoid", Caribbean = "linear", Coral_Triangle = "linear", East_Africa = "linear",
-                            GBR = "sigmoid", SW_Pacific = "linear", Red_Sea = "linear", Other = "linear"),
+regions <- c("Caribbean", "Coral_Triangle", "Western_Indian_Ocean", "GBR", "SW_Pacific", "Red_Sea", "NW_Pacific")
+model_regions <- list()
+specs <- list(v2_mixed  = c(Global = "sigmoid", Caribbean = "linear", Coral_Triangle = "linear", Western_Indian_Ocean = "linear",
+                            GBR = "sigmoid", SW_Pacific = "linear", Red_Sea = "linear", NW_Pacific = "linear"),
               v2_linear = c(Global = "linear", setNames(rep("linear", length(regions)), regions)))
 fe_rhs <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"
 

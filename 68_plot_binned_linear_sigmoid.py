@@ -13,29 +13,26 @@ apply_figstyle()
 #(relative to the lowest bin, at the bin's mean DHW, 95% CI; bar = bin extent), the linear and the sigmoid fit on the
 #same surveys (relative to the reference bin's mean DHW, 95% bands), with the number of surveys and
 #Delta BIC = BIC(sigmoid) - BIC(linear) under the region name (negative favours the sigmoid). Below each panel:
-#histogram of the survey DHW (log scale), dotted = bin edges.
-#Outputs: figs/hindcast_validation/binned_linear_sigmoid.png, tables/binned_linear_sigmoid.{tex,pdf,jpg}. Run locally after 67.
+#histogram of the survey DHW (log scale), dotted = bin edges. Regions: groups of MEOW provinces (63, user 2026-10-30).
+#Second figure: Coral Triangle and its two parts (southern / northern & eastern) as a test of a split.
+#Outputs: figs/hindcast_validation/binned_linear_sigmoid.png, binned_linear_sigmoid_ct_split.png,
+#tables/binned_linear_sigmoid.{tex,pdf,jpg}. Run locally after 67.
 
 B=pd.read_csv("model_outputs/shape/binned.csv")
 F=pd.read_csv("model_outputs/shape/fits.csv").set_index("group")
 C=pd.read_csv("model_outputs/shape/curves.csv")
 H=pd.read_csv("model_outputs/shape/dhw.csv")
-order=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific","Red_Sea","Other"]
-labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","East_Africa":"East Africa",
-	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific","Red_Sea":"Red Sea","Other":"Other reefs"}
-colors={"Global":"k","Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","East_Africa":"#1baf7a","GBR":"#e87ba4",
-	"SW_Pacific":"#6250d6","Red_Sea":"#c0392b","Other":"0.45"}
+order=["Global","Caribbean","Coral_Triangle","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]
+labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","Western_Indian_Ocean":"Western Indian Ocean",
+	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific & E Indo-Pacific","Red_Sea":"Red Sea & Arabia","NW_Pacific":"NW Pacific",
+	"CT_S":"Southern Coral Triangle","CT_NE":"N. & E. Coral Triangle"}
+colors={"Global":"k","Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","Western_Indian_Ocean":"#1baf7a","GBR":"#e87ba4",
+	"SW_Pacific":"#6250d6","Red_Sea":"#c0392b","NW_Pacific":"#8c6d31","CT_S":"#c4501c","CT_NE":"#f2a46b"}
 XMAX=12
 hb=np.arange(0,XMAX+0.5,0.5)
 
-fig=plt.figure(figsize=(WIDTH,5.4))
-gs=fig.add_gridspec(5,4,height_ratios=[3,1,0.55,3,1],hspace=0.12,wspace=0.3)
-axs=[]
-for k,g in enumerate(order):
-	row=3*(k//4)
-	ax=fig.add_subplot(gs[row,k%4])
-	hx=fig.add_subplot(gs[row+1,k%4],sharex=ax)
-	axs.append(ax)
+def panel(ax,hx,g):
+	"""Binned, linear and sigmoid fits of group g, histogram of its survey DHW below."""
 	c=colors[g]
 	f=F.loc[g]
 	cv=C[(C.group==g)&(C.DHW<=XMAX)]
@@ -63,30 +60,46 @@ for k,g in enumerate(order):
 	ax.text(0.03,0.82,"n = " + format(int(f.n),",") + ", ΔBIC = " + format(f.dBIC,".0f").replace("-","−"),
 		transform=ax.transAxes,fontsize=6,va="top",color="0.25")
 	ax.spines[["top","right"]].set_visible(False)
-	if k%4==0:
-		ax.set_ylabel("Coral bleaching (%)")
-		hx.set_ylabel("Surveys",fontsize=6)
-	if k>=4:
-		hx.set_xlabel("DHW (°C-weeks)")
-for i,ax in enumerate(axs):
-	ax.text(-0.02,1.03,"abcdefgh"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-h=[Line2D([],[],ls="",marker="o",color="0.3",ms=4),Line2D([],[],color="0.3",ls="--",lw=0.9),Line2D([],[],color="0.3",lw=1.2)]
-fig.legend(h,["Binned model (95% CI; bar = bin extent)","Linear model","Sigmoid model (95% CI)"],loc="upper center",ncol=3,frameon=False)
-fig.subplots_adjust(left=0.07,right=0.99,top=0.93,bottom=0.08)
-out="figs/hindcast_validation/binned_linear_sigmoid.png"
-fig.savefig(out,dpi=300)
-print("Saved " + out)
+
+def figure(groups,ncol,out,height):
+	"""Panels of groups in rows of ncol (fit panel over histogram), shared legend."""
+	nrow=-(-len(groups)//ncol)
+	hr=[]
+	for r in range(nrow):
+		hr+=[3,1] + ([0.55] if r<nrow-1 else [])
+	fig=plt.figure(figsize=(WIDTH,height))
+	gs=fig.add_gridspec(len(hr),ncol,height_ratios=hr,hspace=0.12,wspace=0.3)
+	for k,g in enumerate(groups):
+		row=3*(k//ncol)
+		ax=fig.add_subplot(gs[row,k%ncol])
+		hx=fig.add_subplot(gs[row+1,k%ncol],sharex=ax)
+		panel(ax,hx,g)
+		if k%ncol==0:
+			ax.set_ylabel("Coral bleaching (%)")
+			hx.set_ylabel("Surveys",fontsize=6)
+		if k>=len(groups)-ncol:
+			hx.set_xlabel("DHW (°C-weeks)")
+		ax.text(-0.02,1.03,"abcdefghij"[k],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	h=[Line2D([],[],ls="",marker="o",color="0.3",ms=4),Line2D([],[],color="0.3",ls="--",lw=0.9),Line2D([],[],color="0.3",lw=1.2)]
+	fig.legend(h,["Binned model (95% CI; bar = bin extent)","Linear model","Sigmoid model (95% CI)"],loc="upper center",
+		ncol=3,frameon=False)
+	fig.subplots_adjust(left=0.07 if ncol>=4 else 0.1,right=0.99,top=0.93 if nrow>1 else 0.87,bottom=0.08 if nrow>1 else 0.14)
+	fig.savefig(out,dpi=300)
+	print("Saved " + out)
+
+figure(order,4,"figs/hindcast_validation/binned_linear_sigmoid.png",5.4)
+figure(["Coral_Triangle","CT_S","CT_NE"],3,"figs/hindcast_validation/binned_linear_sigmoid_ct_split.png",3.0)
 
 #Table: sample size and both fits per group
 fm=lambda v,d=2:format(v,"." + str(d) + "f").replace("-","$-$")
 body=[]
-for g in order:
+for g in order + ["CT_S","CT_NE"]:
 	f=F.loc[g]
 	sig=(fm(f.A,1) + (" (fixed)" if f.A_fixed else " (" + fm(f.A_se,1) + ")") + " & " + fm(f.x0,1) + " (" + fm(f.x0_se,1) + ") & "
 		+ fm(f.s,2) + " (" + fm(f.s_se,2) + ")")
 	if f.A_se>1000:
 		sig=fm(f.A,1) + " (--) & " + fm(f.x0,1) + " (--) & " + fm(f.s,2) + " (--)"
-	body.append(" & ".join([labels[g],format(int(f.n),","),str(int(f.sites)),str(int(f.years)),str(int(f.n_dhw4)),str(int(f.n_dhw8)),
+	body.append(" & ".join([labels[g].replace("&","\\&"),format(int(f.n),","),str(int(f.sites)),str(int(f.years)),str(int(f.n_dhw4)),str(int(f.n_dhw8)),
 		fm(f.b) + " (" + fm(f.b_se) + ")",sig,fm(f.dBIC,1)]) + " \\\\")
 caption=("Shape of the DHW--bleaching relationship per impact region (v2 baseline: Coracle population surveys and GBR "
 	"transect, RHIS and aerial surveys, targeted exclusions; fixed effects site + year + ecoregion $\\times$ month). "
@@ -94,7 +107,8 @@ caption=("Shape of the DHW--bleaching relationship per impact region (v2 baselin
 	"(Conley 200 km; Great Barrier Reef clustered by year; year clusters where the Conley matrix is not positive definite); "
 	"-- = sigmoid not identified (flat relationship). $\\Delta$BIC = BIC(sigmoid) $-$ BIC(linear) from the residual sums "
 	"of squares (negative favours the sigmoid; Gaussian iid likelihood, so it ignores the spatial and within-year "
-	"correlation of the residuals). Other reefs: impact regions Other and Eastern Indo-Pacific.")
+	"correlation of the residuals). Regions: groups of MEOW provinces; the Coral Triangle is also fitted in its southern "
+	"and northern \\& eastern parts.")
 tex=r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{caption}

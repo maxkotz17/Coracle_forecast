@@ -24,7 +24,7 @@ base <- bind_rows(DF[, cols], S[, intersect(cols, names(S))]) %>%
   filter(!is.na(DHW), !is.na(Percent_Bleached), !is.na(Site_ID), !is.na(Date_Year), !is.na(Date_Month), !is.na(Ecoregion_Name))
 pr <- "~/Documents/projects/Coracle_forecast/data/"
 loc <- read.csv(paste0(pr, "location_regions.csv"))
-ir <- read.csv(paste0(pr, "impact_regions.csv"))
+ir <- read.csv(paste0(pr, "impact_regions_2026-10-29.csv"))
 base$region <- ir$impact_region[match(loc$ECOREGION[match(base$coord_id, loc$coord_id)], ir$ECOREGION)]
 X <- read.csv(paste0(pr, "excluded_surveys.csv"))
 key <- paste(base$Site_ID, base$Date_Year, base$Date_Month)

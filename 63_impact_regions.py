@@ -1,40 +1,52 @@
 import pandas as pd
 
-#Impact-model regions per MEOW ecoregion (user decision 2026-10-29: impact models are fitted and applied with ONE region
-#definition; forecast regions (15, pixel_map / location_regions) stay as they are for products and evaluation).
-#The rule of 07 / gbr_external 06 / 53 expressed in MEOW ecoregion names, so that every survey (via its forecast
-#location) and every forecast location gets its region from the same table, independent of the name variants of the
-#Coracle Ecoregion_Name field (e.g. MERMAID's "Sulu Sea, Philippines", which the name lists of 07 missed):
-# Caribbean: realm Tropical Atlantic (incl. Brazil and West Africa, as in 07)
-# GBR, Coral Triangle (S + NE), SW Pacific: the MEOW ecoregions of these forecast regions (identical to 07's lists)
-# East Africa: East African Coral Coast, Northern Monsoon Current Coast, Western and Northern Madagascar, Southeast
-#   Madagascar, Bight of Sofala/Swamp Coast, Delagoa, Seychelles, Mascarene Islands (07's list)
-# Red Sea: Northern and Central Red Sea, Southern Red Sea, Gulf of Aden (07's list)
-# Eastern Indo-Pacific: realm Eastern Indo-Pacific; Other: the rest
-#Output: data/impact_regions.csv (ECOREGION, REALM, impact_region, forecast_region). Run locally.
+#Impact-model regions per MEOW ecoregion (one region definition for fitting (53) and applying (impact.py) the impact
+#models; user decisions 2026-10-29 and 2026-10-30). Scheme of 2026-10-30: groups of whole MEOW provinces (Spalding et al.
+#2007), merged within a realm; a group gets its own model if it has >= 40 surveys at DHW >= 4 in >= 3 years, provinces
+#without enough data join a neighbouring group of the same realm (evolutionary affinity):
+# Caribbean (label "Tropical Atlantic"): Tropical NW / SW Atlantic, North Brazil Shelf, Gulf of Guinea, West African
+#   Transition, Lusitanian
+# GBR: Northeast and East Central Australian Shelf, Lord Howe and Norfolk Islands
+# Coral_Triangle: Western and Eastern Coral Triangle, Sunda Shelf, Java Transitional, Andaman, Sahul Shelf, Northwest and
+#   West Central Australian Shelf (split for products and a sensitivity fit: CT_S / CT_NE below)
+# Western_Indian_Ocean: Western Indian Ocean, Central Indian Ocean Islands, West and South Indian Shelf, Bay of Bengal,
+#   Agulhas
+# Red_Sea (label "Red Sea & Arabia"): Red Sea and Gulf of Aden, Somali/Arabian
+# NW_Pacific: South China Sea, South Kuroshio, Tropical Northwestern Pacific, Warm Temperate Northwest Pacific
+# SW_Pacific (label "SW Pacific & E Indo-Pacific"): Tropical Southwestern Pacific + realm Eastern Indo-Pacific (Southeast,
+#   Central Polynesia, Marquesas, Hawaii, Marshall/Gilbert/Ellis; no surveys at DHW >= 4 of its own)
+# No_model: Tropical East Pacific, Galapagos, Warm Temperate Northeast Pacific (own realm, 18 surveys; the GBR-dominated global
+#   model is not a defensible stand-in): DHW forecast and attribution only, no bleaching
+#ct_part: Coral Triangle split (as the forecast regions of 15, extended to the added ecoregions): NE = Eastern Philippines,
+#Palawan/North Borneo, Northeast Sulawesi, Halmahera and the Eastern Coral Triangle province; S = the rest.
+#The previous table (scheme of 2026-10-29: 07's ecoregion lists) is kept as data/impact_regions_2026-10-29.csv.
+#Output: data/impact_regions.csv (ECOREGION, PROVINCE, REALM, forecast_region, impact_region, ct_part). Run locally.
+
+PROVINCES={
+	"Caribbean":["Tropical Northwestern Atlantic","Tropical Southwestern Atlantic","North Brazil Shelf","Gulf of Guinea",
+		"West African Transition","Lusitanian"],
+	"GBR":["Northeast Australian Shelf","East Central Australian Shelf","Lord Howe and Norfolk Islands"],
+	"Coral_Triangle":["Western Coral Triangle","Eastern Coral Triangle","Sunda Shelf","Java Transitional","Andaman","Sahul Shelf",
+		"Northwest Australian Shelf","West Central Australian Shelf"],
+	"Western_Indian_Ocean":["Western Indian Ocean","Central Indian Ocean Islands","West and South Indian Shelf","Bay of Bengal","Agulhas"],
+	"Red_Sea":["Red Sea and Gulf of Aden","Somali/Arabian"],
+	"NW_Pacific":["South China Sea","South Kuroshio","Tropical Northwestern Pacific","Warm Temperate Northwest Pacific"],
+	"SW_Pacific":["Tropical Southwestern Pacific","Southeast Polynesia","Central Polynesia","Marquesas","Hawaii",
+		"Marshall, Gilbert and Ellis Islands"],
+	"No_model":["Tropical East Pacific","Galapagos","Warm Temperate Northeast Pacific"]}
+CT_NE=["Eastern Philippines","Palawan/North Borneo","Northeast Sulawesi","Halmahera"]
 
 L=pd.read_csv("data/location_regions.csv")
-T=L.groupby(["ECOREGION","REALM"]).region.first().reset_index().rename(columns={"region":"forecast_region"})
-east_africa=["East African Coral Coast","Northern Monsoon Current Coast","Western and Northern Madagascar","Southeast Madagascar",
-	"Bight of Sofala/Swamp Coast","Delagoa","Seychelles","Mascarene Islands"]
-red_sea=["Northern and Central Red Sea","Southern Red Sea","Gulf of Aden"]
-def region(r):
-	if r.REALM=="Tropical Atlantic":
-		return "Caribbean"
-	if r.forecast_region in ["GBR","SW_Pacific"]:
-		return r.forecast_region
-	if r.forecast_region in ["Coral_Triangle_S","Coral_Triangle_NE"]:
-		return "Coral_Triangle"
-	if r.ECOREGION in east_africa:
-		return "East_Africa"
-	if r.ECOREGION in red_sea:
-		return "Red_Sea"
-	if r.REALM=="Eastern Indo-Pacific":
-		return "Eastern_Indo_Pacific"
-	return "Other"
-T["impact_region"]=T.apply(region,axis=1)
+T=L.groupby(["ECOREGION","PROVINCE","REALM"]).region.first().reset_index().rename(columns={"region":"forecast_region"})
+of={p:g for g,ps in PROVINCES.items() for p in ps}
+T["impact_region"]=T.PROVINCE.map(of)
+missing=T[T.impact_region.isna()]
+assert missing.empty,"Provinces without a group: " + ", ".join(missing.PROVINCE.unique())
+ct=T.impact_region=="Coral_Triangle"
+T["ct_part"]=""
+T.loc[ct,"ct_part"]="S"
+T.loc[ct&(T.ECOREGION.isin(CT_NE)|(T.PROVINCE=="Eastern Coral Triangle")),"ct_part"]="NE"
 T.to_csv("data/impact_regions.csv",index=False)
-d=T[T.impact_region!=T.forecast_region.replace({"Coral_Triangle_S":"Coral_Triangle","Coral_Triangle_NE":"Coral_Triangle"})]
-print("Ecoregions whose impact region differs from the forecast region:")
-print(d.to_string(index=False))
-print(T.impact_region.value_counts())
+print(T.groupby("impact_region").size())
+n=L.merge(T[["ECOREGION","impact_region","ct_part"]],on="ECOREGION").groupby(["impact_region","ct_part"]).size()
+print("Forecast locations:");print(n)

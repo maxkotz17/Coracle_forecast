@@ -6,15 +6,13 @@ import pandas as pd
 # v2_mixed / v2_linear: regional models of 53 (model_outputs/<spec>/params.csv, vcov_<model>.csv):
 #   linear f = b DHW; sigmoid f = A / (1 + exp(-(DHW - x0) / s)); heat-driven bleaching (zero-DHW baseline) f(DHW) - f(0)
 #Model per forecast location (coord_id): its impact region (data/impact_regions.csv, 63: one region definition for fitting
-#in 53 and application here, by MEOW ecoregion); Eastern_Indo_Pacific -> the Other model (fitted on Other + Eastern
-#Indo-Pacific, user 2026-10-30; params files without an Other model, i.e. before that date, -> Global); locations
-#without an impact region -> Global. Forecast regions (pixel_map) are only used to group products and evaluation.
+#in 53 and application here; groups of MEOW provinces, user 2026-10-30); impact region No_model (Tropical Eastern
+#Pacific) -> "None": no bleaching (NaN); impact regions without a fitted model (params of older runs) -> Global. Forecast regions (pixel_map) are only used to group products and evaluation.
 #Leave-one-year-out: held_out = survey year; a year absent from a model's data uses that model's full fit.
 #Uncertainty: draws(n) gives parameter perturbations from the full-fit covariance (added to the central or LOYO values,
 #as 41), one row per realisation; A clipped to [0, 100] and s to >= 0.1 after perturbation.
 
-REGIONAL=["Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific","Red_Sea","Other"]
-MODEL_OF_REGION={"Eastern_Indo_Pacific":"Other"}
+REGIONAL=["Caribbean","Coral_Triangle","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]
 _loc=pd.read_csv("data/location_regions.csv").set_index("coord_id").ECOREGION
 _ir=pd.read_csv("data/impact_regions.csv").set_index("ECOREGION").impact_region
 IMPACT_REGION=_loc.map(_ir)
@@ -61,8 +59,7 @@ class Impact:
 		if self.spec=="coracle_v1":
 			return np.full(len(coord_id),"Global",dtype=object)
 		r=IMPACT_REGION.reindex(np.asarray(coord_id)).values
-		r=[MODEL_OF_REGION.get(m,m) for m in r]
-		return np.array([m if m in self.form else "Global" for m in r],dtype=object)
+		return np.array(["None" if m=="No_model" else m if m in self.form else "Global" for m in r],dtype=object)
 
 	def params(self,model,years=None):
 		"""Central parameters, shape (n, k): full fit (years None) or leave-one-year-out per year."""
@@ -86,7 +83,7 @@ class Impact:
 		return logistic(D,A,x0,s)-logistic(0,A,x0,s)
 
 	def bleach(self,dhw,models,abs_lat=None,years=None,eps=None):
-		"""Heat-driven bleaching f(DHW) - f(0) (not clipped).
+		"""Heat-driven bleaching f(DHW) - f(0) (not clipped; NaN for model "None").
 		dhw: (n,) or (n, r); models: (n,) model names (model_of); abs_lat: (n,) (coracle_v1 only); years: (n,) survey
 		years for leave-one-year-out parameters, or None for the full fit; eps: draws() output, used when dhw is (n, r)
 		with r realisations (parameters = central + eps[model][j] for realisation j)."""
@@ -95,6 +92,8 @@ class Impact:
 		al=np.zeros(len(models)) if abs_lat is None else np.asarray(abs_lat,dtype=float)
 		out=np.full(dhw.shape,np.nan)
 		for m in np.unique(models):
+			if m=="None":
+				continue
 			i=np.flatnonzero(models==m)
 			th=self.params(m,None if years is None else np.asarray(years)[i])
 			th=np.broadcast_to(th,(len(i),th.shape[1]))

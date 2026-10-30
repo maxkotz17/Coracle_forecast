@@ -233,6 +233,15 @@ Africa plateau from 31 surveys at >= 8 DHW, A = 46 +- 24; Coral Triangle A at th
 reefs (impact regions Other + Eastern Indo-Pacific) get their own linear model (0.55 +- 0.48 %/DHW) instead of the global
 fallback (GBR-dominated, 4.77). SW Pacific and Red Sea keep their own (flat) models. Stage 3 and 4 rerun.
 
+**CHANGED again 2026-10-30 (user): regions = groups of MEOW provinces (63)**, replacing 07's ecoregion lists and the
+interim "Other reefs" model: Tropical Atlantic, GBR, Coral Triangle (+ Sahul, NW / W Central Australian Shelf),
+Western Indian Ocean (+ Central Indian Ocean Islands, Indian shelf, Bay of Bengal), Red Sea & Arabia, NW Pacific, SW
+Pacific & E Indo-Pacific; Tropical Eastern Pacific: no bleaching model (DHW forecast and attribution only). Slopes
+(%/DHW): Caribbean 2.17, Coral Triangle 3.70, Western Indian Ocean 4.84, SW Pacific & E Indo-Pacific 0.10, Red Sea &
+Arabia 0.15, NW Pacific -0.02; GBR and global sigmoid. Coral Triangle split tested (68 ct_split): S 4.72 (1.23) vs NE
+2.33 (0.84). Next: Hawaii HCBC 2014/2015/2019 surveys (candidate addition), forecast regions aligned, then Stage 3 and 4
+rerun.
+
 ## Stage 4: forecasts with the new baseline
 
 **DONE 2026-10-30 (user go-ahead): 19 `<tag> v2_mixed` on the HPC for inits 2026-05 to 2026-10; time series + GIF (09/52), combined attribution maps (12), monthly forecast maps + GIF (62) in `figs/Nino_forecast/v2_mixed/`. Exposure: 50% rule (regional tuned k not applied to maps). Not yet regenerated with v2: FAFR / exceedance curves (14/20/21/35), impact curves (10/34), site products (08).**

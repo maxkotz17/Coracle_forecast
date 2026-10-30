@@ -16,7 +16,7 @@ apply_figstyle()
 
 sm=pd.read_csv("data/sites_map.csv").set_index("Site_ID").coord_id
 loc=pd.read_csv("data/location_regions.csv").set_index("coord_id").ECOREGION
-ir=pd.read_csv("data/impact_regions.csv").set_index("ECOREGION").impact_region
+ir=pd.read_csv("data/impact_regions_2026-10-29.csv").set_index("ECOREGION").impact_region
 DF=pd.read_csv("../Coracle/bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv")
 DF=DF[DF.Bleaching_Level=="Population"].dropna(subset=["DHW","Percent_Bleached"])
 E=DF[DF.Site_ID.map(sm).map(loc).map(ir)=="East_Africa"].copy()
