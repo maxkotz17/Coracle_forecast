@@ -19,3 +19,6 @@ Atlantic_external/*.docx
 Atlantic_external/data/
 Atlantic_external/figs/
 Atlantic_external/tables/
+noaa_crw_external/data/
+noaa_crw_external/figs/
+noaa_crw_external/tables/
