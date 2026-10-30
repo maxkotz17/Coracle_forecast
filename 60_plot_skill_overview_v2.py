@@ -49,8 +49,8 @@ def line(ax,x,v,sig,c,lab,lw=1.2,zorder=2):
 	ax.plot(x,v,color=c,lw=lw,label=lab,zorder=zorder)
 	ax.scatter(x,v,s=9,color=c,facecolors=np.where(sig,c,"white"),linewidths=0.8,zorder=zorder+1)
 
-fig=plt.figure(figsize=(WIDTH,7.6))
-gs=gridspec.GridSpec(3,3,figure=fig,height_ratios=[1.05,1,1],hspace=0.48,wspace=0.42,left=0.07,right=0.95,top=0.97,bottom=0.07)
+fig=plt.figure(figsize=(WIDTH,7.9))
+gs=gridspec.GridSpec(3,3,figure=fig,height_ratios=[1.05,1,1],hspace=0.48,wspace=0.42,left=0.07,right=0.95,top=0.97,bottom=0.10)
 axa=fig.add_subplot(gs[0,:])
 axb,axc,axd=[fig.add_subplot(gs[1,k]) for k in range(3)]
 axe,axf,axg=[fig.add_subplot(gs[2,k]) for k in range(3)]
@@ -132,7 +132,9 @@ xaxis(axf,"SEDI (bleaching ≥ 10%)")
 xaxis(axg,"ROC area (bleaching ≥ 10%)")
 for ax in [axc,axe,axf]:
 	ax.axhline(0,color="0.6",lw=0.5)
-axf.legend(frameon=False,loc="upper right",ncol=1,fontsize=6,handlelength=1.4)
+#Region legend of f and g below the bottom row (6 impact regions with a bleaching model)
+h,l=axf.get_legend_handles_labels()
+fig.legend(h,l,frameon=False,loc="lower center",bbox_to_anchor=(0.66,0.0),ncol=3,fontsize=6,handlelength=1.4,columnspacing=1.0)
 #Climatology reference (dashed, in each stratum's / region's colour) labelled in the ROC panels
 from matplotlib.lines import Line2D
 clim=[Line2D([],[],color="0.3",ls="--",lw=0.7)]
