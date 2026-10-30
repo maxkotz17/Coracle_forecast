@@ -229,6 +229,8 @@ fitting and application use one definition; rerun Stage 3.
 
 ## Stage 4: forecasts with the new baseline
 
+**DONE 2026-10-30 (user go-ahead): 19 `<tag> v2_mixed` on the HPC for inits 2026-05 to 2026-10; time series + GIF (09/52), combined attribution maps (12), monthly forecast maps + GIF (62) in `figs/Nino_forecast/v2_mixed/`. Exposure: 50% rule (regional tuned k not applied to maps). Not yet regenerated with v2: FAFR / exceedance curves (14/20/21/35), impact curves (10/34), site products (08).**
+
 - **HPC:** `08` and `19` for inits 2026-05 to 2026-10 with the new coefficients (and per-product bleaching rules).
 - **Local:** regenerate 09/10/12/14/21/34/35 figures, the tables and the GIF (`52`).
 - **P3 for unsurveyed pixels:** this needs FE levels everywhere. Proposal: ecoregion-mean site FE + ecoregion × month, and year effect = mean (as `44`). Caption states this.
