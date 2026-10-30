@@ -19,13 +19,16 @@ IMPACT_REGION=_loc.map(_ir)
 SPECS=("coracle_v1","v2_mixed","v2_linear")
 
 def drop_excluded(S):
-	"""v2 survey sample without the targeted exclusions of 65 (data/excluded_surveys.csv; Coracle surveys matched by
+	"""v2 survey sample without the targeted exclusions of 65 and without surveys at locations without a bleaching model (data/excluded_surveys.csv; Coracle surveys matched by
 	Site_ID, year and month; the new GBR surveys (survey ids from 1,000,000) are never excluded here)."""
 	X=pd.read_csv("data/excluded_surveys.csv")
 	key=lambda d:list(zip(d.Site_ID.astype(float).astype(int),d.Date_Year.astype(int),d.Date_Month.astype(int)))
 	keep=~pd.Series(key(S),index=S.index).isin(set(key(X)))|(S.survey>=1000000)
 	print("drop_excluded:",int((~keep).sum()),"surveys removed",flush=True)
-	return S[keep.values]
+	#No bleaching model (Tropical Eastern Pacific, user 2026-10-30): no bleaching evaluation there
+	nomodel=IMPACT_REGION.reindex(S.coord_id.values).values=="No_model"
+	print("drop_excluded:",int(nomodel.sum()),"surveys without a bleaching model (Tropical Eastern Pacific) removed",flush=True)
+	return S[keep.values&~nomodel]
 
 def logistic(D,A,x0,s):
 	return A/(1+np.exp(-(D-x0)/s))
