@@ -49,11 +49,12 @@ def line(ax,x,v,sig,c,lab,lw=1.2,zorder=2):
 	ax.plot(x,v,color=c,lw=lw,label=lab,zorder=zorder)
 	ax.scatter(x,v,s=9,color=c,facecolors=np.where(sig,c,"white"),linewidths=0.8,zorder=zorder+1)
 
-fig=plt.figure(figsize=(WIDTH,7.9))
-gs=gridspec.GridSpec(3,3,figure=fig,height_ratios=[1.05,1,1],hspace=0.48,wspace=0.42,left=0.07,right=0.95,top=0.97,bottom=0.10)
+fig=plt.figure(figsize=(WIDTH,7.8))
+#Row 3 (thin, empty): shared region legend of b, f and g
+gs=gridspec.GridSpec(4,3,figure=fig,height_ratios=[1.05,1,0.01,1],hspace=0.40,wspace=0.42,left=0.07,right=0.95,top=0.97,bottom=0.06)
 axa=fig.add_subplot(gs[0,:])
 axb,axc,axd=[fig.add_subplot(gs[1,k]) for k in range(3)]
-axe,axf,axg=[fig.add_subplot(gs[2,k]) for k in range(3)]
+axe,axf,axg=[fig.add_subplot(gs[3,k]) for k in range(3)]
 
 #### a: time series (as 33) ####
 t0,t1=pd.Timestamp("2005-01-01"),pd.Timestamp("2025-12-01")
@@ -86,7 +87,7 @@ for k in ["Global"]+regions:
 axb.set_xticks(leads)
 axb.set_xlabel("Forecast lead month")
 axb.set_ylabel("Anomaly correlation (% cells DHW ≥ 4)")
-axb.legend(frameon=False,loc="lower left",ncol=2,fontsize=5.2,columnspacing=0.4,handlelength=1.0)
+#(region legend shared with f and g, below)
 
 #### c, d: DHW SEDI and ROC ####
 scol={"All":"k","El Nino":"#eb6834","non-El Nino":"#1baf7a"}
@@ -132,9 +133,13 @@ xaxis(axf,"SEDI (bleaching ≥ 10%)")
 xaxis(axg,"ROC area (bleaching ≥ 10%)")
 for ax in [axc,axe,axf]:
 	ax.axhline(0,color="0.6",lw=0.5)
-#Region legend of f and g below the bottom row (6 impact regions with a bleaching model)
-h,l=axf.get_legend_handles_labels()
-fig.legend(h,l,frameon=False,loc="lower center",bbox_to_anchor=(0.66,0.0),ncol=3,fontsize=6,handlelength=1.4,columnspacing=1.0)
+#Shared region legend of b (Global + all impact regions) and f, g (regions with a bleaching model), between the rows
+from matplotlib.lines import Line2D
+from skillplots import regions as all_regions
+lax=fig.add_subplot(gs[2,:])
+lax.axis("off")
+h=[Line2D([],[],color="k",lw=1.6)]+[Line2D([],[],color=rcol[r],lw=1.2) for r in all_regions]
+lax.legend(h,["Global"]+[rlab[r] for r in all_regions],frameon=False,loc="center",ncol=5,fontsize=6,handlelength=1.4,columnspacing=1.2)
 #Climatology reference (dashed, in each stratum's / region's colour) labelled in the ROC panels
 from matplotlib.lines import Line2D
 clim=[Line2D([],[],color="0.3",ls="--",lw=0.7)]
