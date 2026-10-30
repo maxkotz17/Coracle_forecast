@@ -242,6 +242,20 @@ Arabia 0.15, NW Pacific -0.02; GBR and global sigmoid. Coral Triangle split test
 2.33 (0.84). Next: Hawaii HCBC 2014/2015/2019 surveys (candidate addition), forecast regions aligned, then Stage 3 and 4
 rerun.
 
+**STATUS 2026-10-30 (end of day) and open items for next week:**
+- Done: benchmark panel (`data/benchmark_bleaching_panel_v2.csv`, 24,821 surveys: Coracle + gbr_external + hawaii_external,
+  nwpacific_external, Atlantic_external (incl. FRRP 2005-2024), noaa_crw_external, mermaid_topup); regions = MEOW province
+  groups (63, 70: forecast regions = impact regions); v2_mixed forms by Delta BIC (sigmoid: GBR, NW Pacific, WIO, both CT
+  parts; linear: Tropical Atlantic); no bleaching for Red Sea & Arabia, SW Pacific & E Indo-Pacific, Tropical E Pacific;
+  hindcast validation rerun (26 v2 with additions, 41/47/56, k per impact region, thresholds 10% and 40%, ROC on the
+  continuous score for forecasts and climatology); significance tests: year shuffle (56), random-year exposure and full
+  system (71/72), climatology permutation (73); user's choice for the main figure: `skill_overview_sig-full_allyears.png`.
+- Open: (1) spatial cross-validation (leave-one-ecoregion-out; ~3-16 surveyed ecoregions per region; NW Pacific 82% South
+  Kuroshio, Tropical Atlantic 54% Floridian, GBR 3 ecoregions) - discuss early next week; (2) exposure rule for the forecast
+  products (50% / k per region and lead tuned on all years - needs a per-region all-years k in 41 / El Nino k); (3) forecast
+  rerun on the new basis (19/20 on the HPC with 10% / 40% thresholds and new regions; 09/12/21/35/52/62); (4) 54/60 default
+  significance -> full system; captions (null median vs 97.5th percentile, few El Nino years); (5) t20 outputs superseded.
+
 ## Stage 4: forecasts with the new baseline
 
 **DONE 2026-10-30 (user go-ahead): 19 `<tag> v2_mixed` on the HPC for inits 2026-05 to 2026-10; time series + GIF (09/52), combined attribution maps (12), monthly forecast maps + GIF (62) in `figs/Nino_forecast/v2_mixed/`. Exposure: 50% rule (regional tuned k not applied to maps). Not yet regenerated with v2: FAFR / exceedance curves (14/20/21/35), impact curves (10/34), site products (08).**
