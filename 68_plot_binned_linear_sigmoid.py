@@ -25,7 +25,7 @@ C=pd.read_csv("model_outputs/shape/curves.csv")
 H=pd.read_csv("model_outputs/shape/dhw.csv")
 #Global model first, then the impact regions in order of decreasing number of surveys (user 2026-10-30)
 order=["Global"] + list(F.loc[["Caribbean","CT_S","CT_NE","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]].n.sort_values(ascending=False).index)
-labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","Western_Indian_Ocean":"Western Indian Ocean",
+labels={"Global":"Global","Caribbean":"Tropical Atlantic","Coral_Triangle":"Coral Triangle","Western_Indian_Ocean":"Western Indian Ocean",
 	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific & E Indo-Pacific","Red_Sea":"Red Sea & Arabia","NW_Pacific":"NW Pacific",
 	"CT_S":"Southern Coral Triangle","CT_NE":"N. & E. Coral Triangle"}
 colors={"Global":"k","Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","Western_Indian_Ocean":"#1baf7a","GBR":"#e87ba4",
