@@ -14,12 +14,12 @@ apply_figstyle()
 #Main "forecast system skill" figure, new baseline (PLAN_aerial_baseline.md, Stage 3; replaces 33 for the paper).
 #Layout (user decision 2026-10-29): a alone on top; b-d DHW; e-g bleaching.
 # a: global % of reef cells with DHW >= 4, observed vs each initialization's 7-month trajectory (as 33)
-# b: anomaly correlation of the regional % of cells with DHW >= 4 (24), globally and per region
+# b: anomaly correlation of the regional % of cells with DHW >= 4 (24), globally and per region, all target months
 # c, d: SEDI (>= 50% of members) and ROC area of forecast DHW >= 4, cell level, all / El Nino / non-El Nino target months
 #    (58; dashed in d: climatological ROC reference of 32)
 # e: SEDI of the regionally tuned bleaching (>= 10%) rule (41), all / El Nino / non-El Nino surveys
 # f, g: SEDI of the regionally tuned rule and ROC area of the forecast probability (fraction of 1000 realisations; 47) per
-#    impact region with a bleaching model (all years); leave-one-year-out regional impact models of <spec>; lead 0 =
+#    impact region with a bleaching model, El Nino windows only (user 2026-10-30; all years: 54 regions); leave-one-year-out regional impact models of <spec>; lead 0 =
 #    observed DHW; dashed in g: climatological reference per region
 # h-j: as e-g for bleaching >= 40% (user 2026-10-30; 41/47/56 <spec> t40), regions whose fitted response reaches 40%
 #Filled markers: skill significantly better than random forecasts (year-shuffled; 59 for b, 58 for c-d, 56 for e-g;
@@ -33,8 +33,11 @@ D="data/skill/"
 G=hindcast_only(pd.read_csv(D + "global_pct_by_init.csv",parse_dates=["init","target"]))
 G=G[G.threshold==4]
 A=pd.read_csv(D + "skill_regional_pct.csv")
+#Panel b: all target months (anomaly correlation suits the full time series, user 2026-10-30); bleaching regional panels
+#(f-g, i-j): El Nino windows only
 A=A[(A.threshold==4)&(A.stratum=="all")]
-AS=pd.read_csv(D + "anomcorr_shuffle_significance.csv").set_index(["region","lead_month"])
+AS=pd.read_csv(D + "anomcorr_shuffle_significance.csv")
+AS=AS[AS.stratum=="all"].set_index(["region","lead_month"])
 Rd=pd.read_csv(D + "dhw_roc.csv")
 Rd=Rd[Rd.threshold==4]
 DS=pd.read_csv(D + "dhw_shuffle_significance.csv")
@@ -125,19 +128,20 @@ def bleach_row(axes,o,thr):
 		line(ax1,X,d.values,sig,scol[k],slab[k])
 	xaxis(ax1,"SEDI (bleaching ≥ " + str(thr) + "%)")
 	ax1.legend(frameon=False,loc="lower left",fontsize=6)
-	for k in bleach_regions:
+	for r in bleach_regions:
+		k=r + "|El Nino"
 		if not (AR.group==k).any():
-			continue   #region not evaluated at this threshold (fitted response below it)
-		c=rcol[k]
+			continue   #region not evaluated at this threshold (fitted response below it, or < 10 events)
+		c=rcol[r]
 		d=AR[(AR.group==k)&(AR.metric=="sedi")].set_index("lead").value.reindex(X)
 		sig=np.array([bool(SH.significant.get((k,l,"sedi_P2"),False)) and d.get(l,np.nan)>0 for l in X])
-		line(ax2,X,d.values,sig,c,rlab[k])
+		line(ax2,X,d.values,sig,c,rlab[r])
 		d=Q[(Q.stratum==k)&(Q.metric=="roc")].set_index("lead")
 		sig=np.array([bool(SH.significant.get((k,l,"roc"),False)) for l in X])
-		line(ax3,X,d.value.reindex(X).values,sig,c,rlab[k])
+		line(ax3,X,d.value.reindex(X).values,sig,c,rlab[r])
 		ax3.axhline(d.value.get(-1,np.nan),color=c,ls="--",lw=0.7)
-	xaxis(ax2,"SEDI (bleaching ≥ " + str(thr) + "%)")
-	xaxis(ax3,"ROC area (bleaching ≥ " + str(thr) + "%)")
+	xaxis(ax2,"SEDI (bleaching ≥ " + str(thr) + "%), El Niño")
+	xaxis(ax3,"ROC area (bleaching ≥ " + str(thr) + "%), El Niño")
 bleach_row((axe,axf,axg),OUT,10)
 bleach_row((axh,axi,axj),OUT + "t40/",40)
 for ax in [axc,axe,axf,axh,axi]:

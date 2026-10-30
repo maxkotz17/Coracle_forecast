@@ -45,6 +45,7 @@ for l in L:
 from skillplots import bleach_regions as _r
 strata={"All":np.ones(n,bool),"El Nino":P.elnino.values,"non-El Nino":~P.elnino.values}
 strata.update({r:reg==r for r in _r})
+strata.update({r + "|El Nino":(reg==r)&P.elnino.values for r in _r})   #user 2026-10-30
 uyears,year_idx=np.unique(yr,return_inverse=True)
 base={}
 for s,m in strata.items():

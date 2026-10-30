@@ -152,6 +152,7 @@ elnino=np.any([(t>=pd.Period(a,"M"))&(t<=pd.Period(b,"M")) for a,b in windows],a
 smask={"All":np.ones(len(S),bool),"El Nino":elnino,"non-El Nino":~elnino}
 S["region"]=S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region)
 smask.update({r:(S.region==r).values for r in regions})
+smask.update({r + "|El Nino":(S.region==r).values&elnino for r in regions})   #user 2026-10-30
 if SPEC:
 	#Combined Coral Triangle (one impact model for S and NE)
 	pass

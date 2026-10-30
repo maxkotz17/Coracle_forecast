@@ -18,6 +18,9 @@ T["target"]=T.target.dt.to_period("M")
 T=T.dropna(subset=["fc_median_anom","obs_pct_anom"])
 years=np.arange(T.target.dt.year.min(),T.target.dt.year.max()+1)
 Ny=len(years)
+windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
+ym=pd.PeriodIndex.from_fields(year=np.repeat(years,12),month=np.tile(np.arange(1,13),Ny),freq="M")
+EN=np.any([(ym>=pd.Period(a,"M"))&(ym<=pd.Period(b,"M")) for a,b in windows],axis=0).reshape(Ny,12)
 rows=[]
 for (r,l),g in T.groupby(["region","lead_month"]):
 	F=np.full((Ny,12),np.nan)
@@ -26,15 +29,17 @@ for (r,l),g in T.groupby(["region","lead_month"]):
 	mi=g.target.dt.month.values-1
 	F[yi,mi]=g.fc_median_anom.values
 	Ob[yi,mi]=g.obs_pct_anom.values
-	def corr(perm):
-		f=F[perm]
-		ok=np.isfinite(f)&np.isfinite(Ob)
-		return np.corrcoef(f[ok],Ob[ok])[0,1]
-	v=corr(np.arange(Ny))
-	nv=np.array([corr(rng.permutation(Ny)) for b in range(NSH)])
-	q=np.nanquantile(nv,0.975)
-	rows.append(dict(region=r,lead_month=l,anom_corr=v,null_median=np.nanmedian(nv),null_p975=q,
-		p_value=(np.sum(nv>=v)+1)/(np.isfinite(nv).sum()+1),significant=bool(v>q),max_obs_pct=g.obs_pct.max()))
+	#Strata by target month: all, and El Nino windows only (user 2026-10-30; anomalies as for all months)
+	for stratum,M in [("all",np.ones((Ny,12),bool)),("El Nino",EN)]:
+		def corr(perm):
+			f=F[perm]
+			ok=np.isfinite(f)&np.isfinite(Ob)&M
+			return np.corrcoef(f[ok],Ob[ok])[0,1]
+		v=corr(np.arange(Ny))
+		nv=np.array([corr(rng.permutation(Ny)) for b in range(NSH)])
+		q=np.nanquantile(nv,0.975)
+		rows.append(dict(region=r,lead_month=l,stratum=stratum,anom_corr=v,null_median=np.nanmedian(nv),null_p975=q,
+			p_value=(np.sum(nv>=v)+1)/(np.isfinite(nv).sum()+1),significant=bool(v>q),max_obs_pct=g.obs_pct.max()))
 R=pd.DataFrame(rows)
 R.to_csv("data/skill/anomcorr_shuffle_significance.csv",index=False)
-print(R.pivot_table(index="region",columns="lead_month",values=["anom_corr","null_p975"]).round(2).to_string())
+print(R.pivot_table(index=["stratum","region"],columns="lead_month",values="anom_corr").round(2).to_string())

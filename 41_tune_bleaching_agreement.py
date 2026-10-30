@@ -196,6 +196,10 @@ for r in fig_regions:
 	sel=(S.region==r).values
 	if y[sel].sum()>=10 and (~y[sel]).sum()>=10:
 		groups[r]=sel
+	#Within El Nino windows (user 2026-10-30: El Nino regional skill in the main figure); key "<region>|El Nino"
+	sel=sel&elnino
+	if y[sel].sum()>=10 and (~y[sel]).sum()>=10:
+		groups[r + "|El Nino"]=sel
 Wr=np.stack([np.bincount(rng.integers(0,len(uyears),len(uyears)),minlength=len(uyears)) for i in range(nboot)]).astype(float)
 rrules={"Tuned k":yes_tuned}
 if SPEC:

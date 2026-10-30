@@ -31,7 +31,9 @@ apply_figstyle()
 SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
 REG="regions" in sys.argv[2:]
 CI="ci" in sys.argv[2:]
-SUF=("_regions" if REG else "") + ("_ci" if CI else "")
+#"elnino" (with regions): regional rows within El Nino windows (user 2026-10-30) -> *_regions_elnino*
+EN="elnino" in sys.argv[2:]
+SUF=("_regions" if REG else "") + ("_elnino" if EN else "") + ("_ci" if CI else "")
 from impact import threshold_arg
 THR,TSUB=threshold_arg(sys.argv[2:])
 T20=THR!=10
@@ -49,6 +51,7 @@ _reg=PS.region.fillna("Other")
 from skillplots import bleach_regions,rlab
 _m={"All":np.ones(len(PS),bool),"El Nino":PS.elnino.values,"non-El Nino":~PS.elnino.values}
 _m.update({r:(_reg==r).values for r in bleach_regions})
+_m.update({r + "|El Nino":(_reg==r).values&PS.elnino.values for r in bleach_regions})
 NOBS={k:(int(m.sum()),int(PS.y.values[m].sum())) for k,m in _m.items()}
 yn={"sedi":"SEDI","hit_rate":"Hit rate H","false_alarm_rate":"False alarm rate F","false_alarm_ratio":"False alarm ratio",
 	"freq_bias":"Frequency bias"}
@@ -67,8 +70,8 @@ def series(prod,metric,stratum):
 		d=Q[(Q.baseline==base)&(Q.metric==(metric if metric in ["roc","bss","roc_minus_clim"] else "rule50_" + metric))]
 	return d[d.stratum==stratum].set_index("lead")[["value","lo","hi"]].sort_index()
 
-strata=[("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]+[(r,rlab[r]) for r in bleach_regions] if REG else [("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
-ylims={"roc":(0.5,1),"bss":(-0.6,0.6),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
+strata=[("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]+[((r + "|El Nino") if EN else r,rlab[r] + (", El Niño" if EN else "")) for r in bleach_regions] if REG else [("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
+ylims={"roc":(0.5,1),"bss":(-0.6,0.8),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
 fig,axs=plt.subplots(len(strata),7,figsize=(WIDTH,1.55*len(strata)),sharex=True)
 L=np.arange(0,8)
 for r,(st,stl) in enumerate(strata):
