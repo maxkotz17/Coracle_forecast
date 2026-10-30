@@ -32,7 +32,10 @@ cols <- c("Site_ID", "Latitude_Degrees", "Longitude_Degrees", "Date_Year", "Date
 # 2026-10-30; panel_additions.R, data_sources_search.md)
 source("~/Documents/projects/Coracle_forecast/panel_additions.R")
 Ad <- panel_additions(cols)
-base <- bind_rows(DF[, cols], S[, cols], Ad[, cols]) %>%
+DF$dataset <- paste0("Coracle_", DF$Source)
+S$dataset <- paste0("gbr_external_", S$survey_type)
+Ad$dataset <- Ad$addition
+base <- bind_rows(DF[, c(cols, "dataset")], S[, c(cols, "dataset")], Ad[, c(cols, "dataset")]) %>%
   filter(!is.na(DHW), !is.na(Percent_Bleached), !is.na(Site_ID), !is.na(Date_Year), !is.na(Date_Month), !is.na(Ecoregion_Name))
 # Targeted exclusions (65, data/excluded_surveys.csv; user decision 2026-10-29, reasons in data_exclusions.txt): Tanzania
 # July-November 2024 post-peak mortality surveys, Madagascar 2016 MERMAID surveys without a pale category
@@ -51,6 +54,10 @@ ir <- read.csv(paste0(pr, "impact_regions.csv"))
 base$region <- ir$impact_region[match(loc$ECOREGION[match(base$coord_id, loc$coord_id)], ir$ECOREGION)]
 stopifnot(!any(is.na(base$region)))
 cat("New baseline:", nrow(base), "surveys\n"); print(table(base$region))
+# Benchmark bleaching dataset (user 2026-10-30): the exact sample of the v2 impact models, one row per survey (site-month),
+# with its source (dataset), forecast location and impact region -> data/benchmark_bleaching_panel_v2.csv
+write.csv(base, paste0(pr, "benchmark_bleaching_panel_v2.csv"), row.names = FALSE)
+print(table(base$dataset))
 
 regions <- c("Caribbean", "Coral_Triangle_S", "Coral_Triangle_NE", "Western_Indian_Ocean", "GBR", "SW_Pacific", "Red_Sea", "NW_Pacific")
 model_regions <- list()

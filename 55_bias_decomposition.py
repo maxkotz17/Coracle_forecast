@@ -19,7 +19,7 @@ specs=["coracle_v1","v2_linear","v2_mixed"]
 for spec in specs:
 	I=Impact(spec)
 	S["p_" + spec]=I.bleach(S.obs_cell.values,I.model_of(S.coord_id.values),S.Latitude_Degrees.abs().values,years=S.Date_Year.values)>=10
-rlab={"Caribbean":"Caribbean","Coral_Triangle_S":"S. Coral Triangle","Coral_Triangle_NE":"N. \\& E. Coral Triangle","East_Africa":"East Africa",
+rlab={"Caribbean":"Tropical Atlantic","Western_Indian_Ocean":"Western Indian Ocean","NW_Pacific":"NW Pacific","Tropical_Eastern_Pacific":"Tropical E. Pacific","Coral_Triangle_S":"S. Coral Triangle","Coral_Triangle_NE":"N. \\& E. Coral Triangle","East_Africa":"East Africa",
 	"Eastern_Indo_Pacific":"E. Indo-Pacific","GBR":"Great Barrier Reef","Other":"Other reefs","Red_Sea":"Red Sea","SW_Pacific":"SW Pacific"}
 groups=[("All surveys",S),("\\quad Coracle surveys",S[S.src=="Coracle surveys"]),("\\quad New GBR surveys",S[S.src=="New GBR surveys"])]
 groups+=[("\\qquad " + rlab[k],g) for k,g in S[S.src=="Coracle surveys"].groupby("region")]

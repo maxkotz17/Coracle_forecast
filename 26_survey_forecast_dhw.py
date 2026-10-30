@@ -16,7 +16,11 @@ from coracle_utils import *
 # v2:     allpop surveys (same survey ids) + the new GBR transect / RHIS / aerial surveys of the new baseline
 #         (gbr_external/data/coracle_additions_surveys.csv, own coord_id; survey ids from 1,000,000) -> surveys_v2.csv,
 #         survey_forecast_dhw_v2.parquet, survey_clim_dhw_v2.csv (climatological reference DHW: mean observed monthly DHW
-#         of the survey's calendar month 1985-2024 at its forecast location; the allpop file was made ad hoc)
+#         of the survey's calendar month 1985-2024 at its forecast location; the allpop file was made ad hoc). Since
+#         2026-10-30 also the kept site-months of the other panel additions (panel_additions.R: hawaii_external,
+#         nwpacific_external, Atlantic_external, noaa_crw_external, mermaid_topup; survey ids continue after the GBR
+#         surveys), so the validation sample = the benchmark panel (53, data/benchmark_bleaching_panel_v2.csv) without
+#         its single-survey sites restriction for Coracle surveys
 import sys
 mode=sys.argv[1] if len(sys.argv)>1 else "panel"
 
@@ -34,7 +38,21 @@ if mode=="v2":
 	A=A[["Site_ID","Latitude_Degrees","Longitude_Degrees","Date_Year","Date_Month","Date_Day","Percent_Bleached","Ecoregion_Name",
 		"Country_Name","Source","Realm_Name","Bleaching_Level","coord_id"]].copy()
 	A["Date_Month"]=A.Date_Month.astype(int)
+	A["dataset"]="gbr_external"
+	#Other panel additions (kept site-months; files copied to the HPC with the same paths)
+	for k,f in [("hawaii","hawaii_external/data/hawaii_additions_surveys.csv"),("nwpacific","nwpacific_external/data/nwp_additions_surveys.csv"),
+		("atlantic","Atlantic_external/data/atl_additions_surveys.csv"),("noaa_crw","noaa_crw_external/data/noaa_additions_surveys.csv"),
+		("fiji","mermaid_topup/data/fiji_additions_surveys.csv")]:
+		B=pd.read_csv(f,low_memory=False)
+		B=B[B.keep.astype(str).str.lower().eq("true")&B.DHW.notna()]
+		B=B.reindex(columns=[c for c in A.columns if c!="dataset"])
+		B["Source"]=k
+		B["Bleaching_Level"]="Population"
+		B["Date_Month"]=B.Date_Month.astype(int)
+		B["dataset"]=k
+		A=pd.concat([A,B],ignore_index=True)
 	A.insert(0,"survey",1000000+np.arange(len(A)))
+	print("v2 additions:",A.dataset.value_counts().to_dict())
 	P=pd.concat([P,A],ignore_index=True)
 P["target"]=pd.PeriodIndex(year=P.Date_Year,month=P.Date_Month,freq="M")
 available=set(f.split("=")[1] for f in os.listdir(FORECAST_DIR + "dhw"))
