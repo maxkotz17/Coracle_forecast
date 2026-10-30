@@ -19,6 +19,11 @@ from coracle_utils import *
 #whose impact model reaches it (impact.regions_reaching; no-model regions Red Sea & Arabia, SW Pacific & E Indo-Pacific,
 #Tropical Eastern Pacific: NaN), so bleaching percentages are of the locations with a model reaching the threshold.
 #Regions = impact regions (70, data/pixel_map.csv).
+#Bleaching exposure (spec runs; user 2026-10-30, as the validated yes/no product): a location is exposed if at any lead month
+#l of the window the fraction of realisations with bleaching >= threshold reaches k(region, l), the k tuned per impact
+#region and lead to frequency bias 1 over all hindcast years (41 <spec> [t40]: bleaching_agreement_k_regional_allyears.csv,
+#copied to model_outputs/<spec>/[t40/] on the HPC); counterfactual with the same k. The 50% rule on the window maximum is
+#kept as exposed_*_50. FAFR (1 - P_cf / P_f of the window maximum) is unchanged.
 
 tag=sys.argv[1]
 SPEC=next((a for a in sys.argv[2:] if a in ("v2_mixed","v2_linear")),None)
@@ -42,6 +47,9 @@ if SPEC:
 	eps=IM.draws(N_REAL,np.random.default_rng(42))
 	from impact import regions_reaching
 	REACH={t:sorted(regions_reaching(SPEC,t)) for v,t in thresholds if v=="Bleaching"}
+	KREG={t:pd.read_csv("model_outputs/" + SPEC + "/" + ("" if t==10 else "t" + str(t) + "/") + "bleaching_agreement_k_regional_allyears.csv")
+		.set_index(["group","lead"]).k for v,t in thresholds if v=="Bleaching"}
+	print("Tuned k per region and lead (forecast rule):",{t:K.unstack().to_dict("index") for t,K in KREG.items()})
 	print("Bleaching thresholds evaluated with the models:",REACH)
 	def bleach_field(X,models):
 		"""Heat-driven bleaching (real, lead_month, Site_ID) from DHW, realisation j with parameter draw j."""
@@ -105,6 +113,18 @@ for p in parts:
 		out["P_" + k + "_cf"]=p_c
 		out["exposed_" + k + "_fact"]=p_f>=0.5
 		out["exposed_" + k + "_cf"]=p_c>=0.5
+		if SPEC and var=="Bleaching":
+			#tuned-k rule per lead month (see header)
+			out["exposed_" + k + "_fact_50"]=p_f>=0.5
+			out["exposed_" + k + "_cf_50"]=p_c>=0.5
+			ef=np.zeros(len(region),bool)
+			ec=np.zeros(len(region),bool)
+			for l in range(l0,l1+1):
+				kl=pd.Series(models).map(KREG[t].xs(l,level="lead")).values.astype(float)
+				ef|=ok&((fields[(var,"fact")].sel(lead_month=l)>=t).mean("real").values>=kl)
+				ec|=ok&((fields[(var,"cf")].sel(lead_month=l)>=t).mean("real").values>=kl)
+			out["exposed_" + k + "_fact"]=ef
+			out["exposed_" + k + "_cf"]=ec
 		with np.errstate(divide="ignore",invalid="ignore"):
 			out["FAFR_" + k]=np.where(p_f>=0.1,1-p_c/p_f,np.nan)
 	rows.append(out)

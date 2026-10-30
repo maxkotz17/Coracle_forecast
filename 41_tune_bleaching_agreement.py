@@ -157,6 +157,13 @@ if SPEC:
 		yes_regk[l]=yt
 	treg=pd.DataFrame(treg)
 	treg.to_csv(OUT + "bleaching_agreement_k_regional.csv",index=False)
+	#k per region and lead from all years (frequency bias = 1 over all surveys of the region): the rule applied to the
+	#forecasts (19 <tag> <spec>; user 2026-10-30)
+	kreg_all=pd.DataFrame([dict(group=g,lead=l,k=kgrid[np.argmin(np.abs(freq_bias_curve(frac[l][tgroup==g],y[tgroup==g])-1))]
+		if y[tgroup==g].sum()>0 else 0.5) for g in np.unique(tgroup) for l in [0]+list(leads)])
+	kreg_all.to_csv(OUT + "bleaching_agreement_k_regional_allyears.csv",index=False)
+	print("Regionally tuned k from all years (forecast rule)")
+	print(kreg_all.pivot(index="group",columns="lead",values="k").to_string())
 	print("Regionally tuned k (median over LOYO folds)")
 	print(treg.groupby(["group","lead"]).k.median().unstack().round(2).to_string())
 
