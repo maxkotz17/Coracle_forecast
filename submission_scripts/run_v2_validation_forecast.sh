@@ -1,7 +1,7 @@
 #!/bin/bash
 # Full rerun of the v2_mixed hindcast validation and forecast products after a change of the benchmark sample / impact
-# models (53), run locally (user 2026-10-30: rerun after the review of the external additions). HPC jobs (26 v2, 71, 19
-# for the inits) must have been submitted (19 is submitted here, after 41); this script waits for them by job name, copies their outputs and runs:
+# models (53), run locally (user 2026-10-30: rerun after the review of the external additions). HPC jobs 26 v2, 71 and 20
+# (per init) must have been submitted; 19 is submitted here after 41. Waits for the HPC jobs by name, copies outputs, runs:
 #  validation (LOYO impact models of 53, k tuned per impact region and lead in 41): 31 loyo -> 41 -> 47 -> 56 -> 72 staged
 #    (random-year observed DHW with the true model = exposure; with a random regional model, survey-weighted and uniform =
 #    full system) -> 73, for bleaching >= 10% and >= 40%; figures 60 and 54 with sig=obs and sig=full_uniform
