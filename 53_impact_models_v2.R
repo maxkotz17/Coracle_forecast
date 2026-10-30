@@ -2,7 +2,7 @@
 ### Impact models of the new baseline (Coracle Population surveys, extravars file, + GBR transects, RHIS and aerial
 ### surveys of gbr_external 04/05, Hawaii HCBC surveys of hawaii_external/04), fixed effects Site_ID + Date_Year + Ecoregion_Name^Date_Month (as 07), regions from
 ### data/impact_regions.csv (63) via each survey's forecast location (the same table impact.py uses to apply the models). Specifications (user decisions, PLAN_aerial_baseline.md checkpoint 2):
-###   v2_mixed  (main): GBR and global sigmoid  f = A / (1 + exp(-(DHW - x0) / s))  (fixest feNmlm, gaussian; 0 <= A <= 100:
+###   v2_mixed  (main; forms revised 2026-10-30, see specs below): GBR and global sigmoid  f = A / (1 + exp(-(DHW - x0) / s))  (fixest feNmlm, gaussian; 0 <= A <= 100:
 ###             heat-driven bleaching cannot exceed 100%, binding only for the GBR fit without 2017); Caribbean,
 ###             Coral Triangle, East Africa, SW Pacific, Red Sea linear  f = b DHW; global = fallback for the other regions
 ###   v2_linear (sensitivity): linear DHW-only in all seven regions and globally
@@ -54,17 +54,23 @@ cat("New baseline:", nrow(base), "surveys\n"); print(table(base$region))
 
 regions <- c("Caribbean", "Coral_Triangle_S", "Coral_Triangle_NE", "Western_Indian_Ocean", "GBR", "SW_Pacific", "Red_Sea", "NW_Pacific")
 model_regions <- list()
-specs <- list(v2_mixed  = c(Global = "sigmoid", Caribbean = "linear", Coral_Triangle_S = "linear", Coral_Triangle_NE = "linear", Western_Indian_Ocean = "linear",
-                            GBR = "sigmoid", SW_Pacific = "linear", Red_Sea = "linear", NW_Pacific = "linear"),
+# v2_mixed forms (user 2026-10-30, after 67/68 with all survey additions): sigmoid where Delta BIC favours it and the bins
+# show flattening or a slow start (GBR, NW Pacific, Western Indian Ocean, both Coral Triangle parts); linear elsewhere
+specs <- list(v2_mixed  = c(Global = "sigmoid", Caribbean = "linear", Coral_Triangle_S = "sigmoid", Coral_Triangle_NE = "sigmoid",
+                            Western_Indian_Ocean = "sigmoid", GBR = "sigmoid", SW_Pacific = "linear", Red_Sea = "linear",
+                            NW_Pacific = "sigmoid"),
               v2_linear = c(Global = "linear", setNames(rep("linear", length(regions)), regions)))
 fe_rhs <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"
 
 vc <- function(m, model) {
   if (model == "GBR") return(vcov(m, cluster = ~Date_Year))
-  V <- suppressWarnings(vcov_conley(m, lat = "Latitude_Degrees", lon = "Longitude_Degrees", cutoff = 200, distance = "spherical"))
-  V <- (V + t(V)) / 2
-  stopifnot(min(eigen(V, only.values = TRUE)$values) > 1e-8 * max(diag(V)))
-  V
+  V <- tryCatch(suppressWarnings(vcov_conley(m, lat = "Latitude_Degrees", lon = "Longitude_Degrees", cutoff = 200,
+                                             distance = "spherical")), error = function(e) NULL)
+  if (!is.null(V)) V <- (V + t(V)) / 2
+  if (!is.null(V) && all(is.finite(V)) && min(eigen(V, only.values = TRUE)$values) > 1e-8 * max(diag(V))) return(V)
+  # Conley matrix not positive definite (e.g. sigmoid fits of small regions): clustered by survey year, as 67
+  cat("  ", model, ": Conley vcov not positive definite, year clusters\n")
+  vcov(m, cluster = ~Date_Year)
 }
 source("~/Documents/projects/Coracle_forecast/sigmoid_fit.R")   # fit_sigmoid(d, fe_rhs, start): profile-grid starts
 get_par <- function(m) { b <- coef(m); if ("A" %in% names(b)) b else c(A = 100, b) }
