@@ -17,6 +17,12 @@ year); peak, not post-peak rounds; openly available (no unpublished data that wo
 - 2024 Japan Scientific Reports paper: 8 sites, one-off, mostly non-reef temperate communities.
 - Temperate Japanese sites > 10 km from a forecast location (no forecast there; distant-cell DHW).
 
+## Scott Reef and Rowley Shoals (EDI edi.952.1, user download 2026-10-30; CC BY-NC-ND)
+Not usable for the impact model: the long-term file (reef slope 1994-2017, 3 sites x 5 permanent transects per location) is
+coral cover only; bleaching is a single 2016 round per habitat site (Oct 2016 at Scott Reef) in categories (<=10, 11-30,
+30-60, 60-90, >90%), without site coordinates. One round per site carries no information with site fixed effects, and the
+values are binned. (Scott Reef, NW Australian Shelf, uses the southern Coral Triangle model.)
+
 ## Western Indian Ocean search (subagent, 2026-10-30)
 - MERMAID is effectively complete in Coracle to March 2026 (779 WIO bleaching events at 634 sites; 18 missing, all
   private). New 2025-26 projects are first-time baselines without repeats; ZIPA Oct-Nov 2024 = the excluded Tanzania surveys.
