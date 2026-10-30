@@ -14,7 +14,7 @@ apply_figstyle()
 #same surveys (relative to the reference bin's mean DHW, 95% bands), with the number of surveys and
 #Delta BIC = BIC(sigmoid) - BIC(linear) under the region name (negative favours the sigmoid). Below each panel:
 #histogram of the survey DHW (log scale), dotted = bin edges. Regions: groups of MEOW provinces (63, user 2026-10-30).
-#Regions in order of decreasing number of surveys, global model last. Second figure: pooled Coral Triangle and its two
+#Global model first, then the regions in order of decreasing number of surveys. Second figure: pooled Coral Triangle and its two
 #parts (southern / northern & eastern; separate models since 2026-10-30).
 #Outputs: figs/hindcast_validation/binned_linear_sigmoid.png, binned_linear_sigmoid_ct_split.png,
 #tables/binned_linear_sigmoid.{tex,pdf,jpg}. Run locally after 67.
@@ -23,8 +23,8 @@ B=pd.read_csv("model_outputs/shape/binned.csv")
 F=pd.read_csv("model_outputs/shape/fits.csv").set_index("group")
 C=pd.read_csv("model_outputs/shape/curves.csv")
 H=pd.read_csv("model_outputs/shape/dhw.csv")
-#Impact regions in order of decreasing number of surveys (user 2026-10-30), global model last
-order=list(F.loc[["Caribbean","CT_S","CT_NE","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]].n.sort_values(ascending=False).index) + ["Global"]
+#Global model first, then the impact regions in order of decreasing number of surveys (user 2026-10-30)
+order=["Global"] + list(F.loc[["Caribbean","CT_S","CT_NE","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]].n.sort_values(ascending=False).index)
 labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","Western_Indian_Ocean":"Western Indian Ocean",
 	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific & E Indo-Pacific","Red_Sea":"Red Sea & Arabia","NW_Pacific":"NW Pacific",
 	"CT_S":"Southern Coral Triangle","CT_NE":"N. & E. Coral Triangle"}

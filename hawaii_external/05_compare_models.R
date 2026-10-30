@@ -15,6 +15,7 @@
 library(dplyr)
 library(fixest)
 setwd("~/Documents/projects/Coracle_forecast")
+options(panel_additions = "hawaii")   # baseline as when written: Coracle + GBR + Hawaii additions
 src <- readLines("67_binned_linear_sigmoid.R")
 eval(parse(text = src[1:(grep("^xg <- seq", src) - 1)]))   # v2 sample `base`, fe_rhs, vc(), loc, ir
 base <- base[base$Site_ID < 980000, ]   # 67's sample includes the Hawaii additions; added here per variant

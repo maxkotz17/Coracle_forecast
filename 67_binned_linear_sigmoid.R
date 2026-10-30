@@ -35,11 +35,11 @@ sm <- read.csv(paste0(pr, "data/sites_map.csv"))
 DF$coord_id <- sm$coord_id[match(DF$Site_ID, sm$Site_ID)]
 cols <- c("Site_ID", "Latitude_Degrees", "Longitude_Degrees", "Date_Year", "Date_Month", "Percent_Bleached",
           "Ecoregion_Name", "Realm_Name", "DHW", "coord_id")
-# Hawaii Coral Bleaching Collaborative 2014/2015/2019 additions (hawaii_external/04, user 2026-10-30): kept site-months
-Hw <- read.csv(paste0("~/Documents/projects/Coracle_forecast/", "hawaii_external/data/hawaii_additions_surveys.csv"))
-Hw <- Hw[as.logical(Hw$keep), ]
-cat("Hawaii additions:", nrow(Hw), "site-months\n")
-base <- bind_rows(DF[, cols], S[, cols], Hw[, cols]) %>%
+# Additions of hawaii_external, nwpacific_external, Atlantic_external, noaa_crw_external and mermaid_topup (user
+# 2026-10-30; panel_additions.R, data_sources_search.md)
+source("~/Documents/projects/Coracle_forecast/panel_additions.R")
+Ad <- panel_additions(cols)
+base <- bind_rows(DF[, cols], S[, cols], Ad[, cols]) %>%
   filter(!is.na(DHW), !is.na(Percent_Bleached), !is.na(Site_ID), !is.na(Date_Year), !is.na(Date_Month), !is.na(Ecoregion_Name))
 X <- read.csv(paste0(pr, "data/excluded_surveys.csv"))
 drop <- paste(base$Site_ID, base$Date_Year, base$Date_Month) %in% paste(X$Site_ID, X$Date_Year, X$Date_Month) & base$Site_ID < 900000
