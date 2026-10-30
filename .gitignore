@@ -14,3 +14,8 @@ hawaii_external/tables/
 nwpacific_external/data/
 nwpacific_external/figs/
 nwpacific_external/tables/
+Atlantic_external/*.csv
+Atlantic_external/*.docx
+Atlantic_external/data/
+Atlantic_external/figs/
+Atlantic_external/tables/
