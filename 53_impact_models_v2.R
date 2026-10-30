@@ -66,32 +66,11 @@ vc <- function(m, model) {
   stopifnot(min(eigen(V, only.values = TRUE)$values) > 1e-8 * max(diag(V)))
   V
 }
-fit_sigmoid <- function(d, start = NULL) {
-  starts <- if (is.null(start)) expand.grid(A = c(40, 70, 100), x0 = c(3, 5, 8), s = c(1, 2, 3)) else as.data.frame(as.list(start))
-  best <- NULL
-  for (i in seq_len(nrow(starts))) {
-    m <- tryCatch(feNmlm(as.formula(paste("Percent_Bleached ~ 0", fe_rhs)), data = d, family = "gaussian",
-                         NL.fml = ~ A / (1 + exp(-(DHW - x0) / s)), NL.start = as.list(starts[i, ]),
-                         lower = list(A = 0, s = 0.1), upper = list(A = 100), notes = FALSE), error = function(e) NULL)
-    if (!is.null(m) && (is.null(best) || logLik(m) > logLik(best))) best <- m
-  }
-  if (is.null(best) && !is.null(start)) best <- fit_sigmoid(d)
-  if (is.null(best)) {
-    # A at its bound of 100 (bounded optimisation fails there): fit x0 and s with A fixed
-    for (i in seq_len(nrow(starts))) {
-      m <- tryCatch(feNmlm(as.formula(paste("Percent_Bleached ~ 0", fe_rhs)), data = d, family = "gaussian",
-                           NL.fml = ~ 100 / (1 + exp(-(DHW - x0) / s)), NL.start = as.list(starts[i, c("x0", "s")]),
-                           lower = list(s = 0.1), notes = FALSE), error = function(e) NULL)
-      if (!is.null(m) && (is.null(best) || logLik(m) > logLik(best))) best <- m
-    }
-    cat("  A fixed at 100\n")
-  }
-  best
-}
+source("~/Documents/projects/Coracle_forecast/sigmoid_fit.R")   # fit_sigmoid(d, fe_rhs, start): profile-grid starts
 get_par <- function(m) { b <- coef(m); if ("A" %in% names(b)) b else c(A = 100, b) }
 fit_one <- function(d, form, start = NULL) {
   if (form == "linear") feols(as.formula(paste("Percent_Bleached ~ DHW", fe_rhs)), data = d, notes = FALSE)
-  else fit_sigmoid(d, start)
+  else fit_sigmoid(d, fe_rhs, start)
 }
 par_row <- function(m, form) {
   b <- coef(m)
@@ -121,6 +100,10 @@ for (spec in names(specs)) {
     d <- if (model == "Global") base else base %>% filter(region %in% (if (is.null(model_regions[[model]])) model else model_regions[[model]]))
     m <- fit_one(d, form)
     V <- vc(m, model)
+    if (form == "sigmoid" && !("A" %in% colnames(V))) {
+      # A at its bound of 100 (fitted with A fixed): zero variance for A, so draws keep A = 100 (impact.py reads A, x0, s)
+      V <- rbind(cbind(A = 0, V), A = 0)[c("A", rownames(V)), c("A", colnames(V))]
+    }
     write.csv(V, paste0(out_dir, spec, "/vcov_", model, ".csv"))
     P[[length(P) + 1]] <- cbind(data.frame(model = model, form = form, held_out = "full", n_used = nobs(m)), par_row(m, form))
     FE[[length(FE) + 1]] <- fe_table(m, model, "full", d)

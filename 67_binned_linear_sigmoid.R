@@ -5,6 +5,7 @@
 ###   binned: DHW bin dummies with the bins of gbr_external/figs/binned_models.png (user 2026-10-30; per region, after
 ###           that script's merging of sparse bins)
 ###   linear: b DHW;  sigmoid: A / (1 + exp(-(DHW - x0) / s)), 0 <= A <= 100, s >= 0.1 (53's fit_sigmoid)
+### Sigmoid fitted with profile-grid starting values (sigmoid_fit.R).
 ### Delta BIC = BIC(sigmoid) - BIC(linear) from the residual sums of squares with the same fixed effects
 ### (n log(RSS_sig / RSS_lin) + 2 log n; negative favours the sigmoid). Gaussian iid likelihood, so it ignores the
 ### spatial / within-year correlation of the residuals (as any BIC here; the effective n is smaller).
@@ -65,27 +66,7 @@ vc <- function(m, group) {
     return(list(V = V, method = "conley200"))
   list(V = vcov(m, cluster = ~Date_Year), method = "year_cluster")
 }
-fit_sigmoid <- function(d) {
-  starts <- expand.grid(A = c(20, 40, 70, 100), x0 = c(2, 4, 6, 9, 12), s = c(0.5, 1, 2, 4))
-  best <- NULL
-  for (i in seq_len(nrow(starts))) {
-    m <- tryCatch(feNmlm(as.formula(paste("Percent_Bleached ~ 0", fe_rhs)), data = d, family = "gaussian",
-                         NL.fml = ~ A / (1 + exp(-(DHW - x0) / s)), NL.start = as.list(starts[i, ]),
-                         lower = list(A = 0, s = 0.1), upper = list(A = 100), notes = FALSE), error = function(e) NULL)
-    if (!is.null(m) && (is.null(best) || logLik(m) > logLik(best))) best <- m
-  }
-  if (is.null(best)) {
-    # A at its bound of 100 (the bounded optimisation fails there, as in 53): fit x0 and s with A fixed
-    for (i in seq_len(nrow(starts))) {
-      m <- tryCatch(feNmlm(as.formula(paste("Percent_Bleached ~ 0", fe_rhs)), data = d, family = "gaussian",
-                           NL.fml = ~ 100 / (1 + exp(-(DHW - x0) / s)), NL.start = as.list(starts[i, c("x0", "s")]),
-                           lower = list(s = 0.1), notes = FALSE), error = function(e) NULL)
-      if (!is.null(m) && (is.null(best) || logLik(m) > logLik(best))) best <- m
-    }
-    cat("  A fixed at 100\n")
-  }
-  best
-}
+source("~/Documents/projects/Coracle_forecast/sigmoid_fit.R")   # fit_sigmoid(d, fe_rhs): profile-grid starts
 edges <- list(Global = c(0:8, 10, 12, Inf), GBR = c(0:8, 10, Inf), Caribbean = c(0, 1, 2, 4, 8, Inf),
               Coral_Triangle = c(0, 1, 2, 4, 6, Inf), East_Africa = c(0, 2, 6, Inf), SW_Pacific = c(0, 1, 2, 6, Inf),
               Red_Sea = c(0, 2, 6, Inf))
@@ -113,7 +94,9 @@ for (g in names(groups)) {
   d <- d[obs(ml), ]
   ml <- feols(as.formula(paste("Percent_Bleached ~ DHW", fe_rhs)), data = d, notes = FALSE)
   n <- nobs(ml)
-  Bn <- make_bins(d$DHW, if (is.null(edges[[g]])) merge_edges(d$DHW) else edges[[g]])
+  # Caribbean and NW Pacific: fine bins (user 2026-10-30, enough data after the survey additions), sparse bins merged
+  Bn <- make_bins(d$DHW, if (g %in% c("Caribbean", "NW_Pacific")) merge_edges(d$DHW, c(0:8, 10, 12, Inf))
+                         else if (is.null(edges[[g]])) merge_edges(d$DHW) else edges[[g]])
   d$DHW_bin <- Bn$bin
   ref <- levels(d$DHW_bin)[1]
   mb <- feols(as.formula(paste0("Percent_Bleached ~ i(DHW_bin, ref = \"", ref, "\")", fe_rhs)), data = d, notes = FALSE)
@@ -126,7 +109,9 @@ for (g in names(groups)) {
       se = if (k == 1) 0 else unname(sqrt(diag(vb$V))[nm]))
   }
   ref_dhw <- mean(d$DHW[d$DHW_bin == ref])
-  ms <- fit_sigmoid(d)
+  ms <- fit_sigmoid(d, fe_rhs)
+  gr <- attr(ms, "grid")
+  cat(sprintf("  grid start A=%.1f x0=%.2f s=%.2f\n", gr[["A"]], gr[["x0"]], gr[["s"]]))
   stopifnot(nobs(ms) == n)
   rss_l <- sum(resid(ml)^2); rss_s <- sum(resid(ms)^2)
   vl <- vc(ml, g); vs <- vc(ms, g)
