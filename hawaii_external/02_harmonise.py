@@ -35,6 +35,10 @@ H["month"]=H.date.dt.month
 ORG={"NOAA-CREP":"NOAA","NOAA_ESD":"NOAA","DAR_Kona_NOAA_ESD":"DAR","TNC_NOAA_ESD":"TNC","TNC":"TNC","TNC Hawaii":"TNC","TNC_Hawaii":"TNC",
 	"HIMB":"HIMB","HIMB_CREL":"HIMB","DLNR/DAR; PCSU":"DAR","DAR":"DAR","DAR_Kauai":"DAR","DAR_Kona":"DAR","DAR_Kona_Hilo":"DAR","DAR_Maui":"DAR"}
 H["org_h"]=H.org.map(ORG).fillna(H.org)
+#All Hawaiian reefs lie west of Greenwich at -154 to -178.4 deg: positive longitudes are sign errors (one 2014 French
+#Frigate Shoals record at +166.18)
+print("Longitudes with a sign error corrected:",int((H.lon>0).sum()))
+H.loc[H.lon>0,"lon"]=-H.lon
 H=H.dropna(subset=["lat","lon","pct_bleached","date"])
 H=H[["source_id","layer","year","month","date","lat","lon","depth_m","island","org","org_h","dataset","method","metric","pct_bleached","live_cover"]]
 H.to_csv("data/hcbc_harmonised.csv",index=False)
