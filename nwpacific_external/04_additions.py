@@ -1,4 +1,5 @@
 import os
+import sys
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
@@ -28,7 +29,9 @@ from scipy.spatial import cKDTree
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 SITE_KM=0.5
 DEPTH_SPLIT=6
-MAX_KM=10
+#Optional argument: MAX_KM for a sensitivity run (output data/nwp_additions_surveys_km<MAX_KM>.csv)
+MAX_KM=float(sys.argv[1]) if len(sys.argv)>1 else 10
+OUT="data/nwp_additions_surveys.csv" if len(sys.argv)<=1 else "data/nwp_additions_surveys_km" + sys.argv[1] + ".csv"
 SITE_ID0=990000
 
 H=pd.read_csv("data/nwp_harmonised.csv",low_memory=False).merge(pd.read_csv("data/nwp_obs_dhw.csv"),on="source_id")
@@ -86,7 +89,7 @@ out=pd.DataFrame(dict(Site_ID=A.Site_ID,Latitude_Degrees=A.site_lat,Longitude_De
 	depth_m=A.depth_m,coord_id=A.coord_id,post_peak=A.post_peak,keep=A.keep,keep_peak_bleach=A.keep_peak_bleach))
 for c in ["dhw_lag-3","dhw_lag-2","dhw_lag-1","dhw_lag1"]:
 	out[c]=A[c]
-out.to_csv("data/nwp_additions_surveys.csv",index=False)
+out.to_csv(OUT,index=False)
 k=out[out.keep]
 print("Main specification: site-months",len(k),"at",k.Site_ID.nunique(),"sites; in >= 2 years:",int((k.groupby("Site_ID").Date_Year.nunique()>=2).sum()),
 	"; DHW >= 4:",int((k.DHW>=4).sum()),"; years with DHW >= 4:",sorted(k[k.DHW>=4].Date_Year.unique()))
