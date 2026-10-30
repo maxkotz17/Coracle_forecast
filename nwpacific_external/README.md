@@ -20,7 +20,7 @@ Sources:
 | Script | Where | What |
 |---|---|---|
 | `01_download.py` | local | GCBE3 Supplementary Data 1 → `data/raw/` |
-| `02_harmonise.py` | local | NW Pacific rows of both sources: numeric % only for GCBE3 (ranges dropped), Moni1000 small-value codes mapped (<1 → 0.5, <5 → 2.5, ...), Bali latitude sign fix, literal copies of Coracle surveys flagged → `data/nwp_harmonised.csv` |
-| `03_extract_obs_dhw.py` | HPC | Nearest forecast location and observed monthly DHW (lags -3..5) → `data/nwp_obs_dhw.csv` |
-| `04_additions.py` | local | As hawaii_external/04: sites = 0.5 km x programme x depth band, one per site-month, sites with >= 2 site-months, post-peak repeat rounds excluded; observations > 10 km from a forecast location dropped (temperate Japan) → `data/nwp_additions_surveys.csv` |
+| `02_harmonise.py` | local | NW Pacific rows of both sources: numeric % only for GCBE3 (ranges dropped), Moni1000 small-value codes mapped (<1 → 0.5, <5 → 2.5, ...), Bali latitude sign fix, literal copies of Coracle surveys and cross-programme copies flagged → `data/nwp_harmonised.csv` |
+| `03_extract_obs_dhw.py` | HPC | Nearest forecast location and observed monthly DHW (lags -6..5) → `data/nwp_obs_dhw.csv` |
+| `04_additions.py` | local | As hawaii_external/04: sites = 0.5 km x programme x depth band, one per site-month, sites with >= 2 site-months, post-peak surveys excluded (DHW < half of the 6-month peak >= 4; additions_utils.py); observations > 10 km from a forecast location dropped (temperate Japan) → `data/nwp_additions_surveys.csv` |
 | `05_compare_models.R` / `06_plot_diagnostics.py` | local | NW Pacific slope without / with the additions and per source → `figs/nwp_diagnostics.png`, `tables/compare_models.jpg` |

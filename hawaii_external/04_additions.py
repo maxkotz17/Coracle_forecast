@@ -23,7 +23,7 @@ from additions_utils import DHW_LAGS,peak6,post_peak
 #(Florida October 2023) and missed first visits after the peak (Monitoring Sites 1000 autumn surveys).
 #Documented post-peak repeat rounds (data_exclusions.txt 2.4): the ASU December 2019 rounds on Hawaii Island (fixed
 #transects revisited Aug-Dec 2019; DHW 6.8 vs a prior peak of 10.4, so not flagged by the half rule), excluded as a
-#targeted exclusion (post_peak_documented).
+#targeted exclusion (post_peak_documented; December rounds after a DHW decline, not the two December surveys without heat).
 #Sensitivity columns (not used in the main specification):
 # keep_peak_bleach: only the site-month with the highest % bleached among site-months within 6 months of each other
 #   (outcome-based peak selection; biased upward by measurement noise, for comparison only)
@@ -62,7 +62,7 @@ A["t"]=A.year*12+A.month
 A=A.sort_values(["site_key","t"]).reset_index(drop=True)
 A["peak6"]=peak6(A)
 A["post_peak"]=post_peak(A.dhw,A.peak6)
-A["post_peak_documented"]=(A.programme=="ASU")&(A.year==2019)&(A.month==12)
+A["post_peak_documented"]=(A.programme=="ASU")&(A.year==2019)&(A.month==12)&(A.dhw<A.peak6)
 print("Post-peak site-months excluded (DHW < half of the 6-month peak >= 4):",int(A.post_peak.sum()),
 	"; documented ASU December 2019 rounds:",int((A.post_peak_documented&~A.post_peak).sum()))
 A["post_peak"]=A.post_peak|A.post_peak_documented

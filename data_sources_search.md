@@ -3,6 +3,10 @@
 Rules (agreed with the user): bleaching **extent** (% of colonies or of coral cover; numeric, not binned); survey date and
 coordinates; not already in Coracle or the other additions; **repeat observations** only (same site in > 1 month or
 year); peak, not post-peak rounds; openly available (no unpublished data that would scoop the owners).
+Since the external review of 2026-10-30 (`review_external_additions.txt`; rules in `additions_utils.py`, decisions in
+`data_exclusions.txt` 2.5): post-peak = DHW below half of the 6-month peak (>= 4 DHW), for every survey outside the Coracle
+panel; literal copies removed across all sources; cross-programme copies within a database and programme-name variants
+handled; McClanahan Kenya same-survey records dropped. Slopes below are from before these fixes (see 67's figure/table).
 
 ## Used
 | Region | Source | Folder | Effect on the linear slope (%/DHW) |

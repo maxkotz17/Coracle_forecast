@@ -70,13 +70,41 @@ bleaching without heat (possible non-thermal bleaching).
   Surveys excluded: 9 site-months (18 transect surveys) at Hilo, Kailua Bay, Mahukona, Mauna Lani, Old Airport and Puako
     (mean bleaching 0.4%, DHW 6.7 after a local maximum of 10.4 in Oct-Nov).
   Evidence: ASU revisited fixed transects up to five times between August and December 2019 (survey dates in the HCBC
-    data). The HCBC methods documents do not label follow-up rounds, so a heat-based rule identifies them: a site-month
-    is a post-peak repeat round if the site was surveyed earlier in the same event (previous 6 months) and the DHW of the
-    survey month is below the maximum DHW of the previous 3 months. It flags only the December rounds. Example, Kailua
-    Bay: 1.9% (Sep, DHW 8.1), 20.8% (Oct, 11.2), 6.2% (Nov, 11.2), 0.7% (Dec, 7.0). The November rounds, where bleaching
-    already falls at the same monthly DHW, cannot be separated with monthly DHW and are kept.
+    data). The HCBC methods documents do not label follow-up rounds. Example, Kailua Bay: 1.9% (Sep, DHW 8.1), 20.8%
+    (Oct, 11.2), 6.2% (Nov, 11.2), 0.7% (Dec, 7.0). The November rounds, where bleaching already falls at the same
+    monthly DHW, cannot be separated with monthly DHW and are kept.
+  Rule (since 2026-10-30): the December rounds are a targeted exclusion (hawaii_external/04, post_peak_documented; 9
+    site-months, as before; the two December surveys without prior heat are kept). They were first identified by a repeat-round rule
+    (earlier visit within 6 months and DHW below the 3-month maximum), which section 2.5 replaces; the general half-of-
+    peak rule does not flag them (DHW 6.8 vs a prior peak of 10.4).
   Not used: selecting the highest % bleached per site and event (outcome-based; biased upward by measurement noise and
     removes the rising-phase rounds). Reported as a sensitivity test only (hawaii_external/05).
+
+2.5 All survey additions: general post-peak rule (user decision 2026-10-30, after review_external_additions.txt)
+  Applies to every survey outside the Coracle panel: gbr_external, hawaii_external, nwpacific_external,
+    Atlantic_external, noaa_crw_external, mermaid_topup (additions_utils.py).
+  Rule: a site-month is post-peak if the maximum monthly DHW of the previous 6 months reached >= 4 and the DHW of the
+    survey month is below half of it. Heat-based, never on the bleaching value; applied to first visits too. Rationale
+    (user): bleaching recovers slowly, so a survey after the bleaching peak can still record the event, but its DHW no
+    longer measures the heat the corals experienced. Sites keep >= 2 non-post-peak site-months.
+  Replaces the repeat-round rule (earlier visit within 6 months and DHW below the 3-month maximum), which (i) dropped peak
+    surveys after minor DHW declines (Florida October 2023: 10 site-months at DHW 14.1 vs a peak of 15.6, as bleached as
+    the kept October rows) and (ii) missed first visits after the peak (Monitoring Sites 1000 autumn surveys).
+  Excluded site-months (mean % bleached, mean DHW vs 6-month peak):
+    NW Pacific (Monitoring Sites 1000, mostly Nov-Dec)   357  (43%, 1.2 vs 6.9)
+    Atlantic (mostly Apr-Jun and Jan, after the autumn peak) 385  (19%, 0.2 vs 7.4)
+    NOAA CRW, other regions (mostly Oct-Nov)              140  (10%, 0.4 vs 6.7)
+    gbr_external (mostly Oct 2016 / Oct 2017 RHIS)         44
+    Hawaii                                                  0  (+ 9 documented ASU December 2019 rounds, 2.4)
+    Fiji (MERMAID top-up)                                   0
+  The Coracle panel keeps the targeted exclusions of 2.1-2.3; the same rule is its sensitivity test (section 4, N = 6).
+  Duplicates (same decision): literal copies (same year-month, within 5 km, % within 0.5) are removed across ALL
+    sources (Coracle, gbr_external, each addition; the review found 16 NOAA-database Coral Sea rows copying gbr_external
+    surveys); within a database, cross-programme literal copies at the same position (<= 0.5 km) are double submissions
+    and the copy in the smaller programme is dropped; programme-name variants are merged before site clustering (e.g. VI
+    TCRMP); Tim McClanahan's Kenya records in the NOAA database with a Coracle survey within 0.5 km in the same month are
+    the same surveys aggregated differently and are dropped. Different records at the same reef remain separate
+    observations (gbr_external A1).
 
 3. EFFECT ON THE IMPACT MODELS
 ------------------------------

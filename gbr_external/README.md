@@ -13,7 +13,7 @@ Coracle data. Nothing here changes the main pipeline.
 | `02_harmonise.py` | Parses each source into `data/gbr_bleaching_harmonised.csv`, one row per survey observation, and writes the provenance table `data/sources.csv`. That table includes the restricted and request-only sources, which are not downloaded. |
 | `03_overlap_coracle.py` | Adds overlap flags against the Coracle data and the full GCBD to the harmonised table, and writes `data/gbr_overlap_summary.csv` (per source, sub-source and year), `data/gbr_overlap_summary_by_source.csv`, `data/gbr_overlap_pairs.csv` (same-year pairs within 5 km with both values) and `data/coracle_gbr_counts.csv`. It reads the Coracle panel from `/home/mkotz/Documents/projects/Coracle/bleaching_data_final/`. |
 | `04_coracle_additions.py` | Selects new surveys for the Coracle panel at sites with repeat surveys of the same type (transect; RHIS), sites = 0.5 km single-linkage clusters per type, >= 2 surveys. Excludes the GCBE3 Thompson rows (% of benthic points), AIMS rows with inconsistent classes, duplicates and rows already in Coracle. Ecoregion = MEOW of the nearest forecast location mapped to Coracle's names; nearest forecast location (`coord_id`) for DHW → `data/coracle_additions_surveys.csv`. |
-| `05_extract_obs_dhw.py [additions\|all]` | **HPC**: observed CoralTemp monthly max DHW at `coord_id` in the survey month (and lags -3..5), as for the validation surveys (matches the panel `dhw`: r = 0.999). Copy the 04 output to the HPC `gbr_external/data/` first and `data/coracle_additions_dhw.csv` back. |
+| `05_extract_obs_dhw.py [additions\|all]` | **HPC**: observed CoralTemp monthly max DHW at `coord_id` in the survey month (and lags -6..5), as for the validation surveys (matches the panel `dhw`: r = 0.999). Copy the 04 output to the HPC `gbr_external/data/` first and `data/coracle_additions_dhw.csv` back. |
 | `06_impact_models_additions.R` | Global and regional impact models as `../07_regional_impact_models.R` for the Coracle panel (`coracle`, reproduces 07), `+ transect` and `+ transect and RHIS` → `data/model_outputs/<variant>/`, `data/model_outputs/summary.csv`. Conley 200 km SEs; 100 km where 200 km is not positive definite (GBR with RHIS). |
 | `07_plot_impact_curves.py <variant>` | Version of `figs/impact_curves_regional.png` per variant, Coracle-only estimates dotted → `figs/impact_curves_regional_<variant>.png`. |
 | `08_summary_tables.py` | LaTeX → PDF/JPG summary tables: `tables/table_gbr_sources` (Coracle panel and every new source by measurement type: years, observations, sites, observations at new sites, ≥ 10% bleached, DHW median/range/% ≥ 4; needs `05_extract_obs_dhw.py all` on the HPC) and `tables/table_gbr_panel` (surveys in the 06 refits by model region, GBR regional slopes). |
@@ -49,7 +49,10 @@ the derived data files (including the HPC-produced DHW files) to the tracked `ch
 - **Same reef-month surveyed by two programmes** (e.g. an AIMS transect and an Eye on the Reef RHIS) falls in two
   sites, because sites are built per survey type: kept, not flagged (independent teams, methods and patches).
 - **Peak bleaching only**: documented post-peak follow-up surveys (`post_peak`: Keppel June / October 2020) are
-  excluded, as Coracle models peak bleaching.
+  excluded, as Coracle models peak bleaching. Since 2026-10-30 (review of the external additions) the general rule of
+  `../additions_utils.py` also applies (05 additions: `post_peak` / `keep` in `data/coracle_additions_dhw.csv`): a
+  site-month is post-peak if the maximum DHW of the previous 6 months reached >= 4 and its DHW is below half of it;
+  sites keep >= 2 such site-months. Read by 53, 67 and 26 v2.
 - **% of live colonies**: where colony / point counts are given (AIMS, Frade, EcoRRAP), recently dead colonies are
   excluded from the denominator, consistent with Reef Check (% of the coral population bleached) and RHIS (% of
   living coral bleached).
