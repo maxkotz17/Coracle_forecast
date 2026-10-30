@@ -27,7 +27,13 @@ apply_figstyle()
 #(0-1; ROC 0.5-1).
 #Usage: python 60_plot_skill_overview_v2.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_overview.png
 
-SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
+SPEC=sys.argv[1] if len(sys.argv)>1 and not sys.argv[1].startswith("sig=") else "v2_mixed"
+#Bleaching significance (filled markers): "sig=obs" random-year exposure (72 staged, random_year_obs_significance.csv),
+#"sig=full" random exposure + random regional impact model (random_year_full_significance.csv), default: year shuffle (56)
+SIGNAME=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("sig=")),None)
+SIGFILE={"obs":"random_year_obs_significance.csv","full":"random_year_full_significance.csv",None:"shuffle_significance.csv"}[SIGNAME]
+SIGSUF="" if SIGNAME is None else "_sig-" + SIGNAME
+
 OUT="model_outputs/" + SPEC + "/"
 D="data/skill/"
 G=hindcast_only(pd.read_csv(D + "global_pct_by_init.csv",parse_dates=["init","target"]))
@@ -47,7 +53,7 @@ def bleach_inputs(o):
 	AR=pd.read_csv(o + "bleaching_agreement_scores_by_region.csv")
 	AS_=pd.read_csv(o + "bleaching_agreement_scores.csv")
 	return (Q[Q.baseline=="Zero"],AR[AR.rule=="Tuned k (regional)"],AS_[AS_.rule=="Tuned k (regional)"],
-		pd.read_csv(o + "shuffle_significance.csv").set_index(["stratum","lead","metric"]))
+		pd.read_csv(o + SIGFILE).set_index(["stratum","lead","metric"]))
 
 def line(ax,x,v,sig,c,lab,lw=1.2,zorder=2):
 	ax.plot(x,v,color=c,lw=lw,label=lab,zorder=zorder)
@@ -172,5 +178,5 @@ for i,ax in enumerate([axa,axb,axc,axd,axe,axf,axg,axh,axi,axj]):
 	ax.text(-0.02 if i>0 else -0.01,1.04,"abcdefghij"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 import os
 os.makedirs("figs/hindcast_validation/" + SPEC,exist_ok=True)
-fig.savefig("figs/hindcast_validation/" + SPEC + "/skill_overview.png",dpi=300)
-print("Saved figs/hindcast_validation/" + SPEC + "/skill_overview.png")
+fig.savefig("figs/hindcast_validation/" + SPEC + "/skill_overview" + SIGSUF + ".png",dpi=300)
+print("Saved figs/hindcast_validation/" + SPEC + "/skill_overview" + SIGSUF + ".png")

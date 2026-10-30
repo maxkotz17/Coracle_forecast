@@ -33,6 +33,12 @@ REG="regions" in sys.argv[2:]
 CI="ci" in sys.argv[2:]
 #"elnino" (with regions): regional rows within El Nino windows (user 2026-10-30) -> *_regions_elnino*
 EN="elnino" in sys.argv[2:]
+#Bleaching significance (filled markers): "sig=obs" random-year exposure (72 staged, random_year_obs_significance.csv),
+#"sig=full" random exposure + random regional impact model (random_year_full_significance.csv), default: year shuffle (56)
+SIGNAME=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("sig=")),None)
+SIGFILE={"obs":"random_year_obs_significance.csv","full":"random_year_full_significance.csv",None:"shuffle_significance.csv"}[SIGNAME]
+SIGSUF="" if SIGNAME is None else "_sig-" + SIGNAME
+
 SUF=("_regions" if REG else "") + ("_elnino" if EN else "") + ("_ci" if CI else "")
 from impact import threshold_arg
 THR,TSUB=threshold_arg(sys.argv[2:])
@@ -44,7 +50,7 @@ A=pd.read_csv(OUT + "bleaching_agreement_scores.csv")
 AR=pd.read_csv(OUT + "bleaching_agreement_scores_by_region.csv").rename(columns={"group":"stratum"})
 A=pd.concat([A,AR[AR.stratum!="All"]],ignore_index=True)
 V1=pd.read_csv("model_outputs/probabilistic_bleaching.csv")
-SH=pd.read_csv(OUT + "shuffle_significance.csv").set_index(["stratum","lead","metric"])
+SH=pd.read_csv(OUT + SIGFILE).set_index(["stratum","lead","metric"])
 #Sample sizes per row (surveys, surveys with >= 10% bleaching)
 PS=pd.read_parquet(OUT + "survey_prob.parquet")
 _reg=PS.region.fillna("Other")
@@ -118,8 +124,8 @@ h=[Line2D([],[],color=pcol["prob"],marker="o",ms=3,lw=0.9)]+[Line2D([],[],color=
 fig.legend(h,["Forecast probability (both products)"]+list(prods.values())+([] if REG or T20 else ["Coracle v1, 50% agreement"]),loc="upper center",ncol=4,frameon=False,fontsize=6.5)
 fig.tight_layout(rect=(0,0,1,1-0.25/len(strata)),h_pad=0.4,w_pad=0.3)
 os.makedirs(FIG,exist_ok=True)
-fig.savefig(FIG + "bleaching_products" + SUF + ".png",dpi=300)
-print("Saved " + FIG + "bleaching_products" + SUF + ".png")
+fig.savefig(FIG + "bleaching_products" + SUF + SIGSUF + ".png",dpi=300)
+print("Saved " + FIG + "bleaching_products" + SUF + SIGSUF + ".png")
 
 #Table: all surveys, leads 0 (observed DHW), 1, 4, 7
 f=lambda v:"" if pd.isna(v) else format(v,".2f").replace("-","$-$")
@@ -160,7 +166,7 @@ Product & Metric & Lead 0 (observed) & Lead 1 & Lead 4 & Lead 7 \\
 \end{document}
 """
 os.makedirs("tables",exist_ok=True)
-name="tables/bleaching_products_" + SPEC + SUF + ("_t" + str(THR) if T20 else "")
+name="tables/bleaching_products_" + SPEC + SUF + ("_t" + str(THR) if T20 else "") + SIGSUF
 open(name + ".tex","w").write(tex)
 subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
 subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)
