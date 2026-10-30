@@ -1,4 +1,5 @@
 import os
+import sys
 import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
@@ -21,10 +22,14 @@ from scipy.spatial import cKDTree
 # - programme: data source (SOURCE), shortened
 # - overlap with Coracle: literal copies of Coracle Population surveys (same year-month, within 5 km, identical %)
 #   are flagged in_coracle and not used (gbr_external overlap policy); other nearby surveys are separate observations
+#Cross-programme literal copies at the same position (double submissions of one survey; ../additions_utils.py, user
+#2026-10-30 after review_external_additions.txt) are flagged xprog_copy and not used.
 #Output: data/nwp_harmonised.csv. Run locally from inside nwpacific_external/ after 01 (and the user's SAN01-1.zip unzipped
 #to data/raw/moni1000/, files renamed results_2003-2017.xlsx and spots.xlsx).
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0,"..")
+from additions_utils import cross_programme_copies
 D=pd.read_csv("data/raw/gcbe3.csv",low_memory=False)
 for c in ["LATITUDE","LONGITUDE"]:
 	D[c]=pd.to_numeric(D[c].astype(str).str.replace("\xa0","").str.strip(),errors="coerce")
@@ -100,6 +105,10 @@ for k,p in enumerate(t.query_ball_point(xy(H.lat.values,H.lon.values),5)):
 		r=H.iloc[k]
 		H.iloc[k,H.columns.get_loc("in_coracle")]=bool(((c.Date_Year==r.year)&(c.Date_Month==r.month)&(c.Percent_Bleached.round(1)==round(r.pct_bleached,1))).any())
 print("Literal copies of Coracle surveys:",int(H.in_coracle.sum()))
+H["xprog_copy"]=False
+u=~H.in_coracle.values
+H.loc[u,"xprog_copy"]=cross_programme_copies(H.lat[u],H.lon[u],H.year[u],H.month[u],H.pct_bleached[u],H.programme[u])
+print("Cross-programme literal copies (double submissions) not used:",int(H.xprog_copy.sum()))
 H.to_csv("data/nwp_harmonised.csv",index=False)
 print(H[~H.in_coracle].groupby(["dataset","country","year"]).agg(n=("pct_bleached","size"),pct=("pct_bleached","mean")).round(1).to_string())
 print(H[~H.in_coracle].programme.value_counts().to_string())

@@ -7,8 +7,12 @@ import xarray as xr
 #Observed CoralTemp DHW for the new GBR surveys (04_coracle_additions.py): monthly maximum DHW in the survey month at
 #the nearest forecast location, from the observed monthly DHW at all forecast locations (22_obs_dhw_pixels.py), as for
 #the validation surveys in 26_survey_forecast_dhw.py (this reproduces the Coracle panel's dhw: r = 0.999, median
-#absolute difference 0 over 6,986 population surveys). Also lags -3..5 months as in the panel (dhw_lag<k> = DHW k months
-#after the survey month).
+#absolute difference 0 over 6,986 population surveys). Also lags -6..5 months (dhw_lag<k> = DHW k months after the
+#survey month).
+#additions mode: post-peak rule of ../additions_utils.py (user 2026-10-30 after review_external_additions.txt; all surveys
+#outside the Coracle panel): post_peak = maximum DHW of the previous 6 months >= 4 and DHW below half of it; keep = not
+#post-peak and >= 2 such site-months at the Site_ID (read by 53, 67 and 26 v2). The documented Keppel 2020 follow-up
+#rounds are already excluded in 04.
 #Usage: python 05_extract_obs_dhw.py [additions (default) | all]
 # additions: surveys of 04 (data/coracle_additions_surveys.csv, coord_id from 04) -> data/coracle_additions_dhw.csv
 # all:       every harmonised observation with a position (data/gbr_bleaching_harmonised.csv; nearest forecast location
@@ -21,6 +25,7 @@ import xarray as xr
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")
 from coracle_utils import PIXEL_DIR
+from additions_utils import DHW_LAGS,peak6,post_peak
 
 mode=sys.argv[1] if len(sys.argv)>1 else "additions"
 O=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".nc").obs for p in range(1,9)],dim="coord_id")
@@ -40,8 +45,13 @@ if mode=="additions":
 	S=pd.read_csv("data/coracle_additions_surveys.csv")
 	ic=O.get_index("coord_id").get_indexer(S.coord_id)
 	out=S[["Site_ID","source_id","coord_id","Date_Year","Date_Month"]].copy()
-	for lag in range(-3,6):
+	for lag in DHW_LAGS:
 		out["dhw" if lag==0 else "dhw_lag" + str(lag)]=extract(ic,S.Date_Year.values.astype(float),S.Date_Month.values.astype(float),lag)
+	out["peak6"]=peak6(out)
+	out["post_peak"]=post_peak(out.dhw,out.peak6)
+	n=out[~out.post_peak].groupby("Site_ID").size()
+	out["keep"]=~out.post_peak&out.Site_ID.map(n).ge(2).fillna(False).values
+	print("Post-peak site-months (DHW < half of the 6-month peak >= 4):",int(out.post_peak.sum()),"; kept:",int(out.keep.sum()),"of",len(out))
 	outfile="data/coracle_additions_dhw.csv"
 else:
 	H=pd.read_csv("data/gbr_bleaching_harmonised.csv",low_memory=False,usecols=["source_id","lat","lon","year","month"])

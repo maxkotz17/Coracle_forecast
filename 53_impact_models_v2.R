@@ -24,6 +24,8 @@ DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Combined_Data_all
 S <- read.csv(paste0(gx, "coracle_additions_surveys.csv"))
 D <- read.csv(paste0(gx, "coracle_additions_dhw.csv"))
 S$DHW <- D$dhw[match(S$source_id, D$source_id)]
+# Post-peak rule of additions_utils.py (user 2026-10-30, all surveys outside the Coracle panel): keep of gbr_external/05
+S <- S[as.logical(D$keep[match(S$source_id, D$source_id)]) %in% TRUE, ]
 DF$coord_id <- read.csv("~/Documents/projects/Coracle_forecast/data/sites_map.csv")$coord_id[
   match(DF$Site_ID, read.csv("~/Documents/projects/Coracle_forecast/data/sites_map.csv")$Site_ID)]
 cols <- c("Site_ID", "Latitude_Degrees", "Longitude_Degrees", "Date_Year", "Date_Month", "Percent_Bleached",
@@ -56,6 +58,16 @@ stopifnot(!any(is.na(base$region)))
 cat("New baseline:", nrow(base), "surveys\n"); print(table(base$region))
 # Benchmark bleaching dataset (user 2026-10-30): the exact sample of the v2 impact models, one row per survey (site-month),
 # with its source (dataset), forecast location and impact region -> data/benchmark_bleaching_panel_v2.csv
+# Check (review_external_additions.txt): no literal copies (same year-month, within 5 km, % within 0.5) between an
+# addition and any other source in the panel
+src <- ifelse(grepl("^Coracle_", base$dataset), "Coracle", ifelse(grepl("^gbr_external", base$dataset), "gbr_external", base$dataset))
+cp <- inner_join(data.frame(i = seq_len(nrow(base)), s = src, y = base$Date_Year, m = base$Date_Month, la = base$Latitude_Degrees,
+                            lo = base$Longitude_Degrees, p = base$Percent_Bleached),
+                 data.frame(j = seq_len(nrow(base)), s2 = src, y = base$Date_Year, m = base$Date_Month, la2 = base$Latitude_Degrees,
+                            lo2 = base$Longitude_Degrees, p2 = base$Percent_Bleached), by = c("y", "m"), relationship = "many-to-many") %>%
+  filter(i < j, s != s2, s != "Coracle" | s2 != "Coracle", abs(p - p2) < 0.6) %>%
+  mutate(km = 111.2 * sqrt((la - la2)^2 + (((lo - lo2 + 180) %% 360 - 180) * cos(la * pi / 180))^2)) %>% filter(km <= 5)
+cat("Literal copies between sources in the panel:", nrow(cp), "\n"); if (nrow(cp)) print(table(paste(cp$s, cp$s2)))
 write.csv(base, paste0(pr, "benchmark_bleaching_panel_v2.csv"), row.names = FALSE)
 print(table(base$dataset))
 

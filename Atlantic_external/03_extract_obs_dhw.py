@@ -6,7 +6,7 @@ import xarray as xr
 
 #Observed CoralTemp DHW for the harmonised NOAA Atlantic observations (02), as hawaii_external/03: nearest forecast location
 #(data/pixel_map.csv, Atlantic box) and the monthly maximum DHW of the survey month from the observed monthly DHW at all
-#forecast locations (22_obs_dhw_pixels.py), plus lags -3..5 months (dhw_lag<k> = DHW k months after the survey month, to
+#forecast locations (22_obs_dhw_pixels.py), plus lags -6..5 months (dhw_lag<k> = DHW k months after the survey month, to
 #check for post-peak surveys).
 #Run on the HPC from inside Atlantic_external/ (python env as CLAUDE.md), after copying data/atl_harmonised.csv there;
 #copy data/atl_obs_dhw.csv back.
@@ -37,7 +37,7 @@ out=H[["source_id"]].copy()
 out["coord_id"]=P.coord_id.values[d.argmin(1)]
 out["coord_km"]=d.min(1)
 ic=O.get_index("coord_id").get_indexer(out.coord_id)
-for lag in range(-3,6):
+for lag in range(-6,6):
 	out["dhw" if lag==0 else "dhw_lag" + str(lag)]=extract(ic,H.year.values,H.month.values,lag)
 out.to_csv("data/atl_obs_dhw.csv",index=False)
 print("Rows:",len(out),"; with DHW:",int(out.dhw.notna().sum()),"; nearest location km:",out.coord_km.describe().round(2).to_dict())

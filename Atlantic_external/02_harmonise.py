@@ -1,4 +1,5 @@
 import os
+import sys
 import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
@@ -23,9 +24,15 @@ from scipy.spatial import cKDTree
 #   the FRRP DRM colony data 2005-2024 (01_frrp_download.py; 2023 = the worst bleaching on record in Florida): % bleached =
 #   (bleached + partially bleached colonies) / colonies, pale excluded (FRRP's convention in the database, verified with
 #   its counts); one row per site and date; depth Enddepth taken as feet (FRRP field units; 39 ft on Broward inner reefs)
+# - shared rules of ../additions_utils.py (user 2026-10-30, after review_external_additions.txt): programme-name variants
+#   merged (e.g. "VI TCRMP" = US Virgin Islands TCRMP); cross-programme literal copies at the same position (double
+#   submissions of one survey) flagged xprog_copy, not used. Rows without a SURVEY_TYPE (2,968) pass the non-survey
+#   filter; spot checks found no aerial or anecdotal records among them
 #Output: data/atl_harmonised.csv. Run locally from inside Atlantic_external/ after 01_frrp_download.py.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0,"..")
+from additions_utils import normalise_programme,cross_programme_copies
 MAX_KM=10
 D=pd.read_csv("Global_Coral_Bleaching_Database.csv",low_memory=False,na_values=["N/A"])
 D["pb"]=pd.to_numeric(D.PERCENT_BLEACHED,errors="coerce")
@@ -53,7 +60,7 @@ D=D.drop_duplicates(subset=["LATITUDE","LONGITUDE","YEAR","MONTH","DAY","pb","DE
 print("Exact duplicate rows removed:",n1-len(D))
 H=pd.DataFrame(dict(source_id="noaa_" + D.RECORD_ID.astype(str),year=D.YEAR.astype(int),month=D.MONTH.astype(int),day=D.DAY,
 	lat=D.LATITUDE,lon=D.LONGITUDE,depth_m=pd.to_numeric(D.DEPTH.astype(str).str.extract(r"([\d.]+)",expand=False),errors="coerce"),
-	country=D.COUNTRY,location=D.LOCATION,site_name=D.SITE_NAME,programme=D.SOURCE.astype(str).str.split(r"[,(]| via ").str[0].str.strip().str[:60],
+	country=D.COUNTRY,location=D.LOCATION,site_name=D.SITE_NAME,programme=normalise_programme(D.SOURCE.astype(str).str.split(r"[,(]| via ").str[0].str.strip().str[:60]),
 	source=D.SOURCE,survey_type=D.SURVEY_TYPE,pct_bleached=D.pb,meow_ecoregion=D.meow_ecoregion))
 #FRRP DRM colony data -> site values (replacing the database's FRRP rows)
 H=H[H.programme!="Florida Reef Resilience Program"]
@@ -82,8 +89,12 @@ share=H.groupby("programme").in_coracle.mean()
 dup_prog=share[share>0.5].index
 print("Programmes mostly in Coracle, dropped:",{p:int((H.programme==p).sum()) for p in dup_prog})
 H.loc[H.programme.isin(dup_prog),"in_coracle"]=True
+H["xprog_copy"]=False
+u=~H.in_coracle
+H.loc[u,"xprog_copy"]=cross_programme_copies(H.lat[u],H.lon[u],H.year[u],H.month[u],H.pct_bleached[u],H.programme[u])
+print("Cross-programme literal copies (double submissions) not used:",int(H.xprog_copy.sum()))
 H.to_csv("data/atl_harmonised.csv",index=False)
-k=H[~H.in_coracle]
+k=H[~H.in_coracle&~H.xprog_copy]
 print(k.groupby("year").size().to_dict())
 print(k.programme.value_counts().head(20).to_string())
 print(k.survey_type.astype(str).str[:25].value_counts().head(8).to_dict())

@@ -1,4 +1,5 @@
 import os
+import sys
 import numpy as np
 import pandas as pd
 
@@ -14,10 +15,14 @@ import pandas as pd
 #Courtney Couch / NOAA PIFSC -> NOAA; Hal Koike, Lindsey Kramer / DLNR DAR -> DAR; others by their source name); not
 #used: literal copies of HCBC records (same year-month, within 1 km, same %) and the 2014 Northwestern Hawaiian Islands
 #site rows (Caldwell / Couch et al.), the same campaign as the HCBC 2014 site means.
+#Cross-organisation (org_h) literal copies at the same position (double submissions of one survey; ../additions_utils.py, user
+#2026-10-30 after review_external_additions.txt) are flagged xprog_copy and not used.
 #Output: data/hcbc_harmonised.csv (source_id, layer, year, month, date, lat, lon, depth_m, island, org, org_h, dataset,
-#method, metric, pct_bleached, live_cover). Run locally from inside hawaii_external/ after 01.
+#method, metric, pct_bleached, live_cover, xprog_copy). Run locally from inside hawaii_external/ after 01.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0,"..")
+from additions_utils import cross_programme_copies
 ms=lambda s:pd.to_datetime(s,unit="ms")
 a=pd.read_csv("data/raw/hcbc_2019.csv")
 print("2019:",len(a),"rows;",int(a.F_CoralBleached.isna().sum()),"without a % value dropped (bins only or empty)")
@@ -71,7 +76,9 @@ H["org_h"]=H.org.map(ORG).fillna(H.org)
 print("Longitudes with a sign error corrected:",int((H.lon>0).sum()))
 H.loc[H.lon>0,"lon"]=-H.lon
 H=H.dropna(subset=["lat","lon","pct_bleached","date"])
-H=H[["source_id","layer","year","month","date","lat","lon","depth_m","island","org","org_h","dataset","method","metric","pct_bleached","live_cover"]]
+H=H[["source_id","layer","year","month","date","lat","lon","depth_m","island","org","org_h","dataset","method","metric","pct_bleached","live_cover"]].reset_index(drop=True)
+H["xprog_copy"]=cross_programme_copies(H.lat,H.lon,H.year,H.month,H.pct_bleached,H.org_h)
+print("Cross-organisation literal copies (double submissions) not used:",int(H.xprog_copy.sum()))
 H.to_csv("data/hcbc_harmonised.csv",index=False)
 print(H.groupby(["year","metric"]).agg(n=("source_id","size"),orgs=("org_h","nunique"),pct=("pct_bleached","mean")).round(1))
 print(H.groupby(["year","org","org_h"]).size().to_string())

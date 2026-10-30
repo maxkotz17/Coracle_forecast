@@ -33,6 +33,8 @@ DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Combined_Data_all
 S <- read.csv(paste0(gx, "coracle_additions_surveys.csv"))
 D <- read.csv(paste0(gx, "coracle_additions_dhw.csv"))
 S$DHW <- D$dhw[match(S$source_id, D$source_id)]
+# Post-peak rule of additions_utils.py (user 2026-10-30, all surveys outside the Coracle panel): keep of gbr_external/05
+S <- S[as.logical(D$keep[match(S$source_id, D$source_id)]) %in% TRUE, ]
 sm <- read.csv(paste0(pr, "data/sites_map.csv"))
 DF$coord_id <- sm$coord_id[match(DF$Site_ID, sm$Site_ID)]
 cols <- c("Site_ID", "Latitude_Degrees", "Longitude_Degrees", "Date_Year", "Date_Month", "Percent_Bleached",

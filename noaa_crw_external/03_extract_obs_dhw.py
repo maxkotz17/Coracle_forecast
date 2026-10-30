@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 
 #Observed CoralTemp DHW for the harmonised NOAA CRW observations (02, all regions), as hawaii_external/03: nearest forecast
 #location (data/pixel_map.csv, global, k-d tree) and the monthly maximum DHW of the survey month from the observed monthly
-#DHW at all forecast locations (22_obs_dhw_pixels.py), plus lags -3..5 months.
+#DHW at all forecast locations (22_obs_dhw_pixels.py), plus lags -6..5 months.
 #Run on the HPC from inside noaa_crw_external/ (python env as CLAUDE.md), after copying data/noaa_harmonised.csv there;
 #copy data/noaa_obs_dhw.csv back.
 
@@ -38,7 +38,7 @@ out=H[["source_id"]].copy()
 out["coord_id"]=P.coord_id.values[i]
 out["coord_km"]=2*6371*np.arcsin(np.clip(d/2,0,1))
 ic=O.get_index("coord_id").get_indexer(out.coord_id)
-for lag in range(-3,6):
+for lag in range(-6,6):
 	out["dhw" if lag==0 else "dhw_lag" + str(lag)]=extract(ic,H.year.values,H.month.values,lag)
 out.to_csv("data/noaa_obs_dhw.csv",index=False)
 print("Rows:",len(out),"; with DHW:",int(out.dhw.notna().sum()),"; nearest location km:",out.coord_km.describe().round(2).to_dict())
