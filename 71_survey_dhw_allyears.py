@@ -13,7 +13,7 @@ from coracle_utils import *
 #float32, leads 1-7), obs (n x 40). Run on the HPC after 26 v2 (8 CPUs, ~15 min).
 
 V=OUT_DIR + "bleach_validation/"
-S=pd.read_csv(V + "surveys_v2.csv",low_memory=False,usecols=["coord_id","Date_Month"]).dropna()
+S=pd.read_csv(V + "surveys_v2.csv",low_memory=False,usecols=["coord_id","Date_Month"])[["coord_id","Date_Month"]].dropna()
 pairs=S.drop_duplicates().astype(int).sort_values(["coord_id","Date_Month"]).values
 pidx={(c,m):i for i,(c,m) in enumerate(pairs)}
 years=np.arange(1986,2026)
