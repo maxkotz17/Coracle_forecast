@@ -19,7 +19,11 @@ from scipy.spatial import cKDTree
 #   description); no intensity indices among the programmes. Pale colonies: excluded by the Florida Reef Resilience
 #   Program (verified with its colony counts), included by the 2005 Caribbean contributors; constant within a programme,
 #   so absorbed by the site fixed effects (sites are defined within a programme, 04)
-#Output: data/atl_harmonised.csv. Run locally from inside Atlantic_external/.
+# - Florida Reef Resilience Program: the database's site summaries (2005-2017) are replaced by site values computed from
+#   the FRRP DRM colony data 2005-2024 (01_frrp_download.py; 2023 = the worst bleaching on record in Florida): % bleached =
+#   (bleached + partially bleached colonies) / colonies, pale excluded (FRRP's convention in the database, verified with
+#   its counts); one row per site and date; depth Enddepth taken as feet (FRRP field units; 39 ft on Broward inner reefs)
+#Output: data/atl_harmonised.csv. Run locally from inside Atlantic_external/ after 01_frrp_download.py.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 MAX_KM=10
@@ -51,6 +55,22 @@ H=pd.DataFrame(dict(source_id="noaa_" + D.RECORD_ID.astype(str),year=D.YEAR.asty
 	lat=D.LATITUDE,lon=D.LONGITUDE,depth_m=pd.to_numeric(D.DEPTH.astype(str).str.extract(r"([\d.]+)",expand=False),errors="coerce"),
 	country=D.COUNTRY,location=D.LOCATION,site_name=D.SITE_NAME,programme=D.SOURCE.astype(str).str.split(r"[,(]| via ").str[0].str.strip().str[:60],
 	source=D.SOURCE,survey_type=D.SURVEY_TYPE,pct_bleached=D.pb,meow_ecoregion=D.meow_ecoregion))
+#FRRP DRM colony data -> site values (replacing the database's FRRP rows)
+H=H[H.programme!="Florida Reef Resilience Program"]
+F=pd.read_csv("data/raw/FRRP_TRANSECT_1_2_EXPORT.csv",low_memory=False)
+F["date"]=pd.to_datetime(F.Date,errors="coerce")
+F["bl"]=F.Bleaching.isin(["BL","PB"])
+F=F.groupby(["Batch","Site","date"]).agg(lat=("Latitude","first"),lon=("Longitude","first"),depth_m=("Enddepth","first"),
+	n=("bl","size"),nb=("bl","sum"),zone=("Zone","first"),subregion=("Subregion","first")).reset_index()
+F=F[F.n>=5]
+km,i=cKDTree(xy(L.lat.values,L.lon.values)).query(xy(F.lat.values,F.lon.values))
+F=F[km<=MAX_KM]
+F=pd.DataFrame(dict(source_id="frrp_" + F.Site.astype(str) + "_" + F.date.dt.strftime("%Y%m%d"),year=F.date.dt.year,month=F.date.dt.month,
+	day=F.date.dt.day,lat=F.lat,lon=F.lon,depth_m=F.depth_m*0.3048,country="United States",location=F.subregion,site_name=F.Site,
+	programme="Florida Reef Resilience Program",source="FRRP DRM (coraldrm.org), transects 1-2",survey_type="Belt transect 1 x 10 m (DRM)",
+	pct_bleached=100*F.nb/F.n,meow_ecoregion=L.ECOREGION.values[i[km<=MAX_KM]]))
+print("FRRP DRM site-dates (>= 5 colonies, <= " + str(MAX_KM) + " km):",len(F),"; years",int(F.year.min()),"-",int(F.year.max()))
+H=pd.concat([H,F],ignore_index=True)
 C=pd.read_csv("../../Coracle/bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv",low_memory=False,
 	usecols=["Latitude_Degrees","Longitude_Degrees","Date_Year","Date_Month","Percent_Bleached","Bleaching_Level"])
 C=C[(C.Bleaching_Level=="Population")&C.Latitude_Degrees.notna()]
