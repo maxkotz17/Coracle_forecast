@@ -16,14 +16,19 @@ from coracle_utils import *
 #Shading: 5-95% range across members (and impact-model coefficient draws) for the solid lines
 #pixels mode (all forecast locations, 19_pixels_aggregate.py): row 2 shows bleaching >= 10% (solid)
 #and >= 20% (dashed), global impact model only
-#Usage: python 09_plot_timeseries.py <tag, e.g. 2026-10_dGMT2025_coraltemp> [pixels]
+#Usage: python 09_plot_timeseries.py <tag, e.g. 2026-10_dGMT2025_coraltemp> [pixels] [spec]
+#spec (v2_mixed / v2_linear; pixels only): bleaching of the impact models of 53 (19 <tag> <spec>) -> figs/Nino_forecast/<spec>/
 
 tag=sys.argv[1]
 pixels=len(sys.argv)>2 and sys.argv[2]=="pixels"
+SPEC=next((a for a in sys.argv[2:] if a in ("v2_mixed","v2_linear")),None)
+SUF="" if SPEC is None else "_" + SPEC
+FIGDIR="figs/Nino_forecast/" + (SPEC + "/" if SPEC else "")
+os.makedirs(FIGDIR,exist_ok=True)
 #Outputs on the HPC, or copies in data/ when run locally
 IN_DIR=OUT_DIR if os.path.exists(OUT_DIR) else "data/"
 if pixels:
-	ts=pd.read_csv(IN_DIR + "region_timeseries_pixels_" + tag + ".csv",parse_dates=["month"]).rename(columns={"nlocations":"nsites"})
+	ts=pd.read_csv(IN_DIR + "region_timeseries_pixels_" + tag + SUF + ".csv",parse_dates=["month"]).rename(columns={"nlocations":"nsites"})
 	dhw=ts[ts.variable=="DHW"]
 	bl=ts[ts.variable=="Bleaching"].assign(model=lambda d: np.where(d.threshold==10,"global","b20"))
 	bl_series=[("global","-"),("b20","--")]
@@ -110,6 +115,6 @@ else:
 		Line2D([],[],color="0.3",ls="--",lw=1.5,label="DHW ≥ 8"),
 		Line2D([],[],color="0.3",ls=":",lw=1.5,label="Regional impact model")]
 fig.legend(handles=handles,loc="lower center",ncol=(4 if pixels else 3),frameon=False,bbox_to_anchor=(0.5,0.0))
-fname="figs/Nino_forecast/timeseries_" + ("pixels_" if pixels else "") + tag + ".png"
+fname=FIGDIR + "timeseries_" + ("pixels_" if pixels else "") + tag + ".png"
 fig.savefig(fname,dpi=300,bbox_inches="tight")
 print("Saved " + fname)

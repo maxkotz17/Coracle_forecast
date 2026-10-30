@@ -12,11 +12,17 @@ from coracle_utils import *
 #   from counts summed over parts within each member/realisation before taking quantiles
 # - summary table and FAFR curves over a window of lead months (as 13)
 #Bleaching: global impact model, one coefficient draw per realisation (same draws for all parts),
-#zero-DHW baseline. Usage: python 19_pixels_aggregate.py <tag> [first lead, default 2] [last lead, default 7]
+#zero-DHW baseline. Usage: python 19_pixels_aggregate.py <tag> [first lead, default 2] [last lead, default 7] [spec]
+#spec (v2_mixed / v2_linear, PLAN_aerial_baseline.md Stage 4): impact models of 53 via impact.py instead (regional model
+#per location from its impact region, f(DHW) - f(0) clipped to 0-100, central full-fit parameters + one covariance draw
+#per realisation); outputs with suffix _<spec>.
 
 tag=sys.argv[1]
-l0=int(sys.argv[2]) if len(sys.argv)>2 else 2
-l1=int(sys.argv[3]) if len(sys.argv)>3 else 7
+SPEC=next((a for a in sys.argv[2:] if a in ("v2_mixed","v2_linear")),None)
+SUF="" if SPEC is None else "_" + SPEC
+nums=[int(a) for a in sys.argv[2:] if a.isdigit()]
+l0=nums[0] if len(nums)>0 else 2
+l1=nums[1] if len(nums)>1 else 7
 parts=range(1,9)
 region_of=pd.read_csv("data/pixel_map.csv").set_index("coord_id").region
 regions=["Global","Caribbean","Coral_Triangle_S","Coral_Triangle_NE","East_Africa","GBR","SW_Pacific","Red_Sea","Eastern_Indo_Pacific","Other"]
@@ -27,6 +33,18 @@ rng=np.random.default_rng(42)
 coefs=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
 vcov=pd.read_csv("model_outputs/global_linear_lat_vcov.csv",index_col=0).loc[coefs.index,coefs.index]
 g=rng.multivariate_normal(coefs.values,vcov.values,size=N_REAL)
+if SPEC:
+	from impact import Impact
+	IM=Impact(SPEC)
+	eps=IM.draws(N_REAL,np.random.default_rng(42))
+	def bleach_field(X,models):
+		"""Heat-driven bleaching (real, lead_month, Site_ID) from DHW, realisation j with parameter draw j."""
+		X=X.transpose("real","lead_month","Site_ID")
+		v=X.values
+		out=np.empty(v.shape)
+		for l in range(v.shape[1]):
+			out[:,l,:]=IM.bleach(v[:,l,:].T,models,eps=eps).T
+		return xr.DataArray(np.clip(out,0,100),dims=X.dims,coords=X.coords)
 
 rows=[]
 counts={}
@@ -43,8 +61,13 @@ for p in parts:
 	f_mem=D.DHW_fact
 	f_real=D.DHW_fact.isel(member=D.member_idx)
 	c_real=D.DHW_cf
-	B_f=(slope*f_real).clip(min=0)
-	B_c=(slope*c_real).clip(min=0)
+	if SPEC:
+		models=IM.model_of(D.Site_ID.values)
+		B_f=bleach_field(f_real,models)
+		B_c=bleach_field(c_real,models)
+	else:
+		B_f=(slope*f_real).clip(min=0)
+		B_c=(slope*c_real).clip(min=0)
 	fields={("DHW","fact"):f_mem,("DHW","cf"):c_real,("Bleaching","fact"):B_f,("Bleaching","cf"):B_c}
 
 	#Per-location metrics: whole forecast for maps, window l0-l1 for exposure/FAFR
@@ -54,7 +77,7 @@ for p in parts:
 	win=dict(lead_month=slice(l0,l1))
 	out=pd.DataFrame({"coord_id":D.Site_ID.values,"region":region,"lat":D.lat.values,"lon":D.lon.values,
 		"peak_DHW":peak.values,"peak_lead_month":np.where(peak.values>0,peak_lead.values,0),
-		"peak_bleach":np.clip((coefs["DHW"]+coefs["DHW:abs_lat"]*D.abs_lat.values)*peak.values,0,100)})
+		"peak_bleach":np.clip(IM.bleach(peak.values,models) if SPEC else (coefs["DHW"]+coefs["DHW:abs_lat"]*D.abs_lat.values)*peak.values,0,100)})
 	dDHW=f_real.max("lead_month")-c_real.max("lead_month")
 	dB=(B_f-B_c).max("lead_month")
 	out["dDHW_median"]=dDHW.median("real").values
@@ -86,7 +109,7 @@ for p in parts:
 	print("Part " + str(p) + " done")
 
 P=pd.concat(rows,ignore_index=True)
-P.to_csv(OUT_DIR + "pixel_metrics_" + tag + ".csv",index=False)
+P.to_csv(OUT_DIR + "pixel_metrics_" + tag + SUF + ".csv",index=False)
 
 #Regional time series
 ts=[]
@@ -96,7 +119,7 @@ for (reg,var,t,scen),c in counts.items():
 		x=pct[:,l]
 		ts.append(dict(region=reg,nlocations=nloc[reg],variable=var,threshold=t,scenario=scen,lead_month=l+1,
 			month=months[l],median=np.median(x),p05=np.quantile(x,0.05),p95=np.quantile(x,0.95)))
-pd.DataFrame(ts).to_csv(OUT_DIR + "region_timeseries_pixels_" + tag + ".csv",index=False)
+pd.DataFrame(ts).to_csv(OUT_DIR + "region_timeseries_pixels_" + tag + SUF + ".csv",index=False)
 
 #Summary table and FAFR curves (window l0-l1)
 window=months[l0-1].strftime("%b %Y") + "-" + months[l1-1].strftime("%b %Y")
@@ -116,8 +139,8 @@ for var,t in thresholds:
 		for x in far_thresholds:
 			curves.append(dict(region=reg,variable=var,threshold=t,FAFR_threshold=x,pct_sites=100*(s["FAFR_" + k]>=x).sum()/n))
 table=pd.DataFrame(table)
-table.to_csv(OUT_DIR + "forecast_stats_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + ".csv",index=False)
-pd.DataFrame(curves).to_csv(OUT_DIR + "FAFR_curves_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + ".csv",index=False)
+table.to_csv(OUT_DIR + "forecast_stats_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + SUF + ".csv",index=False)
+pd.DataFrame(curves).to_csv(OUT_DIR + "FAFR_curves_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + SUF + ".csv",index=False)
 print(attrs)
 pd.set_option("display.width",250)
 print(table.drop(columns="window").round(1).to_string(index=False))

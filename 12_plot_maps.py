@@ -21,11 +21,16 @@ import os
 # g peak heat-driven bleaching          h attributable peak bleaching (same colour scale as g)
 #Hollow markers on the right: 5th percentile <= 0.
 #Usage: python 12_plot_maps.py <tag, e.g. 2026-10_dGMT2025_coraltemp> [pixels: all forecast locations,
-#binned to 0.25 deg, from 19_pixels_aggregate.py]
+#binned to 0.25 deg, from 19_pixels_aggregate.py] [spec]
+#spec (v2_mixed / v2_linear; pixels only): bleaching of the impact models of 53 (19 <tag> <spec>) -> figs/Nino_forecast/<spec>/
 
 tag=sys.argv[1]
 init=tag[:7]
 pixels=len(sys.argv)>2 and sys.argv[2]=="pixels"
+SPEC=next((a for a in sys.argv[2:] if a in ("v2_mixed","v2_linear")),None)
+SUF="" if SPEC is None else "_" + SPEC
+FIGDIR="figs/Nino_forecast/" + (SPEC + "/" if SPEC else "")
+os.makedirs(FIGDIR,exist_ok=True)
 MS=0.5 if pixels else 2
 
 def bin_pixels(P,res=0.25):
@@ -44,7 +49,7 @@ def bin_pixels(P,res=0.25):
 	return B.reset_index()
 
 if pixels:
-	D=bin_pixels(pd.read_csv("data/pixel_metrics_" + tag + ".csv"))
+	D=bin_pixels(pd.read_csv("data/pixel_metrics_" + tag + SUF + ".csv"))
 	tag="pixels_" + tag
 else:
 	D=pd.read_csv("data/map_data_" + tag + ".csv")
@@ -180,6 +185,5 @@ colorbar_h(fig,axs[3,0],bl_cmap,bl_norm,"Peak heat-driven bleaching (%)",ticks=b
 scatter(axs[3,1],D,"dBleach_median",bl_cmap,bl_norm,hollow=(D.dBleach_p05<=0))
 colorbar_h(fig,axs[3,1],bl_cmap,bl_norm,"Attributable peak bleaching (%)",ticks=bl_bounds)
 
-os.makedirs("figs/Nino_forecast",exist_ok=True)
-fig.savefig("figs/Nino_forecast/maps_combined_" + tag + ".png",dpi=300)
-print("Saved figs/Nino_forecast/maps_combined_" + tag + ".png")
+fig.savefig(FIGDIR + "maps_combined_" + tag + ".png",dpi=300)
+print("Saved " + FIGDIR + "maps_combined_" + tag + ".png")

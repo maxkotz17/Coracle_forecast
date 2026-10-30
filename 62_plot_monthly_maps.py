@@ -19,18 +19,18 @@ from PIL import Image,ImageDraw,ImageFont
 #heat-driven bleaching (zero-DHW baseline) of that DHW, impact model <spec> (impact.py; default coracle_v1 = the model of
 #the current forecast products; v2_mixed = new baseline, preview). All forecast locations binned to 0.25 deg (median);
 #map conventions and colour scales as 12_plot_maps.py.
-#Usage: python 62_plot_monthly_maps.py <tag> [spec] -> figs/Nino_forecast/monthly_maps/monthly_maps_<tag>[_<spec>].png
-#       python 62_plot_monthly_maps.py gif [spec] -> figs/Nino_forecast/monthly_maps/monthly_maps_inits[_<spec>].gif
+#Usage: python 62_plot_monthly_maps.py <tag> [spec] -> figs/Nino_forecast/monthly_maps/monthly_maps_<tag>.png
+#       (spec v2_mixed / v2_linear: figs/Nino_forecast/<spec>/monthly_maps_<tag>.png)
+#       python 62_plot_monthly_maps.py gif [spec] -> monthly_maps_inits.gif in the same folder
 #       (all initializations 2026-05 onwards, initialization month written above each frame, 1 s per frame, as 52)
 
 args=sys.argv[1:]
 SPEC=next((a for a in args if a in ("coracle_v1","v2_mixed","v2_linear")),"coracle_v1")
-SUF="" if SPEC=="coracle_v1" else "_" + SPEC
-FIGDIR="figs/Nino_forecast/monthly_maps/"
+FIGDIR="figs/Nino_forecast/" + ("monthly_maps/" if SPEC=="coracle_v1" else SPEC + "/")
 os.makedirs(FIGDIR,exist_ok=True)
 
 if args[0]=="gif":
-	files=sorted(glob.glob(FIGDIR + "monthly_maps_2026-*_dGMT2025_coraltemp" + SUF + ".png"))
+	files=sorted(glob.glob(FIGDIR + "monthly_maps_2026-*_dGMT2025_coraltemp.png"))
 	font=ImageFont.truetype("DejaVuSans-Bold.ttf",40)
 	frames=[]
 	for f in files:
@@ -41,7 +41,7 @@ if args[0]=="gif":
 		init=pd.Period(os.path.basename(f).split("_")[2],"M").strftime("%B %Y")
 		ImageDraw.Draw(fr).text((fr.width//2,35),"Initialization: " + init,fill="black",font=font,anchor="mm")
 		frames.append(fr.quantize(colors=255,method=Image.MEDIANCUT))
-	out=FIGDIR + "monthly_maps_inits" + SUF + ".gif"
+	out=FIGDIR + "monthly_maps_inits.gif"
 	frames[0].save(out,save_all=True,append_images=frames[1:],duration=1000,loop=0)
 	print("Saved " + out + " (" + str(len(frames)) + " frames)")
 	sys.exit()
@@ -94,6 +94,6 @@ for c,(cmap,norm,bounds,lab) in enumerate([(dhw_cmap,dhw_norm,dhw_bounds,"Monthl
 	cb=fig.colorbar(plt.cm.ScalarMappable(cmap=cmap,norm=norm),ax=axs[:,c],orientation="horizontal",fraction=0.025,pad=0.01,aspect=30,shrink=0.8)
 	cb.set_ticks(bounds)
 	cb.set_label(lab)
-out=FIGDIR + "monthly_maps_" + tag + SUF + ".png"
+out=FIGDIR + "monthly_maps_" + tag + ".png"
 fig.savefig(out,dpi=300)
 print("Saved " + out)
