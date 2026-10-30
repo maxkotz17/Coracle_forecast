@@ -17,7 +17,8 @@ import os
 #       DHW >= 4/8 and bleaching >= 10/20% (conditioning on exposure separates how attributable the
 #       risk is from how many locations are at risk, shown in a, b)
 #Run locally on 20_exceedance_curves.py and 19_pixels_aggregate.py output.
-#Usage: python 21_plot_exceedance_FAFR.py <tag_leads, e.g. 2026-10_dGMT2025_coraltemp_leads2-7>
+#Usage: python 21_plot_exceedance_FAFR.py <tag_leads, e.g. 2026-10_dGMT2025_coraltemp_leads2-7> [spec]
+#spec (v2_mixed / v2_linear): 20/19 outputs with suffix _<spec> -> figs/Nino_forecast/<spec>/
 #The panel functions are also used by 35_plot_exceedance_FAFR_regions.py.
 
 far_thresholds=np.round(np.arange(0,1.0001,0.01),2)
@@ -62,11 +63,18 @@ def fafr_panel(ax,M,reg,var,thresholds,lw=2,fontsize=7,min_n=10):
 	ax.axvline(0.5,color="0.8",lw=0.6,ls=":",zorder=0)
 	ax.set_xlim(0,1)
 
+def spec_args(argv):
+	"""Impact-model spec from the arguments: (spec or None, file suffix, figure folder)."""
+	spec=next((a for a in argv if a in ("v2_mixed","v2_linear")),None)
+	figdir="figs/Nino_forecast/" + (spec + "/" if spec else "")
+	os.makedirs(figdir,exist_ok=True)
+	return spec,"" if spec is None else "_" + spec,figdir
+
 if __name__=="__main__":
 	tag=sys.argv[1]
-	E=pd.read_csv("data/exceedance_curves_pixels_" + tag + ".csv")
-	M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + ".csv")
-	os.makedirs("figs/Nino_forecast",exist_ok=True)
+	SPEC,SUF,FIGDIR=spec_args(sys.argv[2:])
+	E=pd.read_csv("data/exceedance_curves_pixels_" + tag + SUF + ".csv")
+	M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + SUF + ".csv")
 	for reg in regions:
 		fig,axs=plt.subplots(2,2,figsize=(WIDTH,5.8))
 		for j,(var,xlabel,thresholds) in enumerate(variables):
@@ -86,6 +94,6 @@ if __name__=="__main__":
 		h,l=axs[0,0].get_legend_handles_labels()
 		fig.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="upper center",ncol=2)
 		fig.tight_layout(rect=(0,0,1,0.96))
-		fig.savefig("figs/Nino_forecast/exceedance_FAFR_" + reg + "_pixels_" + tag + ".png",dpi=300)
+		fig.savefig(FIGDIR + "exceedance_FAFR_" + reg + "_pixels_" + tag + ".png",dpi=300)
 		plt.close(fig)
-	print("Saved figs/Nino_forecast/exceedance_FAFR_<region>_pixels_" + tag + ".png for " + ", ".join(regions))
+	print("Saved " + FIGDIR + "exceedance_FAFR_<region>_pixels_" + tag + ".png for " + ", ".join(regions))

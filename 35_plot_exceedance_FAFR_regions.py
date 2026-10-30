@@ -17,12 +17,14 @@ apply_figstyle()
 #    locations are not drawn
 #Two regions per row (DHW | bleaching pairs), one panel letter per region.
 #Run locally on 20_exceedance_curves.py and 19_pixels_aggregate.py output.
-#Usage: python 35_plot_exceedance_FAFR_regions.py <tag_leads, e.g. 2026-10_dGMT2025_coraltemp_leads2-7>
+#Usage: python 35_plot_exceedance_FAFR_regions.py <tag_leads, e.g. 2026-10_dGMT2025_coraltemp_leads2-7> [spec]
+#spec (v2_mixed / v2_linear): 20/19 outputs with suffix _<spec> -> figs/Nino_forecast/<spec>/
 
 P=importlib.import_module("21_plot_exceedance_FAFR")
 tag=sys.argv[1]
-E=pd.read_csv("data/exceedance_curves_pixels_" + tag + ".csv")
-M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + ".csv")
+SPEC,SUF,FIGDIR=P.spec_args(sys.argv[2:])
+E=pd.read_csv("data/exceedance_curves_pixels_" + tag + SUF + ".csv")
+M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + SUF + ".csv")
 
 regions=["Caribbean","Red_Sea","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific",
 	"Eastern_Indo_Pacific","Other"]
@@ -74,8 +76,8 @@ def draw_exceedance(ax,reg,j):
 fig,axs=region_grid(draw_exceedance,"Reef locations\nexceeding level (%)",["Peak DHW (°C-weeks)","Peak bleaching (%)"],top=0.955)
 h,l=axs[0,0].get_legend_handles_labels()
 fig.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="upper center",ncol=2)
-fig.savefig("figs/Nino_forecast/exceedance_regions_pixels_" + tag + ".png",dpi=300)
-print("Saved figs/Nino_forecast/exceedance_regions_pixels_" + tag + ".png")
+fig.savefig(FIGDIR + "exceedance_regions_pixels_" + tag + ".png",dpi=300)
+print("Saved " + FIGDIR + "exceedance_regions_pixels_" + tag + ".png")
 plt.close(fig)
 
 def draw_fafr(ax,reg,j):
@@ -86,5 +88,5 @@ def draw_fafr(ax,reg,j):
 	ax.xaxis.set_major_formatter(lambda v,pos: format(v,"g"))
 
 fig,axs=region_grid(draw_fafr,"Exposed locations at or\nabove threshold (%)",["FAFR threshold","FAFR threshold"],ylim_top=112)
-fig.savefig("figs/Nino_forecast/FAFR_regions_pixels_" + tag + ".png",dpi=300)
-print("Saved figs/Nino_forecast/FAFR_regions_pixels_" + tag + ".png")
+fig.savefig(FIGDIR + "FAFR_regions_pixels_" + tag + ".png",dpi=300)
+print("Saved " + FIGDIR + "FAFR_regions_pixels_" + tag + ".png")

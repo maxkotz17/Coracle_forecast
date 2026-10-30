@@ -22,7 +22,10 @@ import os
 #Hollow markers on the right: 5th percentile <= 0.
 #Usage: python 12_plot_maps.py <tag, e.g. 2026-10_dGMT2025_coraltemp> [pixels: all forecast locations,
 #binned to 0.25 deg, from 19_pixels_aggregate.py] [spec]
-#spec (v2_mixed / v2_linear; pixels only): bleaching of the impact models of 53 (19 <tag> <spec>) -> figs/Nino_forecast/<spec>/
+#spec (v2_mixed / v2_linear; pixels only): bleaching of the impact models of 53 (19 <tag> <spec>) -> figs/Nino_forecast/<spec>/;
+#d and h then show attributable peak DHW / bleaching as % of the forecast peak (user 2026-10-30): ratio of the medians per
+#0.25 deg cell (attributable: median over realisations; peak: ensemble median), clipped to 0-100, grey where the
+#forecast peak is below 1 DHW / 2% bleaching
 
 tag=sys.argv[1]
 init=tag[:7]
@@ -155,8 +158,26 @@ leg.set_in_layout(False)
 #c: peak DHW; d: attributable peak DHW (same scale)
 scatter(axs[1,0],D,"peak_DHW",dhw_cmap,dhw_norm)
 colorbar_h(fig,axs[1,0],dhw_cmap,dhw_norm,"Peak DHW (°C-weeks), ensemble median",ticks=dhw_bounds)
-scatter(axs[1,1],D,"dDHW_median",dhw_cmap,dhw_norm,hollow=(D.dDHW_p05<=0))
-colorbar_h(fig,axs[1,1],dhw_cmap,dhw_norm,"Attributable peak DHW (°C-weeks)",ticks=dhw_bounds)
+#Attributable share of the forecast peak (spec maps), shared scale for d and h
+#Most shares are 60-100% (median ~90%): finer bins at the top
+pct_bounds=[0,25,50,60,70,80,90,95,100]
+pct_cmap=mcolors.ListedColormap(plt.get_cmap("YlOrBr")(np.linspace(0.15,1,len(pct_bounds)-1)))
+pct_norm=mcolors.BoundaryNorm(pct_bounds,pct_cmap.N)
+
+def share_panel(ax,peak,attr,p05,floor,label,greylabel):
+	low=D[peak]<floor
+	S=D[~low].assign(share=(100*D[attr]/D[peak]).clip(0,100)[~low])
+	ax.scatter(D.lon[low],D.lat[low],color=grey,s=MS*0.6,lw=0,transform=data_crs,zorder=1.5)
+	scatter(ax,S,"share",pct_cmap,pct_norm,hollow=(S[p05]<=0))
+	colorbar_h(fig,ax,pct_cmap,pct_norm,label,ticks=pct_bounds)
+	leg=ax.legend(handles=[Line2D([],[],marker="o",ls="",color=grey,ms=2.5,label=greylabel)],**LEG_IN)
+	leg.set_in_layout(False)
+
+if SPEC:
+	share_panel(axs[1,1],"peak_DHW","dDHW_median","dDHW_p05",1,"Attributable peak DHW (% of peak DHW)","Peak DHW < 1")
+else:
+	scatter(axs[1,1],D,"dDHW_median",dhw_cmap,dhw_norm,hollow=(D.dDHW_p05<=0))
+	colorbar_h(fig,axs[1,1],dhw_cmap,dhw_norm,"Attributable peak DHW (°C-weeks)",ticks=dhw_bounds)
 
 #Binned scale for probabilities and fractions (as the other panels)
 p_bounds=[0,0.2,0.4,0.6,0.8,1.0]
@@ -182,8 +203,11 @@ leg.set_in_layout(False)
 #g: peak heat-driven bleaching; h: attributable peak bleaching (same scale, global impact model)
 scatter(axs[3,0],D,"peak_bleach",bl_cmap,bl_norm)
 colorbar_h(fig,axs[3,0],bl_cmap,bl_norm,"Peak heat-driven bleaching (%)",ticks=bl_bounds)
-scatter(axs[3,1],D,"dBleach_median",bl_cmap,bl_norm,hollow=(D.dBleach_p05<=0))
-colorbar_h(fig,axs[3,1],bl_cmap,bl_norm,"Attributable peak bleaching (%)",ticks=bl_bounds)
+if SPEC:
+	share_panel(axs[3,1],"peak_bleach","dBleach_median","dBleach_p05",2,"Attributable peak bleaching (% of peak bleaching)","Peak bleaching < 2%")
+else:
+	scatter(axs[3,1],D,"dBleach_median",bl_cmap,bl_norm,hollow=(D.dBleach_p05<=0))
+	colorbar_h(fig,axs[3,1],bl_cmap,bl_norm,"Attributable peak bleaching (%)",ticks=bl_bounds)
 
 fig.savefig(FIGDIR + "maps_combined_" + tag + ".png",dpi=300)
 print("Saved " + FIGDIR + "maps_combined_" + tag + ".png")

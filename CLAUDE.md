@@ -59,7 +59,7 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 17_extract_hotspot_pixels.py | HPC | Daily CoralTemp hotspots 1985–2024 at all locations, one file per year |
 | 18_bootstrap_slopes_pixels.py | HPC | Central + bootstrap slopes per parquet part (shared seed across parts) |
 | 19_pixels_aggregate.py `<tag> [l0 l1] [spec]` | HPC | Combine 8 parts: per-location metrics, regional time series, stats, FAFR curves; `v2_mixed` / `v2_linear`: bleaching via impact.py (models of 53, needs `model_outputs/<spec>/params.csv`, `vcov_*.csv` and `data/impact_regions.csv` copied to the HPC), outputs `*_<spec>.csv` (submit with `run_py_part.sh 19_pixels_aggregate.py <tag> v2_mixed`, 8 CPUs, ~10 min) |
-| 20_exceedance_curves.py → 21_plot_exceedance_FAFR.py | HPC → local | Per-region figure: exceedance curves (Coracle ED Fig 6 style) + FAFR curves |
+| 20_exceedance_curves.py `<tag> [l0 l1] [spec]` → 21_plot_exceedance_FAFR.py / 35 `<tag_leads> [spec]` | HPC → local | Per-region figure: exceedance curves (Coracle ED Fig 6 style) + FAFR curves; `v2_mixed`: bleaching via impact.py (draws as 19, levels to 100%), `*_<spec>.csv` → `figs/Nino_forecast/<spec>/` |
 | 22_obs_dhw_pixels.py | HPC | Verification: observed monthly DHW, persistence baseline, climatology per part |
 | 23_hindcast_counts.py | HPC | Verification counts per year (provided forecast DHW vs obs) per ecoregion/lead, m25 + m51 |
 | 24_skill_metrics.py → 25_plot_skill.py | HPC → local | Skill metrics by region/ecoregion/stratum (El Niño windows +6 months) and figures |
@@ -131,7 +131,9 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   (counterfactual). Attributable = exposed in forecast but not counterfactual.
 - Bleaching maps/tables use the **global** impact model; regional models are a sensitivity test. Stage 4 (user 2026-10-30):
   the forecast with the new baseline `v2_mixed` (19/09/12/52/62 with a spec argument) is in `figs/Nino_forecast/v2_mixed/`
-  (time series + GIF, combined attribution maps, monthly forecast maps + GIF); exposure keeps the 50% rule.
+  (time series + GIF, combined attribution maps, monthly forecast maps + GIF, exceedance/FAFR curves 21/35); exposure keeps the 50% rule.
+  In the v2 combined maps (12 with spec) panels d and h show attributable peak DHW / bleaching as % of the forecast peak
+  (user 2026-10-30; ratio of medians per 0.25° cell, grey where peak < 1 DHW / 2% bleaching); coracle_v1 maps keep absolute values.
   Bleaching levels use a zero-DHW baseline (state this in captions).
 - Out of scope: validating forecast SST/DHW (colleague) and validating bleaching forecasts.
 - Impact model aim (user): Coracle models PEAK bleaching. Post-peak follow-up surveys of an event (recovery /
