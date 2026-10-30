@@ -4,12 +4,12 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-#Observed CoralTemp DHW for the harmonised GCBE3 NW Pacific observations (02), as hawaii_external/03: nearest forecast location
+#Observed CoralTemp DHW for the harmonised NW Pacific observations (02), as hawaii_external/03: nearest forecast location
 #(data/pixel_map.csv, NW Pacific box) and the monthly maximum DHW of the survey month from the observed monthly DHW at all
 #forecast locations (22_obs_dhw_pixels.py), plus lags -3..5 months (dhw_lag<k> = DHW k months after the survey month, to
 #check for post-peak surveys).
-#Run on the HPC from inside nwpacific_external/ (python env as CLAUDE.md), after copying data/gcbe3_nwp_harmonised.csv there;
-#copy data/gcbe3_nwp_obs_dhw.csv back.
+#Run on the HPC from inside nwpacific_external/ (python env as CLAUDE.md), after copying data/nwp_harmonised.csv there;
+#copy data/nwp_obs_dhw.csv back.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")
@@ -27,7 +27,7 @@ def extract(ic,year,month,lag=0):
 	v[ok]=V[it[ok],ic[ok]]
 	return v
 
-H=pd.read_csv("data/gcbe3_nwp_harmonised.csv")
+H=pd.read_csv("data/nwp_harmonised.csv")
 P=pd.read_csv("../data/pixel_map.csv",usecols=["coord_id","coord_lat","coord_lon"])
 P=P[P.coord_lat.between(-12,46)&P.coord_lon.between(95,180)]
 plon=P.coord_lon.values%360
@@ -39,7 +39,7 @@ out["coord_km"]=d.min(1)
 ic=O.get_index("coord_id").get_indexer(out.coord_id)
 for lag in range(-3,6):
 	out["dhw" if lag==0 else "dhw_lag" + str(lag)]=extract(ic,H.year.values,H.month.values,lag)
-out.to_csv("data/gcbe3_nwp_obs_dhw.csv",index=False)
+out.to_csv("data/nwp_obs_dhw.csv",index=False)
 print("Rows:",len(out),"; with DHW:",int(out.dhw.notna().sum()),"; nearest location km:",out.coord_km.describe().round(2).to_dict())
 print(out.dhw.describe())
-print("Saved data/gcbe3_nwp_obs_dhw.csv")
+print("Saved data/nwp_obs_dhw.csv")
