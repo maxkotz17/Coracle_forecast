@@ -45,9 +45,9 @@ SH=pd.read_csv(OUT + "shuffle_significance.csv").set_index(["stratum","lead","me
 #Sample sizes per row (surveys, surveys with >= 10% bleaching)
 PS=pd.read_parquet(OUT + "survey_prob.parquet")
 _reg=PS.region.fillna("Other")
-_m={"All":np.ones(len(PS),bool),"El Nino":PS.elnino.values,"non-El Nino":~PS.elnino.values,"GBR":(_reg=="GBR").values,
-	"Caribbean":(_reg=="Caribbean").values,"Coral_Triangle":_reg.isin(["Coral_Triangle_S","Coral_Triangle_NE"]).values,
-	"Other regions":~_reg.isin(["Coral_Triangle_S","Coral_Triangle_NE","GBR","Caribbean"]).values}
+from skillplots import bleach_regions,rlab
+_m={"All":np.ones(len(PS),bool),"El Nino":PS.elnino.values,"non-El Nino":~PS.elnino.values}
+_m.update({r:(_reg==r).values for r in bleach_regions})
 NOBS={k:(int(m.sum()),int(PS.y.values[m].sum())) for k,m in _m.items()}
 yn={"sedi":"SEDI","hit_rate":"Hit rate H","false_alarm_rate":"False alarm rate F","false_alarm_ratio":"False alarm ratio",
 	"freq_bias":"Frequency bias"}
@@ -66,7 +66,7 @@ def series(prod,metric,stratum):
 		d=Q[(Q.baseline==base)&(Q.metric==(metric if metric in ["roc","bss","roc_minus_clim"] else "rule50_" + metric))]
 	return d[d.stratum==stratum].set_index("lead")[["value","lo","hi"]].sort_index()
 
-strata=[("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño"),("GBR","Great Barrier Reef"),("Caribbean","Caribbean"),("Coral_Triangle","Coral Triangle"),("Other regions","Other regions")] if REG else [("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
+strata=[("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]+[(r,rlab[r]) for r in bleach_regions] if REG else [("All","All surveys"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
 ylims={"roc":(0.5,1),"bss":(-0.6,0.6),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
 fig,axs=plt.subplots(len(strata),7,figsize=(WIDTH,1.55*len(strata)),sharex=True)
 L=np.arange(0,8)

@@ -16,6 +16,9 @@ rlab={"Caribbean":"Tropical Atlantic","Western_Indian_Ocean":"Western Indian Oce
 	"NW_Pacific":"NW Pacific","Red_Sea":"Red Sea & Arabia"}
 rcol={"GBR":"#e87ba4","Caribbean":"#2a78d6","NW_Pacific":"#8c6d31","Coral_Triangle_S":"#c4501c","Coral_Triangle_NE":"#f2a46b",
 	"SW_Pacific":"#6250d6","Western_Indian_Ocean":"#1baf7a","Red_Sea":"#c0392b"}
+#Regions with a bleaching model (user 2026-10-30: no bleaching forecast or validation for Red Sea & Arabia and SW Pacific &
+#E Indo-Pacific, flat responses; impact.NO_BLEACHING)
+bleach_regions=["GBR","Caribbean","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean"]
 
 def roc_panel(ax,series,ylabel,with_obs=True,ref=0.5):
 	"""series: list of (label, colour, clim AUC, obs (auc,lo,hi) or None, leads DataFrame with auc/lo/hi).

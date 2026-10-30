@@ -12,6 +12,10 @@ import pandas as pd
 #Uncertainty: draws(n) gives parameter perturbations from the full-fit covariance (added to the central or LOYO values,
 #as 41), one row per realisation; A clipped to [0, 100] and s to >= 0.1 after perturbation.
 
+#Impact regions without a bleaching forecast or validation (user 2026-10-30): Tropical Eastern Pacific (no model), Red Sea &
+#Arabia and SW Pacific & E Indo-Pacific (fitted in 53/67 for reference; flat responses, no evidence of a bleaching effect
+#in the data): DHW forecast and attribution only
+NO_BLEACHING={"No_model","Red_Sea","SW_Pacific"}
 REGIONAL=["Caribbean","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]
 _loc=pd.read_csv("data/location_regions.csv").set_index("coord_id").ECOREGION
 _ir=pd.read_csv("data/impact_regions.csv").set_index("ECOREGION").impact_region
@@ -25,9 +29,9 @@ def drop_excluded(S):
 	key=lambda d:list(zip(d.Site_ID.astype(float).astype(int),d.Date_Year.astype(int),d.Date_Month.astype(int)))
 	keep=~pd.Series(key(S),index=S.index).isin(set(key(X)))|(S.survey>=1000000)
 	print("drop_excluded:",int((~keep).sum()),"surveys removed",flush=True)
-	#No bleaching model (Tropical Eastern Pacific, user 2026-10-30): no bleaching evaluation there
-	nomodel=IMPACT_REGION.reindex(S.coord_id.values).values=="No_model"
-	print("drop_excluded:",int(nomodel.sum()),"surveys without a bleaching model (Tropical Eastern Pacific) removed",flush=True)
+	#No bleaching model (NO_BLEACHING regions, user 2026-10-30): no bleaching evaluation there
+	nomodel=np.isin(IMPACT_REGION.reindex(S.coord_id.values).values,list(NO_BLEACHING))
+	print("drop_excluded:",int(nomodel.sum()),"surveys in regions without a bleaching model removed",flush=True)
 	return S[keep.values&~nomodel]
 
 def logistic(D,A,x0,s):
@@ -62,7 +66,7 @@ class Impact:
 		if self.spec=="coracle_v1":
 			return np.full(len(coord_id),"Global",dtype=object)
 		r=IMPACT_REGION.reindex(np.asarray(coord_id)).values
-		return np.array(["None" if m=="No_model" else m if m in self.form else "Global" for m in r],dtype=object)
+		return np.array(["None" if m in NO_BLEACHING else m if m in self.form else "Global" for m in r],dtype=object)
 
 	def params(self,model,years=None):
 		"""Central parameters, shape (n, k): full fit (years None) or leave-one-year-out per year."""

@@ -32,16 +32,16 @@ p={l:P["p_" + str(l)].values for l in L}
 
 #Regionally tuned yes/no (41): k per tuning group, lead, held-out year
 K=pd.read_csv(OUT + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
-tgroup=np.where(np.isin(reg,["Coral_Triangle_S","Coral_Triangle_NE"]),"Coral_Triangle",np.where(np.isin(reg,["GBR","Caribbean"]),reg,"Other regions"))
+tgroup=reg   #k per impact region (41, user 2026-10-30)
 yes={("P1",l):p[l]>=0.5 for l in L}
 for l in L:
 	k=K.reindex(list(zip(tgroup,np.full(n,l),yr))).values
 	yes[("P2",l)]=p[l]>=k
 
 #Strata and LOYO base rates (as 47)
-from skillplots import regions as _r
-strata={"All":np.ones(n,bool),"El Nino":P.elnino.values,"non-El Nino":~P.elnino.values,"GBR":reg=="GBR","Caribbean":reg=="Caribbean",
-	"Coral_Triangle":np.isin(reg,["Coral_Triangle_S","Coral_Triangle_NE"]),"Other regions":~np.isin(reg,["Coral_Triangle_S","Coral_Triangle_NE","GBR","Caribbean"])}
+from skillplots import bleach_regions as _r
+strata={"All":np.ones(n,bool),"El Nino":P.elnino.values,"non-El Nino":~P.elnino.values}
+strata.update({r:reg==r for r in _r})
 uyears,year_idx=np.unique(yr,return_inverse=True)
 base={}
 for s,m in strata.items():

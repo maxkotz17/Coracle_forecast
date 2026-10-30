@@ -118,8 +118,8 @@ for k in scol:
 	line(axe,X,d.values,sig,scol[k],slab[k])
 xaxis(axe,"SEDI (bleaching ≥ 10%)")
 axe.legend(frameon=False,loc="lower left",fontsize=6)
-breg={"GBR":("Great Barrier Reef","#e87ba4"),"Caribbean":("Caribbean","#2a78d6"),"Coral_Triangle":("Coral Triangle","#eb6834"),
-	"Other regions":("Other regions","0.45")}
+from skillplots import bleach_regions,rlab,rcol
+breg={r:(rlab[r],rcol[r]) for r in bleach_regions}   #impact regions with a bleaching model (user 2026-10-30)
 for k,(lab,c) in breg.items():
 	d=AR[(AR.group==k)&(AR.metric=="sedi")].set_index("lead").value.reindex(X)
 	sig=np.array([bool(SH.significant.get((k,l,"sedi_P2"),False)) and d.get(l,np.nan)>0 for l in X])

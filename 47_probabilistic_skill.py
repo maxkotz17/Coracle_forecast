@@ -23,7 +23,7 @@ import matplotlib
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from skillplots import leads,xo,yesno_metrics,regions
+from skillplots import leads,xo,yesno_metrics,bleach_regions as regions
 apply_figstyle()
 
 #EXPLORATORY: probabilistic verification that uses the whole ensemble / all realisations instead of an agreement
@@ -146,8 +146,7 @@ S["region"]=S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("c
 smask.update({r:(S.region==r).values for r in regions})
 if SPEC:
 	#Combined Coral Triangle (one impact model for S and NE)
-	smask["Coral_Triangle"]=S.region.isin(["Coral_Triangle_S","Coral_Triangle_NE"]).values
-	smask["Other regions"]=~S.region.isin(["Coral_Triangle_S","Coral_Triangle_NE","GBR","Caribbean"]).values
+	pass
 rng_b=np.random.default_rng(1)
 L=pd.read_csv("model_outputs/global_linear_lat_coefs_loyo.csv").set_index("Date_Year")
 coefs=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
@@ -169,7 +168,8 @@ if SPEC:
 member_idx=np.arange(N_REAL)%nmem
 #Baselines: zero (products 1 and 2) and, with a spec, the ecoregion fixed-effect baseline of 44 (product 3)
 BASELINES={"Zero":np.zeros(len(S))}
-if SPEC and os.path.exists(OUT + "survey_baselines.csv"):
+#(the ecoregion fixed-effect baseline of 44 is no longer computed, user 2026-10-30: not needed per earlier tests)
+if False:
 	BASELINES["Ecoregion"]=S.survey.map(pd.read_csv(OUT + "survey_baselines.csv").set_index("survey").B_eco).values
 def make_prob(Bv):
 	prob={}

@@ -129,12 +129,11 @@ ksum=tuned.groupby("lead").k.agg(["mean","min","max"]).reset_index().merge(kall,
 print("Tuned k (LOYO folds) and k from all years")
 print(ksum.round(3).to_string(index=False))
 
-#Regionally tuned k (spec runs; user decision 2026-10-29): k tuned as above but separately within tuning groups GBR,
-#Caribbean, Coral Triangle (S + NE) and all other regions pooled
+#Regionally tuned k (spec runs): k tuned as above but separately within each impact region with a bleaching model (user
+#2026-10-30; skillplots.bleach_regions; before: GBR, Caribbean, Coral Triangle, other regions pooled)
 if SPEC:
 	reg=S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region)
-	tgroup=np.where(reg.isin(["Coral_Triangle_S","Coral_Triangle_NE"]),"Coral_Triangle",
-		np.where(reg.isin(["GBR","Caribbean"]),reg,"Other regions")).astype(str)
+	tgroup=reg.astype(str).values
 	yes_regk={}
 	treg=[]
 	for l in [0]+list(leads):
@@ -182,19 +181,14 @@ print(Q[Q.lead.isin([0,1,4,7])&Q.metric.isin(["hit_rate","false_alarm_ratio","fr
 
 #Tuned-k rule per region (global k; Fig. 1e regions and all surveys), year-resampled, for 40_yesno_skill.py regions
 #tuned. Uses its own resampling draws (after the stratum scores, which are unaffected).
-from skillplots import regions as fig_regions
+from skillplots import bleach_regions as fig_regions
 S=S.merge(pd.read_csv("data/location_regions.csv")[["coord_id","region"]],on="coord_id",how="left")
 groups={"All":np.ones(len(S),bool)}
 for r in fig_regions:
 	sel=(S.region==r).values
 	if y[sel].sum()>=10 and (~y[sel]).sum()>=10:
 		groups[r]=sel
-if SPEC:
-	#Combined Coral Triangle (one impact model for S and NE)
-	groups["Coral_Triangle"]=S.region.isin(["Coral_Triangle_S","Coral_Triangle_NE"]).values
 Wr=np.stack([np.bincount(rng.integers(0,len(uyears),len(uyears)),minlength=len(uyears)) for i in range(nboot)]).astype(float)
-if SPEC:
-	groups["Other regions"]=tgroup=="Other regions"
 rrules={"Tuned k":yes_tuned}
 if SPEC:
 	rrules={"50% of realisations":{l:frac[l]>=0.5 for l in [0]+list(leads)},"Tuned k":yes_tuned,"Tuned k (regional)":yes_regk}
