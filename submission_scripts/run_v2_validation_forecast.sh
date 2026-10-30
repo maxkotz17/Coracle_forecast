@@ -15,7 +15,7 @@ mkdir -p $L
 INITS="05 06 07 08 09 10"
 FA=/esarchive/Coracle/forecast_attr
 step(){ echo "$(date '+%a %H:%M') $*"; }
-run(){ step "$*"; "$@" > "$L/$(echo "$*" | tr ' /=' '___' | cut -c1-80).log" 2>&1 || step "FAILED: $*"; }
+run(){ step "$*"; "$@" > "$L/$(echo "${*:2}" | tr ' /=' '___').log" 2>&1 || step "FAILED: $*"; }
 wait_jobs(){ while ssh -o BatchMode=yes nord4 "squeue -u \$USER -h -o %j | grep -qE '$1'" 2>/dev/null; do sleep 60; done; }
 
 # 1. Validation inputs from the HPC (26 v2, 71)
