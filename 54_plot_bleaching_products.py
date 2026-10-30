@@ -109,7 +109,7 @@ for r,(st,stl) in enumerate(strata):
 		if c==0:
 			ax.set_ylabel(stl + "\nn = " + format(NOBS[st][0],",") + " (" + format(NOBS[st][1],",") + " ≥ " + str(THR) + "%)",fontsize=6)
 for i in range(len(strata)):
-	axs[i,0].text(-0.55,1.04,"abcdefgh"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	axs[i,0].text(-0.55,1.04,"abcdefghijkl"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h=[Line2D([],[],color=pcol["prob"],marker="o",ms=3,lw=0.9)]+[Line2D([],[],color=pcol[p],marker="o",ms=3,lw=0.9) for p in prods]+([] if REG or T20 else [Line2D([],[],color="0.4",ls=":",lw=0.9)])
 fig.legend(h,["Forecast probability (both products)"]+list(prods.values())+([] if REG or T20 else ["Coracle v1, 50% agreement"]),loc="upper center",ncol=4,frameon=False,fontsize=6.5)
 fig.tight_layout(rect=(0,0,1,1-0.25/len(strata)),h_pad=0.4,w_pad=0.3)
