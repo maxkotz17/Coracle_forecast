@@ -17,6 +17,7 @@ library(fixest)
 setwd("~/Documents/projects/Coracle_forecast")
 src <- readLines("67_binned_linear_sigmoid.R")
 eval(parse(text = src[1:(grep("^xg <- seq", src) - 1)]))   # v2 sample `base`, fe_rhs, vc(), loc, ir
+base <- base[base$Site_ID < 980000, ]   # 67's sample includes the Hawaii additions; added here per variant
 base$REALM <- loc$REALM[match(base$coord_id, loc$coord_id)]
 
 Hw <- read.csv("hawaii_external/data/hawaii_additions_surveys.csv")

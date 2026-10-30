@@ -8,8 +8,9 @@
 ### Delta BIC = BIC(sigmoid) - BIC(linear) from the residual sums of squares with the same fixed effects
 ### (n log(RSS_sig / RSS_lin) + 2 log n; negative favours the sigmoid). Gaussian iid likelihood, so it ignores the
 ### spatial / within-year correlation of the residuals (as any BIC here; the effective n is smaller).
-### Panels: global and the seven impact regions of 63 (groups of MEOW provinces, user 2026-10-30); the Coral Triangle is
-### also fitted in its two parts (CT_S / CT_NE, 63's ct_part) to test a split.
+### Panels: global and the impact regions of 63 (groups of MEOW provinces, user 2026-10-30; Coral Triangle in its southern
+### and northern & eastern parts, CT_S / CT_NE) and the pooled Coral Triangle for comparison. Sample incl. the Hawaii
+### HCBC additions (hawaii_external/04).
 ### Curve bands: 95% of 2000 parameter draws from the full-fit covariance (Conley 200 km; GBR clustered by year; year
 ### clusters where the Conley matrix is not positive definite).
 ### Outputs: model_outputs/shape/{binned,fits,curves,dhw}.csv -> 68_plot_binned_linear_sigmoid.py
@@ -34,7 +35,11 @@ sm <- read.csv(paste0(pr, "data/sites_map.csv"))
 DF$coord_id <- sm$coord_id[match(DF$Site_ID, sm$Site_ID)]
 cols <- c("Site_ID", "Latitude_Degrees", "Longitude_Degrees", "Date_Year", "Date_Month", "Percent_Bleached",
           "Ecoregion_Name", "Realm_Name", "DHW", "coord_id")
-base <- bind_rows(DF[, cols], S[, cols]) %>%
+# Hawaii Coral Bleaching Collaborative 2014/2015/2019 additions (hawaii_external/04, user 2026-10-30): kept site-months
+Hw <- read.csv(paste0("~/Documents/projects/Coracle_forecast/", "hawaii_external/data/hawaii_additions_surveys.csv"))
+Hw <- Hw[as.logical(Hw$keep), ]
+cat("Hawaii additions:", nrow(Hw), "site-months\n")
+base <- bind_rows(DF[, cols], S[, cols], Hw[, cols]) %>%
   filter(!is.na(DHW), !is.na(Percent_Bleached), !is.na(Site_ID), !is.na(Date_Year), !is.na(Date_Month), !is.na(Ecoregion_Name))
 X <- read.csv(paste0(pr, "data/excluded_surveys.csv"))
 drop <- paste(base$Site_ID, base$Date_Year, base$Date_Month) %in% paste(X$Site_ID, X$Date_Year, X$Date_Month) & base$Site_ID < 900000
@@ -45,10 +50,10 @@ base$region <- ir$impact_region[match(loc$ECOREGION[match(base$coord_id, loc$coo
 stopifnot(!any(is.na(base$region)))
 cat("v2 baseline:", nrow(base), "surveys\n")
 
-base$ct_part <- ir$ct_part[match(loc$ECOREGION[match(base$coord_id, loc$coord_id)], ir$ECOREGION)]
-base$region2 <- ifelse(base$region == "Coral_Triangle", paste0("CT_", base$ct_part), base$region)
+base$group <- ir$impact_group[match(loc$ECOREGION[match(base$coord_id, loc$coord_id)], ir$ECOREGION)]
 groups <- list(Global = NULL, Caribbean = "Caribbean", Coral_Triangle = "Coral_Triangle", Western_Indian_Ocean = "Western_Indian_Ocean",
-               GBR = "GBR", SW_Pacific = "SW_Pacific", Red_Sea = "Red_Sea", NW_Pacific = "NW_Pacific", CT_S = "CT_S", CT_NE = "CT_NE")
+               GBR = "GBR", SW_Pacific = "SW_Pacific", Red_Sea = "Red_Sea", NW_Pacific = "NW_Pacific", CT_S = "Coral_Triangle_S",
+               CT_NE = "Coral_Triangle_NE")
 fe_rhs <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"
 
 vc <- function(m, group) {
@@ -102,7 +107,7 @@ xg <- seq(0, 16, by = 0.1)
 B_out <- list(); F_out <- list(); C_out <- list(); H_out <- list()
 for (g in names(groups)) {
   cat("Group", g, "\n")
-  d <- if (is.null(groups[[g]])) base else base %>% filter(region %in% groups[[g]] | region2 %in% groups[[g]])
+  d <- if (is.null(groups[[g]])) base else base %>% filter(region %in% groups[[g]] | group %in% groups[[g]])
   # Linear first; the binned and sigmoid fits use its surveys (singletons removed by fixest) so all three share them
   ml <- feols(as.formula(paste("Percent_Bleached ~ DHW", fe_rhs)), data = d, notes = FALSE)
   d <- d[obs(ml), ]

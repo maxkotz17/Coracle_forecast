@@ -14,7 +14,8 @@ apply_figstyle()
 #same surveys (relative to the reference bin's mean DHW, 95% bands), with the number of surveys and
 #Delta BIC = BIC(sigmoid) - BIC(linear) under the region name (negative favours the sigmoid). Below each panel:
 #histogram of the survey DHW (log scale), dotted = bin edges. Regions: groups of MEOW provinces (63, user 2026-10-30).
-#Second figure: Coral Triangle and its two parts (southern / northern & eastern) as a test of a split.
+#Regions in order of decreasing number of surveys, global model last. Second figure: pooled Coral Triangle and its two
+#parts (southern / northern & eastern; separate models since 2026-10-30).
 #Outputs: figs/hindcast_validation/binned_linear_sigmoid.png, binned_linear_sigmoid_ct_split.png,
 #tables/binned_linear_sigmoid.{tex,pdf,jpg}. Run locally after 67.
 
@@ -22,7 +23,8 @@ B=pd.read_csv("model_outputs/shape/binned.csv")
 F=pd.read_csv("model_outputs/shape/fits.csv").set_index("group")
 C=pd.read_csv("model_outputs/shape/curves.csv")
 H=pd.read_csv("model_outputs/shape/dhw.csv")
-order=["Global","Caribbean","Coral_Triangle","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]
+#Impact regions in order of decreasing number of surveys (user 2026-10-30), global model last
+order=list(F.loc[["Caribbean","CT_S","CT_NE","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]].n.sort_values(ascending=False).index) + ["Global"]
 labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","Western_Indian_Ocean":"Western Indian Ocean",
 	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific & E Indo-Pacific","Red_Sea":"Red Sea & Arabia","NW_Pacific":"NW Pacific",
 	"CT_S":"Southern Coral Triangle","CT_NE":"N. & E. Coral Triangle"}
@@ -87,13 +89,13 @@ def figure(groups,ncol,out,height):
 	fig.savefig(out,dpi=300)
 	print("Saved " + out)
 
-figure(order,4,"figs/hindcast_validation/binned_linear_sigmoid.png",5.4)
+figure(order,3,"figs/hindcast_validation/binned_linear_sigmoid.png",7.4)
 figure(["Coral_Triangle","CT_S","CT_NE"],3,"figs/hindcast_validation/binned_linear_sigmoid_ct_split.png",3.0)
 
 #Table: sample size and both fits per group
 fm=lambda v,d=2:format(v,"." + str(d) + "f").replace("-","$-$")
 body=[]
-for g in order + ["CT_S","CT_NE"]:
+for g in order + ["Coral_Triangle"]:
 	f=F.loc[g]
 	sig=(fm(f.A,1) + (" (fixed)" if f.A_fixed else " (" + fm(f.A_se,1) + ")") + " & " + fm(f.x0,1) + " (" + fm(f.x0_se,1) + ") & "
 		+ fm(f.s,2) + " (" + fm(f.s_se,2) + ")")

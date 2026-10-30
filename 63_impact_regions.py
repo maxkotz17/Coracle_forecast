@@ -18,9 +18,11 @@ import pandas as pd
 # No_model: Tropical East Pacific, Galapagos, Warm Temperate Northeast Pacific (own realm, 18 surveys; the GBR-dominated global
 #   model is not a defensible stand-in): DHW forecast and attribution only, no bleaching
 #ct_part: Coral Triangle split (as the forecast regions of 15, extended to the added ecoregions): NE = Eastern Philippines,
-#Palawan/North Borneo, Northeast Sulawesi, Halmahera and the Eastern Coral Triangle province; S = the rest.
+#Palawan/North Borneo, Northeast Sulawesi, Halmahera and the Eastern Coral Triangle province; S = the rest. Separate
+#impact models for the two parts (user 2026-10-30: slopes 4.7 vs 2.3, both with enough data): impact_region
+#Coral_Triangle_S / Coral_Triangle_NE (impact_group keeps the pooled Coral_Triangle).
 #The previous table (scheme of 2026-10-29: 07's ecoregion lists) is kept as data/impact_regions_2026-10-29.csv.
-#Output: data/impact_regions.csv (ECOREGION, PROVINCE, REALM, forecast_region, impact_region, ct_part). Run locally.
+#Output: data/impact_regions.csv (ECOREGION, PROVINCE, REALM, forecast_region, impact_region, ct_part, impact_group). Run locally.
 
 PROVINCES={
 	"Caribbean":["Tropical Northwestern Atlantic","Tropical Southwestern Atlantic","North Brazil Shelf","Gulf of Guinea",
@@ -46,6 +48,8 @@ ct=T.impact_region=="Coral_Triangle"
 T["ct_part"]=""
 T.loc[ct,"ct_part"]="S"
 T.loc[ct&(T.ECOREGION.isin(CT_NE)|(T.PROVINCE=="Eastern Coral Triangle")),"ct_part"]="NE"
+T["impact_group"]=T.impact_region
+T.loc[ct,"impact_region"]="Coral_Triangle_" + T.loc[ct,"ct_part"]
 T.to_csv("data/impact_regions.csv",index=False)
 print(T.groupby("impact_region").size())
 n=L.merge(T[["ECOREGION","impact_region","ct_part"]],on="ECOREGION").groupby(["impact_region","ct_part"]).size()

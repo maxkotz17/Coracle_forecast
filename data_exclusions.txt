@@ -64,6 +64,20 @@ bleaching without heat (possible non-thermal bleaching).
     bleaching or an overestimate of DHW at these nearshore sites; neither is a reason for exclusion.
 
 
+2.4 Hawaii, December 2019 (post-peak repeat rounds; additions, not Coracle panel)
+  Source: Hawaii Coral Bleaching Collaborative (HCBC) 2019 observations, ASU (Asner lab) transect-intercept surveys on
+    Hawaii Island (https://hcbc-uhm.hub.arcgis.com/pages/data; hawaii_external/).
+  Surveys excluded: 9 site-months (18 transect surveys) at Hilo, Kailua Bay, Mahukona, Mauna Lani, Old Airport and Puako
+    (mean bleaching 0.4%, DHW 6.7 after a local maximum of 10.4 in Oct-Nov).
+  Evidence: ASU revisited fixed transects up to five times between August and December 2019 (survey dates in the HCBC
+    data). The HCBC methods documents do not label follow-up rounds, so a heat-based rule identifies them: a site-month
+    is a post-peak repeat round if the site was surveyed earlier in the same event (previous 6 months) and the DHW of the
+    survey month is below the maximum DHW of the previous 3 months. It flags only the December rounds. Example, Kailua
+    Bay: 1.9% (Sep, DHW 8.1), 20.8% (Oct, 11.2), 6.2% (Nov, 11.2), 0.7% (Dec, 7.0). The November rounds, where bleaching
+    already falls at the same monthly DHW, cannot be separated with monthly DHW and are kept.
+  Not used: selecting the highest % bleached per site and event (outcome-based; biased upward by measurement noise and
+    removes the rising-phase rounds). Reported as a sensitivity test only (hawaii_external/05).
+
 3. EFFECT ON THE IMPACT MODELS
 ------------------------------
 Only East Africa and the global model contain the excluded Coracle surveys (117 in total). Linear DHW slopes

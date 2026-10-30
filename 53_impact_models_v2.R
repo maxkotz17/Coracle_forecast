@@ -1,6 +1,6 @@
 ### 53_impact_models_v2.R  (Plan Stage 3, step 2)
 ### Impact models of the new baseline (Coracle Population surveys, extravars file, + GBR transects, RHIS and aerial
-### surveys of gbr_external 04/05), fixed effects Site_ID + Date_Year + Ecoregion_Name^Date_Month (as 07), regions from
+### surveys of gbr_external 04/05, Hawaii HCBC surveys of hawaii_external/04), fixed effects Site_ID + Date_Year + Ecoregion_Name^Date_Month (as 07), regions from
 ### data/impact_regions.csv (63) via each survey's forecast location (the same table impact.py uses to apply the models). Specifications (user decisions, PLAN_aerial_baseline.md checkpoint 2):
 ###   v2_mixed  (main): GBR and global sigmoid  f = A / (1 + exp(-(DHW - x0) / s))  (fixest feNmlm, gaussian; 0 <= A <= 100:
 ###             heat-driven bleaching cannot exceed 100%, binding only for the GBR fit without 2017); Caribbean,
@@ -28,7 +28,11 @@ DF$coord_id <- read.csv("~/Documents/projects/Coracle_forecast/data/sites_map.cs
   match(DF$Site_ID, read.csv("~/Documents/projects/Coracle_forecast/data/sites_map.csv")$Site_ID)]
 cols <- c("Site_ID", "Latitude_Degrees", "Longitude_Degrees", "Date_Year", "Date_Month", "Percent_Bleached",
           "Ecoregion_Name", "Realm_Name", "DHW", "coord_id")
-base <- bind_rows(DF[, cols], S[, cols]) %>%
+# Hawaii Coral Bleaching Collaborative 2014/2015/2019 additions (hawaii_external/04, user 2026-10-30): kept site-months
+Hw <- read.csv(paste0("~/Documents/projects/Coracle_forecast/", "hawaii_external/data/hawaii_additions_surveys.csv"))
+Hw <- Hw[as.logical(Hw$keep), ]
+cat("Hawaii additions:", nrow(Hw), "site-months\n")
+base <- bind_rows(DF[, cols], S[, cols], Hw[, cols]) %>%
   filter(!is.na(DHW), !is.na(Percent_Bleached), !is.na(Site_ID), !is.na(Date_Year), !is.na(Date_Month), !is.na(Ecoregion_Name))
 # Targeted exclusions (65, data/excluded_surveys.csv; user decision 2026-10-29, reasons in data_exclusions.txt): Tanzania
 # July-November 2024 post-peak mortality surveys, Madagascar 2016 MERMAID surveys without a pale category
@@ -48,9 +52,9 @@ base$region <- ir$impact_region[match(loc$ECOREGION[match(base$coord_id, loc$coo
 stopifnot(!any(is.na(base$region)))
 cat("New baseline:", nrow(base), "surveys\n"); print(table(base$region))
 
-regions <- c("Caribbean", "Coral_Triangle", "Western_Indian_Ocean", "GBR", "SW_Pacific", "Red_Sea", "NW_Pacific")
+regions <- c("Caribbean", "Coral_Triangle_S", "Coral_Triangle_NE", "Western_Indian_Ocean", "GBR", "SW_Pacific", "Red_Sea", "NW_Pacific")
 model_regions <- list()
-specs <- list(v2_mixed  = c(Global = "sigmoid", Caribbean = "linear", Coral_Triangle = "linear", Western_Indian_Ocean = "linear",
+specs <- list(v2_mixed  = c(Global = "sigmoid", Caribbean = "linear", Coral_Triangle_S = "linear", Coral_Triangle_NE = "linear", Western_Indian_Ocean = "linear",
                             GBR = "sigmoid", SW_Pacific = "linear", Red_Sea = "linear", NW_Pacific = "linear"),
               v2_linear = c(Global = "linear", setNames(rep("linear", length(regions)), regions)))
 fe_rhs <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"

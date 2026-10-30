@@ -12,7 +12,7 @@ import pandas as pd
 #Uncertainty: draws(n) gives parameter perturbations from the full-fit covariance (added to the central or LOYO values,
 #as 41), one row per realisation; A clipped to [0, 100] and s to >= 0.1 after perturbation.
 
-REGIONAL=["Caribbean","Coral_Triangle","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]
+REGIONAL=["Caribbean","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]
 _loc=pd.read_csv("data/location_regions.csv").set_index("coord_id").ECOREGION
 _ir=pd.read_csv("data/impact_regions.csv").set_index("ECOREGION").impact_region
 IMPACT_REGION=_loc.map(_ir)
