@@ -126,7 +126,7 @@ for st,stl in (strata if REG else strata[:1]):
 			if p=="P2" and m in ["roc","bss"]:
 				continue
 			d=series(p,m,st)
-			cells=[(stl + ", " if REG else "") + pl.replace("%","\\%") if m=="roc" or (p=="P2" and m=="sedi") else "",ml]
+			cells=[(stl.replace("&","\\&") + ", " if REG else "") + pl.replace("%","\\%") if m=="roc" or (p=="P2" and m=="sedi") else "",ml]
 			for l in [0,1,4,7]:
 				cells.append(f(d.value.get(l)) + " (" + f(d.lo.get(l)) + "--" + f(d.hi.get(l)) + ")" if l in d.index else "")
 			body.append(" & ".join(cells) + " \\\\")
