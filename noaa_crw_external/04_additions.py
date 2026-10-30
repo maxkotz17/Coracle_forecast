@@ -1,0 +1,98 @@
+import os
+import sys
+import numpy as np
+import pandas as pd
+import scipy.sparse as sp
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
+
+#NOAA CRW Global Coral Bleaching Database observations for the non-Atlantic, non-GBR impact regions (02, DHW of 03) as additions to the v2
+#impact-model panel, as hawaii_external/04 (user decisions 2026-10-30). Literal copies of Coracle surveys (02 in_coracle)
+#are not used. Observations more than MAX_KM from the nearest forecast location are dropped (temperate Japanese coral
+#communities 100-300 km from any reef location of the forecast: their DHW would come from a distant cell, and no
+#forecast is made there).
+#Sites: single-linkage clusters of survey positions within SITE_KM, per harmonised programme (org_h of 02: the same
+#agency is labelled differently in 2015 and 2019) and depth band (<= DEPTH_SPLIT m vs deeper); the survey method may
+#differ within a site between years. Surveys of the same site in the same year-month are averaged to one observation
+#(one survey per site-month, as the Coracle panel and gbr_external). Sites with >= 2 site-months are kept (single
+#site-months carry no information with site fixed effects).
+#Post-peak repeat rounds (Coracle models peak bleaching; data_exclusions.txt 2.4): a site-month is excluded if the site
+#was surveyed earlier in the same event (previous 6 months) and the DHW of the survey month is below the maximum DHW of
+#the previous 3 months (the local heat peak has passed). Heat-based, never on the bleaching value.
+#Sensitivity column (not used in the main specification): keep_peak_bleach, the site-month with the highest % bleached
+#among site-months within 6 months of each other (outcome-based; for comparison only).
+#Ecoregion (for the ecoregion x month fixed effects): MEOW ecoregion of the nearest forecast location. Realm from MEOW.
+#Site_IDs from SITE_ID0 (above the gbr_external 900000 / 950000 and hawaii_external 980000 and nwpacific_external 990000 and Atlantic_external 1100000 ranges).
+#Output: data/noaa_additions_surveys.csv (Coracle columns + DHW, source_id, programme, depth_band, method, dataset,
+#n_surveys, post_peak, keep_peak_bleach, coord_id). Run locally from inside noaa_crw_external/ after 02 and 03.
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+SITE_KM=0.5
+DEPTH_SPLIT=6
+#Optional argument: MAX_KM for a sensitivity run (output data/noaa_additions_surveys_km<MAX_KM>.csv)
+MAX_KM=float(sys.argv[1]) if len(sys.argv)>1 else 10
+OUT="data/noaa_additions_surveys.csv" if len(sys.argv)<=1 else "data/noaa_additions_surveys_km" + sys.argv[1] + ".csv"
+SITE_ID0=1200000
+
+H=pd.read_csv("data/noaa_harmonised.csv",low_memory=False).merge(pd.read_csv("data/noaa_obs_dhw.csv"),on="source_id")
+H=H[~H.in_coracle.astype(bool)&~H.in_additions.astype(bool)]
+print("Observations > " + str(MAX_KM) + " km from a forecast location dropped:",int((H.coord_km>MAX_KM).sum()))
+H=H[H.coord_km<=MAX_KM].reset_index(drop=True)
+H["org_h"]=H.programme.fillna("unknown")
+H["date"]=pd.to_datetime(dict(year=H.year,month=H.month,day=H.day.fillna(15).clip(1,28)))
+H["dataset"]="NOAA_CRW"
+H["metric"]=H.dataset
+H["method"]=H.dataset
+H["island"]=H.location.astype(str)
+H["depth_band"]=np.where(H.depth_m.isna(),"unknown",np.where(H.depth_m<=DEPTH_SPLIT,"shallow","deep"))
+xy=lambda la,lo:np.c_[la*111.2,lo*111.2*np.cos(np.deg2rad(la))]
+H["site_key"]=""
+for k,g in H.groupby(["org_h","depth_band"]):
+	pr=cKDTree(xy(g.lat.values,g.lon.values)).query_pairs(SITE_KM,output_type="ndarray")
+	_,lab=connected_components(sp.coo_matrix((np.ones(len(pr)),(pr[:,0],pr[:,1])),shape=(len(g),len(g))),directed=False)
+	H.loc[g.index,"site_key"]=k[0] + "|" + k[1] + "|" + pd.Series(lab).astype(str).values
+dhw_cols=["dhw"] + ["dhw_lag" + str(k) for k in [-3,-2,-1,1,2,3,4,5]]
+A=H.groupby(["site_key","year","month"]).agg(pct_bleached=("pct_bleached","mean"),n_surveys=("source_id","size"),
+	source_ids=("source_id",lambda s:";".join(s)),lat=("lat","mean"),lon=("lon","mean"),depth_m=("depth_m","mean"),
+	day=("date",lambda d:pd.to_datetime(d).dt.day.min()),programme=("org_h","first"),depth_band=("depth_band","first"),
+	dataset=("dataset","first"),country=("country","first"),island=("island","first"),
+	coord_id=("coord_id",lambda c:c.mode().iloc[0]),**{c:(c,"mean") for c in dhw_cols}).reset_index()
+print("Observations:",len(H),"; site-months:",len(A),"; with > 1 survey averaged:",int((A.n_surveys>1).sum()))
+
+#Post-peak repeat rounds
+A["t"]=A.year*12+A.month
+A=A.sort_values(["site_key","t"]).reset_index(drop=True)
+prev=A.groupby("site_key").t.shift(1)
+A["post_peak"]=((A.t-prev)<=6)&(A.dhw<A[["dhw_lag-1","dhw_lag-2","dhw_lag-3"]].max(1))
+print("Post-peak repeat rounds excluded:",int(A.post_peak.sum()))
+print(A[A.post_peak].groupby(["year","month","programme"]).agg(n=("dhw","size"),dhw=("dhw","mean"),bl=("pct_bleached","mean")).round(1))
+
+#Sensitivity: outcome-based peak selection (highest % bleached among site-months within 6 months of each other)
+A["event"]=(A.groupby("site_key").t.diff().fillna(99)>6).groupby(A.site_key).cumsum()
+A["keep_peak_bleach"]=A.index.isin(A.groupby(["site_key","event"]).pct_bleached.idxmax())
+
+#Sites with >= 2 site-months (main specification: after the post-peak exclusion)
+main=A[~A.post_peak]
+nm=main.groupby("site_key").size()
+A["keep"]=~A.post_peak&A.site_key.map(nm).ge(2).fillna(False).values
+keys=pd.Series(sorted(A.site_key.unique()))
+A["Site_ID"]=SITE_ID0 + keys.searchsorted(A.site_key)
+site_pos=A.groupby("Site_ID")[["lat","lon"]].mean()
+A["site_lat"]=A.Site_ID.map(site_pos.lat)
+A["site_lon"]=A.Site_ID.map(site_pos.lon)
+
+L=pd.read_csv("../data/location_regions.csv").set_index("coord_id")
+out=pd.DataFrame(dict(Site_ID=A.Site_ID,Latitude_Degrees=A.site_lat,Longitude_Degrees=A.site_lon,Date_Year=A.year,Date_Month=A.month,
+	Date_Day=A.day,Percent_Bleached=A.pct_bleached,Ecoregion_Name=A.coord_id.map(L.ECOREGION).values,
+	Realm_Name=A.coord_id.map(L.REALM).values,Country_Name=A.country,Source=A.dataset,Bleaching_Level="Population",
+	DHW=A.dhw,source_id=A.Site_ID.astype(str) + "_" + A.year.astype(str) + A.month.astype(str).str.zfill(2),programme=A.programme,
+	depth_band=A.depth_band,dataset=A.dataset,location=A.island,n_surveys=A.n_surveys,source_ids=A.source_ids,
+	depth_m=A.depth_m,coord_id=A.coord_id,post_peak=A.post_peak,keep=A.keep,keep_peak_bleach=A.keep_peak_bleach))
+for c in ["dhw_lag-3","dhw_lag-2","dhw_lag-1","dhw_lag1"]:
+	out[c]=A[c]
+out.to_csv(OUT,index=False)
+k=out[out.keep]
+print("Main specification: site-months",len(k),"at",k.Site_ID.nunique(),"sites; in >= 2 years:",int((k.groupby("Site_ID").Date_Year.nunique()>=2).sum()),
+	"; DHW >= 4:",int((k.DHW>=4).sum()),"; years with DHW >= 4:",sorted(k[k.DHW>=4].Date_Year.unique()))
+print(k.groupby(["dataset","Date_Year"]).agg(n=("DHW","size"),dhw=("DHW","mean"),bl=("Percent_Bleached","mean")).round(1))
+print("Saved data/noaa_additions_surveys.csv")
