@@ -19,8 +19,9 @@ apply_figstyle()
 #    (58; dashed in d: climatological ROC reference of 32)
 # e: SEDI of the regionally tuned bleaching (>= 10%) rule (41), all / El Nino / non-El Nino surveys
 # f, g: SEDI of the regionally tuned rule and ROC area of the forecast probability (fraction of 1000 realisations; 47) per
-#    region (GBR, Caribbean, Coral Triangle S + NE, other regions; all years); leave-one-year-out regional impact models of
-#    <spec>; lead 0 = observed DHW; dashed in g: climatological reference per region
+#    impact region with a bleaching model (all years); leave-one-year-out regional impact models of <spec>; lead 0 =
+#    observed DHW; dashed in g: climatological reference per region
+# h-j: as e-g for bleaching >= 40% (user 2026-10-30; 41/47/56 <spec> t40), regions whose fitted response reaches 40%
 #Filled markers: skill significantly better than random forecasts (year-shuffled; 59 for b, 58 for c-d, 56 for e-g;
 #Jacox et al. 2022); SEDI also > 0. No intervals (leave-one-year-out point estimates). Y axes from no skill to perfect
 #(0-1; ROC 0.5-1).
@@ -37,24 +38,25 @@ AS=pd.read_csv(D + "anomcorr_shuffle_significance.csv").set_index(["region","lea
 Rd=pd.read_csv(D + "dhw_roc.csv")
 Rd=Rd[Rd.threshold==4]
 DS=pd.read_csv(D + "dhw_shuffle_significance.csv")
-Q=pd.read_csv(OUT + "probabilistic_bleaching.csv")
-Q=Q[Q.baseline=="Zero"]
-AR=pd.read_csv(OUT + "bleaching_agreement_scores_by_region.csv")
-AR=AR[AR.rule=="Tuned k (regional)"]
-AS_=pd.read_csv(OUT + "bleaching_agreement_scores.csv")
-AS_=AS_[AS_.rule=="Tuned k (regional)"]
-SH=pd.read_csv(OUT + "shuffle_significance.csv").set_index(["stratum","lead","metric"])
+def bleach_inputs(o):
+	"""Bleaching scores of 41/47/56 in folder o: probabilistic ROC (Q), regional and pooled tuned-k scores, significance."""
+	Q=pd.read_csv(o + "probabilistic_bleaching.csv")
+	AR=pd.read_csv(o + "bleaching_agreement_scores_by_region.csv")
+	AS_=pd.read_csv(o + "bleaching_agreement_scores.csv")
+	return (Q[Q.baseline=="Zero"],AR[AR.rule=="Tuned k (regional)"],AS_[AS_.rule=="Tuned k (regional)"],
+		pd.read_csv(o + "shuffle_significance.csv").set_index(["stratum","lead","metric"]))
 
 def line(ax,x,v,sig,c,lab,lw=1.2,zorder=2):
 	ax.plot(x,v,color=c,lw=lw,label=lab,zorder=zorder)
 	ax.scatter(x,v,s=9,color=c,facecolors=np.where(sig,c,"white"),linewidths=0.8,zorder=zorder+1)
 
-fig=plt.figure(figsize=(WIDTH,7.8))
-#Row 3 (thin, empty): shared region legend of b, f and g
-gs=gridspec.GridSpec(4,3,figure=fig,height_ratios=[1.05,1,0.01,1],hspace=0.40,wspace=0.42,left=0.07,right=0.95,top=0.97,bottom=0.06)
+fig=plt.figure(figsize=(WIDTH,9.9))
+#Row 3 (thin, empty): shared region legend of b and the bleaching rows
+gs=gridspec.GridSpec(5,3,figure=fig,height_ratios=[1.05,1,0.01,1,1],hspace=0.42,wspace=0.42,left=0.07,right=0.95,top=0.975,bottom=0.045)
 axa=fig.add_subplot(gs[0,:])
 axb,axc,axd=[fig.add_subplot(gs[1,k]) for k in range(3)]
 axe,axf,axg=[fig.add_subplot(gs[3,k]) for k in range(3)]
+axh,axi,axj=[fig.add_subplot(gs[4,k]) for k in range(3)]
 
 #### a: time series (as 33) ####
 t0,t1=pd.Timestamp("2005-01-01"),pd.Timestamp("2025-12-01")
@@ -106,32 +108,39 @@ for ax,m,yl in [(axc,"sedi","SEDI (DHW ≥ 4)"),(axd,"roc","ROC area (DHW ≥ 4)
 	ax.set_ylabel(yl)
 axc.legend(frameon=False,loc="lower left",fontsize=6)
 
-#### e-g: bleaching ####
+#### e-g (>= 10%) and h-j (>= 40%): bleaching ####
 X=np.arange(0,8)
 def xaxis(ax,yl):
 	ax.set_xticks(X)
 	ax.set_xticklabels(["Obs."]+[str(l) for l in leads])
 	ax.set_xlabel("Forecast lead month")
 	ax.set_ylabel(yl)
-for k in scol:
-	d=AS_[(AS_.stratum==k)&(AS_.metric=="sedi")].set_index("lead").value.reindex(X)
-	sig=np.array([bool(SH.significant.get((k,l,"sedi_P2"),False)) and d.get(l,np.nan)>0 for l in X])
-	line(axe,X,d.values,sig,scol[k],slab[k])
-xaxis(axe,"SEDI (bleaching ≥ 10%)")
-axe.legend(frameon=False,loc="lower left",fontsize=6)
 from skillplots import bleach_regions,rlab,rcol
-breg={r:(rlab[r],rcol[r]) for r in bleach_regions}   #impact regions with a bleaching model (user 2026-10-30)
-for k,(lab,c) in breg.items():
-	d=AR[(AR.group==k)&(AR.metric=="sedi")].set_index("lead").value.reindex(X)
-	sig=np.array([bool(SH.significant.get((k,l,"sedi_P2"),False)) and d.get(l,np.nan)>0 for l in X])
-	line(axf,X,d.values,sig,c,lab)
-	d=Q[(Q.stratum==k)&(Q.metric=="roc")].set_index("lead")
-	sig=np.array([bool(SH.significant.get((k,l,"roc"),False)) for l in X])
-	line(axg,X,d.value.reindex(X).values,sig,c,lab)
-	axg.axhline(d.value.get(-1,np.nan),color=c,ls="--",lw=0.7)
-xaxis(axf,"SEDI (bleaching ≥ 10%)")
-xaxis(axg,"ROC area (bleaching ≥ 10%)")
-for ax in [axc,axe,axf]:
+def bleach_row(axes,o,thr):
+	Q,AR,AS_,SH=bleach_inputs(o)
+	ax1,ax2,ax3=axes
+	for k in scol:
+		d=AS_[(AS_.stratum==k)&(AS_.metric=="sedi")].set_index("lead").value.reindex(X)
+		sig=np.array([bool(SH.significant.get((k,l,"sedi_P2"),False)) and d.get(l,np.nan)>0 for l in X])
+		line(ax1,X,d.values,sig,scol[k],slab[k])
+	xaxis(ax1,"SEDI (bleaching ≥ " + str(thr) + "%)")
+	ax1.legend(frameon=False,loc="lower left",fontsize=6)
+	for k in bleach_regions:
+		if not (AR.group==k).any():
+			continue   #region not evaluated at this threshold (fitted response below it)
+		c=rcol[k]
+		d=AR[(AR.group==k)&(AR.metric=="sedi")].set_index("lead").value.reindex(X)
+		sig=np.array([bool(SH.significant.get((k,l,"sedi_P2"),False)) and d.get(l,np.nan)>0 for l in X])
+		line(ax2,X,d.values,sig,c,rlab[k])
+		d=Q[(Q.stratum==k)&(Q.metric=="roc")].set_index("lead")
+		sig=np.array([bool(SH.significant.get((k,l,"roc"),False)) for l in X])
+		line(ax3,X,d.value.reindex(X).values,sig,c,rlab[k])
+		ax3.axhline(d.value.get(-1,np.nan),color=c,ls="--",lw=0.7)
+	xaxis(ax2,"SEDI (bleaching ≥ " + str(thr) + "%)")
+	xaxis(ax3,"ROC area (bleaching ≥ " + str(thr) + "%)")
+bleach_row((axe,axf,axg),OUT,10)
+bleach_row((axh,axi,axj),OUT + "t40/",40)
+for ax in [axc,axe,axf,axh,axi]:
 	ax.axhline(0,color="0.6",lw=0.5)
 #Shared region legend of b (Global + all impact regions) and f, g (regions with a bleaching model), between the rows
 from matplotlib.lines import Line2D
@@ -144,18 +153,19 @@ lax.legend(h,["Global"]+[rlab[r] for r in all_regions],frameon=False,loc="center
 from matplotlib.lines import Line2D
 clim=[Line2D([],[],color="0.3",ls="--",lw=0.7)]
 axd.legend(clim,["Climatology"],frameon=False,loc="lower left",fontsize=6)
-axg.legend(clim,["Climatology"],frameon=False,loc="upper right",fontsize=6)
+for ax in [axg,axj]:
+	ax.legend(clim,["Climatology"],frameon=False,loc="upper right",fontsize=6)
 #Common skill scale (user 2026-10-29): no skill to perfect, i.e. 0-1 for anomaly correlation and SEDI, 0.5-1 for ROC area
-for ax in [axb,axc,axe,axf]:
+for ax in [axb,axc,axe,axf,axh,axi]:
 	ax.set_ylim(0,1.02)
-for ax in [axd,axg]:
+for ax in [axd,axg,axj]:
 	ax.set_ylim(0.5,1.01)
 
-for ax in [axa,axb,axc,axd,axe,axf,axg]:
+for ax in [axa,axb,axc,axd,axe,axf,axg,axh,axi,axj]:
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
-for i,ax in enumerate([axa,axb,axc,axd,axe,axf,axg]):
-	ax.text(-0.02 if i>0 else -0.01,1.04,"abcdefg"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+for i,ax in enumerate([axa,axb,axc,axd,axe,axf,axg,axh,axi,axj]):
+	ax.text(-0.02 if i>0 else -0.01,1.04,"abcdefghij"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 import os
 os.makedirs("figs/hindcast_validation/" + SPEC,exist_ok=True)
 fig.savefig("figs/hindcast_validation/" + SPEC + "/skill_overview.png",dpi=300)
