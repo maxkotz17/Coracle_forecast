@@ -85,7 +85,7 @@ tex=r"""\documentclass[border=12pt]{standalone}
 \usepackage{caption}
 \captionsetup{font=small,labelfont=bf}
 \begin{document}
-\begin{minipage}{16cm}
+\begin{minipage}{18.5cm}
 \captionof{table}{Effect of the Hawaii Coral Bleaching Collaborative surveys (2014, 2015, 2019) on the linear DHW slope
 (\%/DHW; fixed effects site + year + ecoregion $\times$ month; SE Conley 200 km). With Hawaii: site-months at sites with
 $\geq$ 2 site-months, post-peak repeat rounds excluded. Peak-bleaching selection: one site-month per site and event,
