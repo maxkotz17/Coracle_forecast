@@ -11,7 +11,7 @@ apply_figstyle()
 
 #Figure and table of 67 (v2 baseline, fixed effects as 53): per impact region, binned fixed-effects coefficients
 #(relative to the lowest bin, at the bin's mean DHW, 95% CI; bar = bin extent), the linear and the sigmoid fit on the
-#same surveys (relative to the reference bin's mean DHW, 95% bands), with the number of surveys and
+#same surveys (relative to the reference bin's mean DHW, 95% bands), with the number of surveys, the within R2 of both fits and
 #Delta BIC = BIC(sigmoid) - BIC(linear) under the region name (negative favours the sigmoid). Below each panel:
 #histogram of the survey DHW (log scale), dotted = bin edges. Regions: groups of MEOW provinces (63, user 2026-10-30).
 #Global model first, then the regions in order of decreasing number of surveys. Second figure: pooled Coral Triangle and its two
@@ -61,8 +61,8 @@ def panel(ax,hx,g):
 	ax.set_ylim(-15,92)
 	ax.tick_params(labelbottom=False)
 	ax.text(0.03,0.95,labels[g],transform=ax.transAxes,fontsize=7,va="top",color=c)
-	ax.text(0.03,0.82,"n = " + format(int(f.n),",") + ", ΔBIC = " + format(f.dBIC,".0f").replace("-","−"),
-		transform=ax.transAxes,fontsize=6,va="top",color="0.25")
+	ax.text(0.03,0.82,"n = " + format(int(f.n),",") + ", ΔBIC = " + format(f.dBIC,".0f").replace("-","−") + "\nwithin R² = "
+		+ format(f.wr2_lin,".2f") + " (lin.), " + format(f.wr2_sig,".2f") + " (sig.)",transform=ax.transAxes,fontsize=6,va="top",color="0.25",linespacing=1.3)
 	ax.spines[["top","right"]].set_visible(False)
 
 def figure(groups,ncol,out,height):

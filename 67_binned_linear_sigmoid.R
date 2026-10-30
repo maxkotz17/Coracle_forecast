@@ -6,6 +6,7 @@
 ###           16, 16-20, >= 20; the highest bin with < 30 surveys is merged into the bin below until none is left
 ###   linear: b DHW;  sigmoid: A / (1 + exp(-(DHW - x0) / s)), 0 <= A <= 100, s >= 0.1 (53's fit_sigmoid)
 ### Sigmoid fitted with profile-grid starting values (sigmoid_fit.R).
+### Within R2 (1 - RSS / RSS of the fixed-effects-only model) of both fits and total R2 of the linear fit in fits.csv.
 ### Delta BIC = BIC(sigmoid) - BIC(linear) from the residual sums of squares with the same fixed effects
 ### (n log(RSS_sig / RSS_lin) + 2 log n; negative favours the sigmoid). Gaussian iid likelihood, so it ignores the
 ### spatial / within-year correlation of the residuals (as any BIC here; the effective n is smaller).
@@ -110,6 +111,8 @@ for (g in names(groups)) {
   cat(sprintf("  grid start A=%.1f x0=%.2f s=%.2f\n", gr[["A"]], gr[["x0"]], gr[["s"]]))
   stopifnot(nobs(ms) == n)
   rss_l <- sum(resid(ml)^2); rss_s <- sum(resid(ms)^2)
+  # Within R2: share of the variation left after the fixed effects that DHW explains (1 - RSS / RSS of the FE-only model)
+  rss_0 <- sum(resid(feols(as.formula(paste("Percent_Bleached ~ 1", fe_rhs)), data = d, notes = FALSE))^2)
   vl <- vc(ml, g); vs <- vc(ms, g)
   p <- coef(ms)
   A_fixed <- !("A" %in% names(p))
@@ -124,7 +127,7 @@ for (g in names(groups)) {
   F_out[[length(F_out) + 1]] <- data.frame(group = g, n = n, sites = length(unique(d$Site_ID)), years = length(unique(d$Date_Year)),
     n_dhw4 = sum(d$DHW >= 4), n_dhw8 = sum(d$DHW >= 8), b = coef(ml)[["DHW"]], b_se = sqrt(vl$V[1, 1]),
     A = p[["A"]], x0 = p[["x0"]], s = p[["s"]], A_se = sqrt(vs$V["A", "A"]), x0_se = sqrt(vs$V["x0", "x0"]),
-    s_se = sqrt(vs$V["s", "s"]), rss_lin = rss_l, rss_sig = rss_s, dBIC = dbic, A_fixed = A_fixed, se_lin = vl$method, se_sig = vs$method)
+    s_se = sqrt(vs$V["s", "s"]), rss_lin = rss_l, rss_sig = rss_s, wr2_lin = 1 - rss_l / rss_0, wr2_sig = 1 - rss_s / rss_0, r2_lin = r2(ml, "r2"), dBIC = dbic, A_fixed = A_fixed, se_lin = vl$method, se_sig = vs$method)
   # Curves relative to the reference bin (as the binned coefficients)
   set.seed(1)
   bl <- rnorm(2000, coef(ml)[["DHW"]], sqrt(vl$V[1, 1]))
