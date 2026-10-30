@@ -9,6 +9,11 @@ import pandas as pd
 #org_h: organisation names harmonised across years (the same agencies are labelled differently in 2015 and 2019, e.g.
 #NOAA-CREP / NOAA_ESD, TNC / TNC Hawaii, HIMB / HIMB_CREL, DLNR/DAR / DAR_*; joint surveys go to the first partner).
 #The 2014 Northwestern Hawaiian Islands rows have no organisation in the layer: org NWHI_2014.
+#GCBE3 Hawaii rows (Eakin et al. 2025 Supplementary Data 1, nwpacific_external/data/raw/gcbe3.csv; 2014-2017, user
+#2026-10-30): numeric % only; programme from the data point of contact / source (Keisha Bahr, Paul Jokiel -> HIMB;
+#Courtney Couch / NOAA PIFSC -> NOAA; Hal Koike, Lindsey Kramer / DLNR DAR -> DAR; others by their source name); not
+#used: literal copies of HCBC records (same year-month, within 1 km, same %) and the 2014 Northwestern Hawaiian Islands
+#site rows (Caldwell / Couch et al.), the same campaign as the HCBC 2014 site means.
 #Output: data/hcbc_harmonised.csv (source_id, layer, year, month, date, lat, lon, depth_m, island, org, org_h, dataset,
 #method, metric, pct_bleached, live_cover). Run locally from inside hawaii_external/ after 01.
 
@@ -30,6 +35,32 @@ C=pd.DataFrame(dict(source_id="hcbc2014_" + c.ObjectId.astype(str),layer="PacIOO
 	lon=c.Longitude,depth_m=c.Depth_m,island=c.Island,org="NWHI_2014",dataset=c.Dataset_Name,
 	method=c.Habitat,metric="pct_colonies",pct_bleached=c.Pct_Bleached_mn,live_cover=c.PercentLiveCoralCover))
 H=pd.concat([A,B,C],ignore_index=True)
+
+#GCBE3 Hawaii rows
+G=pd.read_csv("../nwpacific_external/data/raw/gcbe3.csv",low_memory=False)
+G=G[G.COUNTRY=="Hawaiian Islands (USA)"].copy()
+for c in ["LATITUDE","LONGITUDE"]:
+	G[c]=pd.to_numeric(G[c].astype(str).str.replace("\xa0","").str.strip(),errors="coerce")
+G["pb"]=pd.to_numeric(G.PERCENT_BLEACHED,errors="coerce")
+G=G[G.pb.notna()&G.LATITUDE.notna()]
+who=(G.DATA_POINT_OF_CONTACT.astype(str) + " " + G.SOURCE.astype(str) + " " + G.CITATION.astype(str))
+G["org"]=np.select([who.str.contains("Bahr|Jokiel|Rodgers"),who.str.contains("Couch|Pacific Islands Fisheries|Caldwell"),
+	who.str.contains("Koike|Kramer|DLNR|Aquatic Resources")],["HIMB","NOAA","DAR"],"GCBE3_" + G.SOURCE.astype(str).str[:30])
+nwhi14=(G.YEAR==2014)&(G.LATITUDE>23.2)
+print("GCBE3 Hawaii numeric rows:",len(G),"; 2014 NWHI rows (same campaign as HCBC 2014) not used:",int(nwhi14.sum()))
+G=G[~nwhi14]
+G=pd.DataFrame(dict(source_id="gcbe3_" + G.DATA_ID.astype(str),layer="GCBE3",
+	date=pd.to_datetime(dict(year=G.YEAR,month=G.MONTH,day=pd.to_numeric(G.DATE,errors="coerce").fillna(15).clip(1,28))),
+	lat=G.LATITUDE,lon=G.LONGITUDE,depth_m=G.MAX_DEPTH,island=G.LOCATION,org=G.org,dataset=G.SOURCE.astype(str).str[:60],
+	method=G.SITE_NAME.astype(str),metric="gcbe3_pct",pct_bleached=G.pb,live_cover=np.nan))
+from scipy.spatial import cKDTree
+xy=lambda la,lo:np.c_[la*111.2,(lo%360)*111.2*np.cos(np.deg2rad(la))]
+t=cKDTree(xy(H.lat.values,H.lon.values))
+copy=[bool(((H.date.iloc[p].dt.to_period("M")==r.date.to_period("M"))&((H.pct_bleached.iloc[p]-r.pct_bleached).abs()<0.6)).any())
+	for p,r in zip(t.query_ball_point(xy(G.lat.values,G.lon.values),1.0),G.itertuples())]
+print("GCBE3 Hawaii rows that copy HCBC records, not used:",int(np.sum(copy)))
+G=G[~np.array(copy)]
+H=pd.concat([H,G],ignore_index=True)
 H["year"]=H.date.dt.year
 H["month"]=H.date.dt.month
 ORG={"NOAA-CREP":"NOAA","NOAA_ESD":"NOAA","DAR_Kona_NOAA_ESD":"DAR","TNC_NOAA_ESD":"TNC","TNC":"TNC","TNC Hawaii":"TNC","TNC_Hawaii":"TNC",
