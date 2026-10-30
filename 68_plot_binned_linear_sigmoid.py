@@ -13,29 +13,28 @@ apply_figstyle()
 #(relative to the lowest bin, at the bin's mean DHW, 95% CI; bar = bin extent), the linear and the sigmoid fit on the
 #same surveys (relative to the reference bin's mean DHW, 95% bands), with the number of surveys and
 #Delta BIC = BIC(sigmoid) - BIC(linear) under the region name (negative favours the sigmoid). Below each panel:
-#histogram of the survey DHW (log scale), dotted = bin edges. The last panel pools Other + SW Pacific + Red Sea.
+#histogram of the survey DHW (log scale), dotted = bin edges.
 #Outputs: figs/hindcast_validation/binned_linear_sigmoid.png, tables/binned_linear_sigmoid.{tex,pdf,jpg}. Run locally after 67.
 
 B=pd.read_csv("model_outputs/shape/binned.csv")
 F=pd.read_csv("model_outputs/shape/fits.csv").set_index("group")
 C=pd.read_csv("model_outputs/shape/curves.csv")
 H=pd.read_csv("model_outputs/shape/dhw.csv")
-order=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific","Red_Sea","Other","Other_pooled"]
+order=["Global","Caribbean","Coral_Triangle","East_Africa","GBR","SW_Pacific","Red_Sea","Other"]
 labels={"Global":"Global","Caribbean":"Caribbean","Coral_Triangle":"Coral Triangle","East_Africa":"East Africa",
-	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific","Red_Sea":"Red Sea","Other":"Other reefs",
-	"Other_pooled":"Other + SW Pacific + Red Sea"}
+	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific","Red_Sea":"Red Sea","Other":"Other reefs"}
 colors={"Global":"k","Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","East_Africa":"#1baf7a","GBR":"#e87ba4",
-	"SW_Pacific":"#6250d6","Red_Sea":"#c0392b","Other":"0.45","Other_pooled":"0.3"}
+	"SW_Pacific":"#6250d6","Red_Sea":"#c0392b","Other":"0.45"}
 XMAX=12
 hb=np.arange(0,XMAX+0.5,0.5)
 
-fig=plt.figure(figsize=(WIDTH,7.4))
-gs=fig.add_gridspec(8,3,height_ratios=[3,1,0.6,3,1,0.6,3,1],hspace=0.12,wspace=0.28)
+fig=plt.figure(figsize=(WIDTH,5.4))
+gs=fig.add_gridspec(5,4,height_ratios=[3,1,0.55,3,1],hspace=0.12,wspace=0.3)
 axs=[]
 for k,g in enumerate(order):
-	row=3*(k//3)
-	ax=fig.add_subplot(gs[row,k%3])
-	hx=fig.add_subplot(gs[row+1,k%3],sharex=ax)
+	row=3*(k//4)
+	ax=fig.add_subplot(gs[row,k%4])
+	hx=fig.add_subplot(gs[row+1,k%4],sharex=ax)
 	axs.append(ax)
 	c=colors[g]
 	f=F.loc[g]
@@ -64,16 +63,16 @@ for k,g in enumerate(order):
 	ax.text(0.03,0.82,"n = " + format(int(f.n),",") + ", ΔBIC = " + format(f.dBIC,".0f").replace("-","−"),
 		transform=ax.transAxes,fontsize=6,va="top",color="0.25")
 	ax.spines[["top","right"]].set_visible(False)
-	if k%3==0:
+	if k%4==0:
 		ax.set_ylabel("Coral bleaching (%)")
 		hx.set_ylabel("Surveys",fontsize=6)
-	if k>=6:
+	if k>=4:
 		hx.set_xlabel("DHW (°C-weeks)")
 for i,ax in enumerate(axs):
-	ax.text(-0.02,1.03,"abcdefghi"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	ax.text(-0.02,1.03,"abcdefgh"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h=[Line2D([],[],ls="",marker="o",color="0.3",ms=4),Line2D([],[],color="0.3",ls="--",lw=0.9),Line2D([],[],color="0.3",lw=1.2)]
 fig.legend(h,["Binned model (95% CI; bar = bin extent)","Linear model","Sigmoid model (95% CI)"],loc="upper center",ncol=3,frameon=False)
-fig.subplots_adjust(left=0.07,right=0.99,top=0.95,bottom=0.06)
+fig.subplots_adjust(left=0.07,right=0.99,top=0.93,bottom=0.08)
 out="figs/hindcast_validation/binned_linear_sigmoid.png"
 fig.savefig(out,dpi=300)
 print("Saved " + out)
@@ -95,7 +94,7 @@ caption=("Shape of the DHW--bleaching relationship per impact region (v2 baselin
 	"(Conley 200 km; Great Barrier Reef clustered by year; year clusters where the Conley matrix is not positive definite); "
 	"-- = sigmoid not identified (flat relationship). $\\Delta$BIC = BIC(sigmoid) $-$ BIC(linear) from the residual sums "
 	"of squares (negative favours the sigmoid; Gaussian iid likelihood, so it ignores the spatial and within-year "
-	"correlation of the residuals). Other reefs: impact regions Other and Eastern Indo-Pacific (global model in v2).")
+	"correlation of the residuals). Other reefs: impact regions Other and Eastern Indo-Pacific.")
 tex=r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{caption}

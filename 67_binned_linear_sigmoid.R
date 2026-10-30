@@ -2,14 +2,13 @@
 ### Shape of the DHW-bleaching relationship per impact region for the v2 baseline (53's sample: Coracle Population
 ### surveys + GBR transects/RHIS/aerial, targeted exclusions of 65, regions of 63), with 53's fixed effects
 ### (Site_ID + Date_Year + Ecoregion_Name^Date_Month), three models on the same surveys:
-###   binned: DHW bin dummies (as gbr_external 20: 1-DHW bins to 8, then 8-10, 10-12, >= 12 for global and GBR;
-###           0-1, 1-2, 2-4, 4-6, 6-8, >= 8 elsewhere; a bin with < 30 surveys merged into the bin below)
+###   binned: DHW bin dummies with the bins of gbr_external/figs/binned_models.png (user 2026-10-30; per region, after
+###           that script's merging of sparse bins)
 ###   linear: b DHW;  sigmoid: A / (1 + exp(-(DHW - x0) / s)), 0 <= A <= 100, s >= 0.1 (53's fit_sigmoid)
 ### Delta BIC = BIC(sigmoid) - BIC(linear) from the residual sums of squares with the same fixed effects
 ### (n log(RSS_sig / RSS_lin) + 2 log n; negative favours the sigmoid). Gaussian iid likelihood, so it ignores the
 ### spatial / within-year correlation of the residuals (as any BIC here; the effective n is smaller).
-### Panels: global, the six fitted regions, "Other reefs" (impact regions Other + Eastern Indo-Pacific, which use the
-### global model in v2) and, to judge the grouping, "Other + SW Pacific + Red Sea" pooled.
+### Panels: global, the six fitted regions and "Other reefs" (impact regions Other + Eastern Indo-Pacific).
 ### Curve bands: 95% of 2000 parameter draws from the full-fit covariance (Conley 200 km; GBR clustered by year; year
 ### clusters where the Conley matrix is not positive definite).
 ### Outputs: model_outputs/shape/{binned,fits,curves,dhw}.csv -> 68_plot_binned_linear_sigmoid.py
@@ -46,8 +45,7 @@ stopifnot(!any(is.na(base$region)))
 cat("v2 baseline:", nrow(base), "surveys\n")
 
 groups <- list(Global = NULL, Caribbean = "Caribbean", Coral_Triangle = "Coral_Triangle", East_Africa = "East_Africa",
-               GBR = "GBR", SW_Pacific = "SW_Pacific", Red_Sea = "Red_Sea", Other = c("Other", "Eastern_Indo_Pacific"),
-               Other_pooled = c("Other", "Eastern_Indo_Pacific", "SW_Pacific", "Red_Sea"))
+               GBR = "GBR", SW_Pacific = "SW_Pacific", Red_Sea = "Red_Sea", Other = c("Other", "Eastern_Indo_Pacific"))
 fe_rhs <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"
 
 vc <- function(m, group) {
@@ -80,18 +78,10 @@ fit_sigmoid <- function(d) {
   }
   best
 }
-edges_fine <- c(0:8, 10, 12, Inf)
-edges_coarse <- c(0, 1, 2, 4, 6, 8, Inf)
-make_bins <- function(dhw, edges) {
-  e <- edges
-  repeat {
-    b <- cut(dhw, e, right = FALSE, labels = paste0("bin", seq_len(length(e) - 1)))
-    k <- which(table(b) < 30)
-    k <- k[k > 1]
-    if (length(k) == 0) return(list(bin = b, edges = e))
-    e <- e[-(max(k))]
-  }
-}
+edges <- list(Global = c(0:8, 10, 12, Inf), GBR = c(0:8, 10, Inf), Caribbean = c(0, 1, 2, 4, 8, Inf),
+              Coral_Triangle = c(0, 1, 2, 4, 6, Inf), East_Africa = c(0, 2, 6, Inf), SW_Pacific = c(0, 1, 2, 6, Inf),
+              Red_Sea = c(0, 2, 6, Inf), Other = c(0, 1, 2, 4, 8, Inf))
+make_bins <- function(dhw, e) list(bin = cut(dhw, e, right = FALSE, labels = paste0("bin", seq_len(length(e) - 1))), edges = e)
 sig <- function(A, x0, s, x) A / (1 + exp(-(x - x0) / s))
 
 xg <- seq(0, 16, by = 0.1)
@@ -104,7 +94,7 @@ for (g in names(groups)) {
   d <- d[obs(ml), ]
   ml <- feols(as.formula(paste("Percent_Bleached ~ DHW", fe_rhs)), data = d, notes = FALSE)
   n <- nobs(ml)
-  Bn <- make_bins(d$DHW, if (g %in% c("Global", "GBR")) edges_fine else edges_coarse)
+  Bn <- make_bins(d$DHW, edges[[g]])
   d$DHW_bin <- Bn$bin
   ref <- levels(d$DHW_bin)[1]
   mb <- feols(as.formula(paste0("Percent_Bleached ~ i(DHW_bin, ref = \"", ref, "\")", fe_rhs)), data = d, notes = FALSE)
