@@ -22,7 +22,7 @@ apply_figstyle()
 #    impact region with a bleaching model, El Nino windows only (user 2026-10-30; all years: 54 regions); leave-one-year-out regional impact models of <spec>; lead 0 =
 #    observed DHW; dashed in g: climatological reference per region
 # h-j: as e-g for bleaching >= 40% (user 2026-10-30; 41/47/56 <spec> t40), regions whose fitted response reaches 40%
-#Filled markers: skill significantly better than random forecasts (year-shuffled; 59 for b, 58 for c-d, 56 for e-g;
+#Filled markers (default): skill significantly better than random forecasts (year-shuffled; 59 for b, 58 for c-d, 56 for e-g;
 #Jacox et al. 2022); SEDI also > 0. No intervals (leave-one-year-out point estimates). Y axes from no skill to perfect
 #(0-1; ROC 0.5-1).
 #Usage: python 60_plot_skill_overview_v2.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_overview.png
@@ -30,10 +30,12 @@ apply_figstyle()
 SPEC=sys.argv[1] if len(sys.argv)>1 and not sys.argv[1].startswith("sig=") and sys.argv[1]!="allyears" else "v2_mixed"
 #Bleaching significance (filled markers): "sig=obs" random-year exposure (72 staged, random_year_obs_significance.csv),
 #"sig=full" random exposure + random regional impact model (survey-weighted draws, random_year_full_significance.csv), "sig=full_uniform"
-#the same with uniform draws of the regional model (user 2026-10-30: main), default: year shuffle (56)
+#the same with uniform draws of the regional model (user 2026-10-30), "sig=clim" paired year-swap test against the flat
+#leave-one-year-out climatology (75 for bleaching, 76 for DHW c-d, dashed lines = that climatology; user 2026-11-01: main),
+#default: year shuffle (56)
 SIGNAME=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("sig=")),None)
 SIGFILE={"obs":"random_year_obs_significance.csv","full":"random_year_full_significance.csv",
-	"full_uniform":"random_year_full_uniform_significance.csv",None:"shuffle_significance.csv"}[SIGNAME]
+	"full_uniform":"random_year_full_uniform_significance.csv","clim":"skill_vs_clim.csv",None:"shuffle_significance.csv"}[SIGNAME]
 SIGSUF="" if SIGNAME is None else "_sig-" + SIGNAME
 #"allyears": regional bleaching panels (f-g, i-j) over all years instead of El Nino windows (user 2026-10-30) -> *_allyears
 ALLY="allyears" in sys.argv[1:]
@@ -51,7 +53,7 @@ AS=pd.read_csv(D + "anomcorr_shuffle_significance.csv")
 AS=AS[AS.stratum=="all"].set_index(["region","lead_month"])
 Rd=pd.read_csv(D + "dhw_roc.csv")
 Rd=Rd[Rd.threshold==4]
-DS=pd.read_csv(D + "dhw_shuffle_significance.csv")
+DS=pd.read_csv(D + ("dhw_vs_clim.csv" if SIGNAME=="clim" else "dhw_shuffle_significance.csv"))
 def bleach_inputs(o):
 	"""Bleaching scores of 41/47/56 in folder o: probabilistic ROC (Q), regional and pooled tuned-k scores, significance."""
 	Q=pd.read_csv(o + "probabilistic_bleaching.csv")
@@ -113,10 +115,13 @@ for ax,m,yl in [(axc,"sedi","SEDI (DHW ≥ 4)"),(axd,"roc","ROC area (DHW ≥ 4)
 		d=DS[(DS.stratum==k)&(DS.metric==m)].sort_values("lead")
 		sig=d.significant.values&((d.value>0).values if m=="sedi" else True)
 		line(ax,d.lead,d.value,sig,scol[k],slab[k])
-		if m=="roc":
-			c=Rd[(Rd.source=="clim")&(Rd.stratum==k)&(Rd.lead_month==1)]
-			if len(c):
-				ax.axhline(c.auc.iloc[0],color=scol[k],ls="--",lw=0.7)
+		if m=="roc" or SIGNAME=="clim":
+			if SIGNAME=="clim":
+				ax.axhline(d.clim.iloc[0],color=scol[k],ls="--",lw=0.7)
+			else:
+				c=Rd[(Rd.source=="clim")&(Rd.stratum==k)&(Rd.lead_month==1)]
+				if len(c):
+					ax.axhline(c.auc.iloc[0],color=scol[k],ls="--",lw=0.7)
 	ax.set_xticks(leads)
 	ax.set_xlabel("Forecast lead month")
 	ax.set_ylabel(yl)
@@ -137,6 +142,8 @@ def bleach_row(axes,o,thr):
 		d=AS_[(AS_.stratum==k)&(AS_.metric=="sedi")].set_index("lead").value.reindex(X)
 		sig=np.array([bool(SH.significant.get((k,l,"sedi_P2"),False)) and d.get(l,np.nan)>0 for l in X])
 		line(ax1,X,d.values,sig,scol[k],slab[k])
+		if SIGNAME=="clim":
+			ax1.axhline(SH.clim.get((k,1,"sedi_P2"),np.nan),color=scol[k],ls="--",lw=0.7)
 	xaxis(ax1,"SEDI (bleaching ≥ " + str(thr) + "%)")
 	ax1.legend(frameon=False,loc="lower left",fontsize=6)
 	for r in bleach_regions:
@@ -147,10 +154,12 @@ def bleach_row(axes,o,thr):
 		d=AR[(AR.group==k)&(AR.metric=="sedi")].set_index("lead").value.reindex(X)
 		sig=np.array([bool(SH.significant.get((k,l,"sedi_P2"),False)) and d.get(l,np.nan)>0 for l in X])
 		line(ax2,X,d.values,sig,c,rlab[r])
+		if SIGNAME=="clim":
+			ax2.axhline(SH.clim.get((k,1,"sedi_P2"),np.nan),color=c,ls="--",lw=0.7)
 		d=Q[(Q.stratum==k)&(Q.metric=="roc")].set_index("lead")
 		sig=np.array([bool(SH.significant.get((k,l,"roc"),False)) for l in X])
 		line(ax3,X,d.value.reindex(X).values,sig,c,rlab[r])
-		ax3.axhline(d.value.get(-1,np.nan),color=c,ls="--",lw=0.7)
+		ax3.axhline(SH.clim.get((k,1,"roc"),np.nan) if SIGNAME=="clim" else d.value.get(-1,np.nan),color=c,ls="--",lw=0.7)
 	xaxis(ax2,"SEDI (bleaching ≥ " + str(thr) + "%)" + ("" if ALLY else ", El Niño"))
 	xaxis(ax3,"ROC area (bleaching ≥ " + str(thr) + "%)" + ("" if ALLY else ", El Niño"))
 bleach_row((axe,axf,axg),OUT,10)

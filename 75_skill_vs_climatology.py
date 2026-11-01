@@ -20,7 +20,10 @@ from impact import Impact,threshold_arg
 #   predicted, over the SAME surveys (survey-matched, so changes in which sites are surveyed affect both); surveys
 #   averaged to site-seasons, within-site anomalies (sites surveyed in >= 2 seasons; minus the site's own mean, as the
 #   site fixed effects of the impact model), averaged per region-season (>= 10 surveys); per region and pooled over
-#   regions (region means removed) -> timing_anomcorr.csv, timing_series.csv
+#   regions (region means removed) -> timing_anomcorr.csv, timing_series.csv. Reference: zero correlation (the
+#   climatology carries no year-specific information; its LOYO version is even anti-correlated with the anomalies, since
+#   leaving out a hot year lowers that year's climatology, e.g. r = -0.58 in the Caribbean, so it is reported (column
+#   clim) but not used as the paired reference); null = predicted series permuted across seasons within each region
 # 3 site level within a season: ROC area over pairs of surveys in the same region-season only (where reefs bleach,
 #   given the year), strata as 1 -> within_season_roc.csv
 #Season: calendar year (northern hemisphere) or July-June labelled by its second year (southern hemisphere, so the
@@ -28,8 +31,7 @@ from impact import Impact,threshold_arg
 #Significance: paired year-swap permutation (as 73; DelSole & Tippett 2014): 1000 permutations each swap the forecast
 #and climatological values in a random half of the years (whole years together, shared by all strata and leads);
 #significant = forecast-minus-climatology difference (BSS: the BSS itself) above the 97.5th percentile of the permuted
-#differences. 95% intervals by resampling years (500). The climatology has (almost) no temporal signal, so test 2 is in
-#effect a test of the correlation against zero.
+#differences (test 2: see above). 95% intervals by resampling years (500).
 #Inputs: 47's survey_prob.parquet, 41's bleaching_agreement_k_regional.csv, data/bleach_validation/survey_dhw_allyears.npz
 #(71). Outputs in model_outputs/<spec>/[t<N>/], plus clim_loyo_survey.parquet (per-survey climatology).
 #Usage: python 75_skill_vs_climatology.py <spec> [t<N>]
@@ -254,6 +256,20 @@ if __name__=="__main__":
 			return np.average(a*b,weights=w)/np.sqrt(np.average(a*a,weights=w)*np.average(b*b,weights=w))
 		groups={r:(RS.region==r).values for r in RS.region.unique()}
 		groups["All"]=np.ones(len(RS),bool)
+		#Null: the predicted series permuted across seasons within each region (pooled: within every region separately)
+		prm=np.random.default_rng(15)
+		perms={}
+		for g,m in groups.items():
+			ix=np.flatnonzero(m)
+			rr=RS.region.values[m]
+			P_=[]
+			for b in range(NPERM):
+				p_=np.arange(len(ix))
+				for r in np.unique(rr):
+					k=np.flatnonzero(rr==r)
+					p_[k]=prm.permutation(k)
+				P_.append(p_)
+			perms[g]=P_
 		rows=[]
 		for g,m in groups.items():
 			#Pooled: region means removed (within-region temporal correlation)
@@ -266,8 +282,7 @@ if __name__=="__main__":
 				rf,rc=wcorr(f,o,one),wcorr(c,o,one)
 				nd=np.empty(NPERM)
 				for b in range(NPERM):
-					sw=sflips[b][si[m]]
-					nd[b]=wcorr(np.where(sw,c,f),o,one)-wcorr(np.where(sw,f,c),o,one)
+					nd[b]=wcorr(f[perms[g][b]],o,one)
 				bf,bc=[],[]
 				for b in range(NBOOT):
 					w=sboots[b][si[m]].astype(float)
@@ -277,10 +292,10 @@ if __name__=="__main__":
 					bc.append(wcorr(c,o,w))
 				bf,bc=np.array(bf),np.array(bc)
 				q=np.quantile(nd,0.975)
-				rows.append(dict(region=g,lead=l,metric="anom_corr",value=rf,clim=rc,diff=rf-rc,lo=np.nanquantile(bf,0.025),
+				rows.append(dict(region=g,lead=l,metric="anom_corr",value=rf,clim=rc,diff=rf,lo=np.nanquantile(bf,0.025),
 					hi=np.nanquantile(bf,0.975),diff_lo=np.nanquantile(bf-bc,0.025),diff_hi=np.nanquantile(bf-bc,0.975),
 					n_seasons=int(m.sum()),n_years=len(np.unique(RS.season[m])),null_median=np.median(nd),null_p975=q,
-					p_value=(np.sum(nd>=rf-rc)+1)/(NPERM+1),significant=bool(rf-rc>q)))
+					p_value=(np.sum(nd>=rf)+1)/(NPERM+1),significant=bool(rf>q)))
 		T=pd.DataFrame(rows)
 		T.to_csv(OUT + "timing_anomcorr.csv",index=False)
 		print("Timing: region-season anomaly correlation of % bleached (value, clim, significant)")
