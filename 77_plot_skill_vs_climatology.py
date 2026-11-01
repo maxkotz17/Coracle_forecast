@@ -14,7 +14,7 @@ apply_figstyle()
 # g timing: anomaly correlation of region-season mean % bleached, observed vs predicted on the same surveys
 #   (within-site anomalies), per impact region and pooled over regions (75)
 # h, i site level within a season: ROC area over pairs of surveys in the same region-season, all / El Nino / non-El
-#   Nino (h) and per region (i)
+#   Nino (h) and per region (i; no significance markers: too few independent seasons per region)
 #Filled markers: forecast significantly better than the climatology (paired year-swap permutation, 97.5th percentile);
 #dashed: climatology (BSS: 0 by definition; timing: the climatology's own anomaly correlation, ~0).
 #Usage: python 77_plot_skill_vs_climatology.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_vs_climatology.png
@@ -32,12 +32,12 @@ X=np.arange(0,8)
 def line(ax,x,v,sig,c,lab,lw=1.2,zorder=2):
 	ax.plot(x,v,color=c,lw=lw,label=lab,zorder=zorder)
 	ax.scatter(x,v,s=9,color=c,facecolors=np.where(sig,c,"white"),linewidths=0.8,zorder=zorder+1)
-def panel(ax,T,key,groups,metric=None,obs=True,clim=True):
+def panel(ax,T,key,groups,metric=None,obs=True,clim=True,test=True):
 	"""Forecast (and lead 0) per group with significance; climatology dashed (its lead-1 value: the same surveys)."""
 	for g in groups:
 		d=T[(T[key]==g)&((T.metric==metric) if metric else True)].set_index("lead").reindex(X if obs else leads)
 		c=scol.get(g,rcol.get(g,"k"))
-		sig=d.significant.fillna(False).values.astype(bool)
+		sig=d.significant.fillna(False).values.astype(bool) if test else np.ones(len(d),bool)
 		if metric and metric.startswith("sedi"):
 			sig&=(d.value>0).values
 		line(ax,d.index,d.value.values,sig,c,slab.get(g,rlab.get(g,g)),lw=1.8 if g in ["All","Global"] and key=="region" else 1.2)
@@ -71,7 +71,9 @@ axs[2,0].set_ylabel("Anomaly correlation (region-season % bleached)")
 axs[2,0].set_ylim(-0.75,1.02)
 panel(axs[2,1],WW,"stratum",S3)
 axs[2,1].set_ylabel("ROC area within region-seasons")
-panel(axs[2,2],WW,"stratum",[r for r in bleach_regions if (WW.stratum==r).any()])
+#No significance per region (user 2026-11-01): two or three seasons hold most of a region's pairs (GBR 2016: 36%,
+#WIO 2016: 52%), so the swap test cannot be calibrated; all markers filled, caption explains
+panel(axs[2,2],WW,"stratum",[r for r in bleach_regions if (WW.stratum==r).any()],test=False)
 axs[2,2].set_ylabel("ROC area within region-seasons")
 for ax in [axs[0,0],axs[1,0],axs[2,1],axs[2,2]]:
 	ax.axhline(0.5,color="0.6",lw=0.5)
