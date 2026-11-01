@@ -23,7 +23,7 @@ from skillplots import yesno_metrics
 #both outcomes). Strata all / El Nino / non-El Nino and each region (all months); max_year_share = largest share of a
 #single year in the events (calibration check of the per-region tests).
 #Inputs: 57's cell counts (OUT_DIR/skill/cell_counts/), 22's observed DHW. Output: OUT_DIR/skill/dhw_vs_clim.csv
-#(copy to data/skill/). HPC: 4 CPUs (memory), ~10 min.
+#(copy to data/skill/), skill/dhw_within_site_sedi.csv. HPC: 4 CPUs (memory), ~40 min.
 NPERM=1000
 QQ=0.95     #one-sided test at 5% (user 2026-11-01; was the 97.5th percentile)
 NBOOT=500
@@ -176,3 +176,53 @@ R=pd.DataFrame(rows)
 R.to_csv(OUT_DIR + "skill/dhw_vs_clim.csv",index=False)
 pd.set_option("display.width",250)
 print(R.pivot_table(index=["metric","stratum"],columns="lead",values=["value","clim","significant","max_year_share"]).round(3).to_string())
+
+#### Timing at individual cells: SEDI within cell x calendar month over years (user 2026-11-01) ####
+#Complete years of each lead (all 12 target months forecast); cell-months with observations in all of them and both
+#outcomes. In every cell-month the observed number of years with DHW >= 4 is called yes from the top of the member
+#count (ties share the remaining calls): only WHICH years is scored; contingency pooled over cell-months, per region and
+#pooled. No climatological reference (within a cell-month the LOYO climatology varies only by the left-out year):
+#test against zero, null = one random permutation of the years per region applied to all its cells' forecasts (all
+#months together), pooled: independent per region (as 75). 200 permutations (cost). -> skill/dhw_within_site_sedi.csv
+NPERM_S=200
+prs=np.random.default_rng(17)
+srows=[]
+for l in range(7):
+	yok=[yi for yi in range(Ny) if all((C[l,yi,m]!=255).any() for m in range(12))]
+	f=C[l][yok].reshape(len(yok),-1)
+	o=ob[yok].reshape(len(yok),-1)
+	gm=np.flatnonzero((o>=0).all(0)&(f!=255).all(0)&(o==1).any(0)&(o==0).any(0))
+	f,o=f[:,gm],o[:,gm].astype(np.int64)
+	G_=len(gm)
+	greg=rcode[gm%nc]
+	Yv=len(yok)
+	base=np.arange(G_,dtype=np.int64)[None]*52
+	npos=o.sum(0)
+	def region_counts(fx):
+		"""Hits and false alarms per region of the within-cell-month rule for member counts fx (years, groups)."""
+		h=np.bincount((base+fx.astype(np.int64)*2+o).ravel(),minlength=G_*52).reshape(G_,26,2).astype(np.float32)
+		tot=h.sum(-1)
+		above=rcum(tot,-1)-tot
+		w=np.clip((npos[:,None]-above)/np.maximum(tot,1),0,1)
+		return np.stack([np.bincount(greg,weights=(w*h[...,1]).sum(-1),minlength=R_),np.bincount(greg,weights=(w*h[...,0]).sum(-1),minlength=R_)],1)
+	obs_c=region_counts(f)
+	NPr=np.bincount(greg,weights=npos,minlength=R_)
+	NNr=np.bincount(greg,weights=Yv-npos,minlength=R_)
+	null=np.empty((NPERM_S,R_,2))
+	for b in range(NPERM_S):
+		Pm=np.stack([prs.permutation(Yv) for r in range(R_)],1)       #(years, regions)
+		null[b]=region_counts(np.take_along_axis(f,Pm[:,greg],0))
+	for s,rm in [("All",rnames!="none")]+[(r,rnames==r) for r in rnames if r!="none"]:
+		if NPr[rm].sum()==0:
+			continue
+		v=float(sedi_c(*obs_c[rm].sum(0),NPr[rm].sum(),NNr[rm].sum()))
+		nd=sedi_c(null[:,rm,0].sum(1),null[:,rm,1].sum(1),NPr[rm].sum(),NNr[rm].sum())
+		ev_year=((o==1)&rm[greg][None]).sum(1)
+		q=np.nanquantile(nd,QQ)
+		srows.append(dict(region=s,lead=l+1,metric="sedi_within_site",value=v,null_median=np.nanmedian(nd),null_q=q,
+			p_value=(np.sum(nd>=v)+1)/(np.isfinite(nd).sum()+1),significant=bool(v>q),n_groups=int(rm[greg].sum()),
+			n_years=Yv,max_year_share=ev_year.max()/ev_year.sum()))
+	print("within-site lead",l+1,flush=True)
+SR=pd.DataFrame(srows)
+SR.to_csv(OUT_DIR + "skill/dhw_within_site_sedi.csv",index=False)
+print(SR.pivot_table(index="region",columns="lead",values=["value","significant","max_year_share"]).round(3).to_string())

@@ -28,6 +28,7 @@ from impact import Impact,threshold_arg
 #   given the year), and SEDI when the observed number of bleached surveys of each region-season is called yes from the
 #   top of the score (frequency bias 1 within every region-season, so only WHICH reefs bleach is scored; contingency
 #   pooled over region-seasons with both outcomes), strata as 1 -> within_season_roc.csv (metric column)
+# 4 timing at individual sites: SEDI within sites over seasons, against zero -> within_site_sedi.csv (details at the code)
 #Season: calendar year (northern hemisphere) or July-June labelled by its second year (southern hemisphere, so the
 #austral summer peak falls in one season); the season year is the unit for the timing and within-season tests.
 #Significance: paired year-swap permutation (as 73; DelSole & Tippett 2014): 1000 permutations each swap the forecast
@@ -340,3 +341,61 @@ if __name__=="__main__":
 		print("Timing: region-season anomaly correlation of % bleached (value, clim, significant)")
 		print(T[T.lead.isin([0,1,3,5,7])].pivot_table(index="region",columns="lead",values=["value","clim","significant"]).round(3).to_string())
 		print(T[T.lead==1][["region","n_seasons","n_years"]].to_string(index=False))
+
+	#### 4: timing at individual sites, SEDI within sites (user 2026-11-01) ####
+	#Site-season mean % bleached (sites with >= 2 seasons and both outcomes); in every site the observed number of
+	#bleached seasons (mean >= threshold) is called yes from the top of the predicted mean bleaching (ties share the
+	#remaining calls), so only WHICH seasons is scored; contingency pooled over sites, per region and pooled. No
+	#climatological reference (within a site it only reflects the survey months; user 2026-11-01): test against zero,
+	#null = one random reordering of the seasons per region applied to the forecasts of all its sites (the order of each
+	#site's seasons follows the region's permuted order), pooled: independent per region. drop1_min/max: range of the
+	#score with one season left out (robustness).
+	Dw=pd.DataFrame({"region":reg,"season":season,"site":site,"obs":S.Percent_Bleached.values,**{"s_" + str(l):P["s_" + str(l)].values for l in L}})
+	SW=Dw.groupby(["region","site","season"]).mean().reset_index().sort_values(["site","season"])
+	SW["y"]=SW.obs>=THR
+	def mixed_sites(D_):
+		g_=D_.groupby("site").y
+		return D_[(D_.groupby("site").season.transform("nunique")>=2)&g_.transform("any")&~g_.transform("all")]
+	SW=mixed_sites(SW).reset_index(drop=True)
+	def site_sedi(D_,f_):
+		"""Pooled within-site SEDI of scores f_ (aligned with D_, rows sorted by site)."""
+		g_=pd.factorize(D_.site)[0]
+		yy=D_.y.values
+		key=g_*1000.0+(100-f_)
+		ng=np.bincount(g_)
+		start=np.cumsum(ng)-ng
+		above=rankdata(key,method="min")-1-start[g_]
+		tied=rankdata(key,method="max")-rankdata(key,method="min")+1
+		w=np.clip((np.bincount(g_,weights=yy)[g_]-above)/tied,0,1)
+		h,fa=(w*yy).sum(),(w*~yy).sum()
+		return float(yesno_metrics(h,yy.sum()-h,fa,(~yy).sum()-fa)["sedi"])
+	#Permuted scores: per permutation a random key per (region, season); each site's forecasts are reassigned in the
+	#order of the keys of its seasons
+	gs_=pd.factorize(SW.site)[0]
+	ng_=np.bincount(gs_)
+	st_=(np.cumsum(ng_)-ng_)[gs_]
+	rs_codes=pd.factorize(SW.region.astype(str)+"_"+SW.season.astype(str))[0]
+	prm=np.random.default_rng(16)
+	perm_idx=[]
+	for b in range(NPERM):
+		k_=prm.random(rs_codes.max()+1)[rs_codes]
+		perm_idx.append(st_+(rankdata(gs_*10.0+k_,method="ordinal")-1-st_))
+	rows=[]
+	for g in ["All"]+[r for r in bleach_regions if (SW.region==r).any()]:
+		m=np.ones(len(SW),bool) if g=="All" else (SW.region==g).values
+		D_=SW[m]
+		ev=D_[D_.y].groupby("season").size()
+		for l in L:
+			fv=SW["s_" + str(l)].values
+			v=site_sedi(D_,fv[m])
+			nd=np.array([site_sedi(D_,fv[p_][m]) for p_ in perm_idx])
+			d1=[site_sedi(mixed_sites(D_[D_.season!=x]),mixed_sites(D_[D_.season!=x])["s_" + str(l)].values) for x in ev.index]
+			q=np.nanquantile(nd,QQ)
+			rows.append(dict(region=g,lead=l,metric="sedi_within_site",value=v,null_median=np.nanmedian(nd),null_q=q,
+				p_value=(np.sum(nd>=v)+1)/(np.isfinite(nd).sum()+1),significant=bool(v>q),drop1_min=np.nanmin(d1),
+				drop1_max=np.nanmax(d1),n_sites=D_.site.nunique(),n_site_seasons=len(D_),n_events=int(D_.y.sum()),
+				n_event_seasons=len(ev),max_season_share=ev.max()/ev.sum()))
+	T=pd.DataFrame(rows)
+	T.to_csv(OUT + "within_site_sedi.csv",index=False)
+	print("SEDI within sites (value, significant vs zero, drop-one-season minimum)")
+	print(T[T.lead.isin([0,1,3,5,7])].pivot_table(index="region",columns="lead",values=["value","significant","drop1_min"]).round(3).to_string())
