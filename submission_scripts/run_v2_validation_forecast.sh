@@ -4,7 +4,8 @@
 # (per init) must have been submitted; 19 is submitted here after 41. Waits for the HPC jobs by name, copies outputs, runs:
 #  validation (LOYO impact models of 53, k tuned per impact region and lead in 41): 31 loyo -> 41 -> 47 -> 56 -> 72 staged
 #    (random-year observed DHW with the true model = exposure; with a random regional model, survey-weighted and uniform =
-#    full system) -> 73, for bleaching >= 10% and >= 40%; figures 60 and 54 with sig=obs and sig=full_uniform
+#    full system) -> 73, for bleaching >= 10% and >= 40%; 75 (skill vs the LOYO climatology);
+#    figures 60, 77, and 54 with sig=obs and sig=full_uniform
 #  forecast: 09, 12, 21, 35, 62 per init, GIFs 52 and 62
 # Usage: nohup bash submission_scripts/run_v2_validation_forecast.sh > logs_v2/driver.log 2>&1 &
 cd ~/Documents/projects/Coracle_forecast
@@ -40,10 +41,12 @@ for t in "" t40; do
 	run $PY 56_shuffle_significance.py $SPEC $t
 	run $PY 72_random_year_significance.py $SPEC $t staged
 	run $PY 73_climatology_permutation.py $SPEC $t
+	run $PY 75_skill_vs_climatology.py $SPEC $t
 done
+#Figure 1 and 77: tests against the LOYO climatology (75 here, 76 on the HPC -> data/skill/dhw_vs_clim.csv)
+run $PY 60_plot_skill_overview_v2.py $SPEC
+run $PY 77_plot_skill_vs_climatology.py $SPEC
 for sg in obs full_uniform; do
-	run $PY 60_plot_skill_overview_v2.py $SPEC sig=$sg
-	run $PY 60_plot_skill_overview_v2.py $SPEC sig=$sg allyears
 	for t in "" t40; do
 		run $PY 54_plot_bleaching_products.py $SPEC $t sig=$sg
 		run $PY 54_plot_bleaching_products.py $SPEC regions $t sig=$sg
