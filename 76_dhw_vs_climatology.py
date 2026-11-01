@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 from coracle_utils import *
+from skillplots import yesno_metrics
 
 #DHW >= 4 forecast skill against the climatological reference (user 2026-11-01; replaces the year shuffle of 58 as the
 #main significance test, as 75 for bleaching). Climatology = flat leave-one-year-out frequency of observed DHW >= 4 per
@@ -15,8 +16,14 @@ from coracle_utils import *
 #in a random half of the target years (all months and cells of a year together); significant = forecast-minus-climatology
 #difference (BSS: the BSS) above the 95th percentile of the permuted differences. 95% intervals by resampling years.
 #Probabilities are binned to 1/1000 (forecast k/25 exact) so that both share one histogram axis.
+#Added (user 2026-11-01, Figure 1 b, d): sedi_k = SEDI of the tuned rule (p >= k, k tuned per region and lead to
+#frequency bias 1 on the other years, as 41 for bleaching; climatology k tuned the same way); sedi_within = SEDI within
+#region-months (in every region x target month the observed number of cells with DHW >= 4 is called yes from the top of
+#the probability, ties sharing the remaining calls: only WHICH cells is scored; contingency pooled over region-months with
+#both outcomes). Strata all / El Nino / non-El Nino and each region (all months); max_year_share = largest share of a
+#single year in the events (calibration check of the per-region tests).
 #Inputs: 57's cell counts (OUT_DIR/skill/cell_counts/), 22's observed DHW. Output: OUT_DIR/skill/dhw_vs_clim.csv
-#(copy to data/skill/). HPC: 4 CPUs (memory), ~20 min.
+#(copy to data/skill/). HPC: 4 CPUs (memory), ~10 min.
 NPERM=1000
 QQ=0.95     #one-sided test at 5% (user 2026-11-01; was the 97.5th percentile)
 NBOOT=500
@@ -24,6 +31,9 @@ NB=1001
 rng=np.random.default_rng(14)
 O=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".nc")[["obs"]] for p in range(1,9)],dim="coord_id")
 ids=O.coord_id.values
+PM=pd.read_csv("data/pixel_map.csv",usecols=["coord_id","region"]).drop_duplicates("coord_id").set_index("coord_id").region
+rnames,rcode=np.unique(PM.reindex(ids).fillna("none").values,return_inverse=True)
+R_=len(rnames)
 months=pd.DatetimeIndex(O.month.values).to_period("M")
 years=np.arange(1985,HINDCAST_END.year+1)
 Ny,nc=len(years),len(ids)
@@ -55,22 +65,49 @@ eln=np.array([[any(pd.Period(a,"M")<=t<=pd.Period(b,"M") for a,b in windows) for
 strata={"All":np.ones((Ny,12),bool),"El Nino":eln,"non-El Nino":~eln}
 
 #Histograms (year, stratum, probability bin x observed) for forecast and climatology on the same valid cell-months
-mkey=np.arange(12,dtype=np.int64).reshape(12,1)*NB*2
+mkey=(np.arange(12,dtype=np.int64).reshape(12,1)*R_+rcode[None].astype(np.int64))*NB*2
 def year_hist(key,valid,obs):
-	h=np.bincount((mkey+key.astype(np.int64)*2+obs)[valid],minlength=12*NB*2).reshape(12,NB,2)
+	h=np.bincount((mkey+key.astype(np.int64)*2+obs)[valid],minlength=12*R_*NB*2).reshape(12,R_,NB,2)
 	return h
-HF,HC={},{}
+def rcum(h,ax=-2):
+	"""Reverse cumulative sum over the probability bins (count at or above each bin)."""
+	return np.flip(np.cumsum(np.flip(h,ax),ax),ax)
+def tuned_counts(h):
+	"""h (year, month, region, bin, obs) -> hits and false alarms per (year, month, region) of p >= k, k tuned per region
+	on the other years to frequency bias 1."""
+	T=h.sum(1)
+	tr=T.sum(0)[None]-T
+	yes=rcum(tr.sum(-1,keepdims=True))[...,0]
+	bias=yes/np.maximum(tr[...,1].sum(-1,keepdims=True),1)
+	b=np.argmin(np.abs(bias-1),-1)                       #(year, region)
+	cs=rcum(h)
+	ix=np.broadcast_to(b[:,None,:,None,None],h.shape[:3]+(1,2))
+	return np.take_along_axis(cs,ix,3)[...,0,:]
+def within_counts(h):
+	"""h (year, month, region, bin, obs) -> hits and false alarms per (year, month, region) when the observed number of
+	events is called yes from the top of p (ties share the remaining calls)."""
+	tot=h.sum(-1)
+	above=rcum(tot,-1)-tot
+	npos=h[...,1].sum(-1,keepdims=True)
+	with np.errstate(divide="ignore",invalid="ignore"):
+		w=np.where(tot>0,np.clip((npos-above)/tot,0,1),0)
+	return (w[...,None]*h).sum(-2)
+HF,HC,CNT={},{},{}
 for l in range(7):
-	hf=np.zeros((Ny,12,NB,2),np.int64)
-	hc=np.zeros((Ny,12,NB,2),np.int64)
+	hf=np.zeros((Ny,12,R_,NB,2),np.int64)
+	hc=np.zeros((Ny,12,R_,NB,2),np.int64)
 	for yi in range(Ny):
 		c=C[l,yi]
 		valid=(c!=255)&(ob[yi]>=0)&(ckey[yi]>=0)
 		hf[yi]=year_hist(c.astype(np.int64)*40,valid,ob[yi])
 		hc[yi]=year_hist(ckey[yi],valid,ob[yi])
 	for s,m in strata.items():
-		HF[(l,s)]=np.einsum("ym,ymbo->ybo",m.astype(np.int64),hf)
-		HC[(l,s)]=np.einsum("ym,ymbo->ybo",m.astype(np.int64),hc)
+		HF[(l,s)]=np.einsum("ym,ymrbo->ybo",m.astype(np.int64),hf)
+		HC[(l,s)]=np.einsum("ym,ymrbo->ybo",m.astype(np.int64),hc)
+	PN=hf.sum(-2).astype(float)                               #(year, month, region, obs): events and non-events
+	#counts (hits, false alarms): the obs axis is (non-event, event), so reversed
+	CNT[l]=dict(sedi_k=(tuned_counts(hf)[...,::-1],tuned_counts(hc)[...,::-1],PN,np.ones(PN.shape[:3],bool)),
+		sedi_within=(within_counts(hf)[...,::-1],within_counts(hc)[...,::-1],PN,(PN[...,0]>0)&(PN[...,1]>0)))
 	print("lead",l+1,"histograms",flush=True)
 pb=np.arange(NB)/1000
 def scores(h):
@@ -109,7 +146,33 @@ for (l,s),hf in HF.items():
 			clim_lo=np.nanquantile(bc[base],0.025) if k!="bss" else 0.0,clim_hi=np.nanquantile(bc[base],0.975) if k!="bss" else 0.0,
 			null_median=np.nanmedian(null[k]),null_q=q,p_value=(np.sum(null[k]>=v)+1)/(np.isfinite(null[k]).sum()+1),
 			significant=bool(v>q)))
+def sedi_c(h,fa,npos,nneg):
+	return yesno_metrics(h,npos-h,fa,nneg-fa)["sedi"]
+cstrata={**{s:(m,np.ones(R_,bool)) for s,m in strata.items()},**{r:(np.ones((Ny,12),bool),rnames==r) for r in rnames if r!="none"}}
+for l in range(7):
+	for metric,(cf,cc,PN,mix) in CNT[l].items():
+		for s,(m,rm) in cstrata.items():
+			w=(m[:,:,None]&rm[None,None,:]&mix).astype(float)          #(year, month, region)
+			yf=np.einsum("ymr,ymro->yo",w,cf)                         #per year: hits, false alarms
+			yc=np.einsum("ymr,ymro->yo",w,cc)
+			yn=np.einsum("ymr,ymro->yo",w,PN)                         #per year: non-events, events
+			if yn[:,1].sum()==0 or yn[:,0].sum()==0:
+				continue
+			tot=lambda a:tuple(a.sum(0))
+			vf,vc=sedi_c(*tot(yf),yn[:,1].sum(),yn[:,0].sum()),sedi_c(*tot(yc),yn[:,1].sum(),yn[:,0].sum())
+			F_=flips.astype(float)
+			af,ac=yf.sum(0)[None]+F_@(yc-yf),yc.sum(0)[None]+F_@(yf-yc)
+			null=sedi_c(af[:,0],af[:,1],yn[:,1].sum(),yn[:,0].sum())-sedi_c(ac[:,0],ac[:,1],yn[:,1].sum(),yn[:,0].sum())
+			B=boots
+			bf=sedi_c(*(B@yf).T,B@yn[:,1],B@yn[:,0])
+			bc=sedi_c(*(B@yc).T,B@yn[:,1],B@yn[:,0])
+			q=np.nanquantile(null,QQ)
+			rows.append(dict(stratum=s,lead=l+1,metric=metric,value=vf,clim=vc,diff=vf-vc,diff_lo=np.nanquantile(bf-bc,0.025),
+				diff_hi=np.nanquantile(bf-bc,0.975),lo=np.nanquantile(bf,0.025),hi=np.nanquantile(bf,0.975),
+				clim_lo=np.nanquantile(bc,0.025),clim_hi=np.nanquantile(bc,0.975),null_median=np.nanmedian(null),null_q=q,
+				p_value=(np.sum(null>=vf-vc)+1)/(np.isfinite(null).sum()+1),significant=bool(vf-vc>q),
+				max_year_share=yn[:,1].max()/yn[:,1].sum()))
 R=pd.DataFrame(rows)
 R.to_csv(OUT_DIR + "skill/dhw_vs_clim.csv",index=False)
 pd.set_option("display.width",250)
-print(R.pivot_table(index=["metric","stratum"],columns="lead",values=["value","clim","significant"]).round(3).to_string())
+print(R.pivot_table(index=["metric","stratum"],columns="lead",values=["value","clim","significant","max_year_share"]).round(3).to_string())
