@@ -1,3 +1,4 @@
+import sys
 import glob
 import numpy as np
 import pandas as pd
@@ -21,7 +22,9 @@ from skillplots import yesno_metrics
 #region-months (in every region x target month the observed number of cells with DHW >= 4 is called yes from the top of
 #the probability, ties sharing the remaining calls: only WHICH cells is scored; contingency pooled over region-months with
 #both outcomes). Strata all / El Nino / non-El Nino and each region (all months); max_year_share = largest share of a
-#single year in the events (calibration check of the per-region tests).
+#single year in the events (calibration check of the per-region tests). Hit rate, false alarm rate / ratio and frequency
+#bias of both rules (metric_P1: 50%, _P2: tuned k; forecast and climatology, no test) for the SI figure 78.
+#Usage: python 76_dhw_vs_climatology.py [nosite] (nosite: skip the within-cell timing test, ~30 min)
 #Inputs: 57's cell counts (OUT_DIR/skill/cell_counts/), 22's observed DHW. Output: OUT_DIR/skill/dhw_vs_clim.csv
 #(copy to data/skill/), skill/dhw_within_site_sedi.csv. HPC: 4 CPUs (memory), ~40 min.
 NPERM=1000
@@ -125,6 +128,7 @@ def compare(f,c):
 	return dict(roc=f["roc"]-c["roc"],bss=1-f["brier"]/c["brier"],sedi=f["sedi"]-c["sedi"])
 flips=rng.random((NPERM,Ny))<0.5
 boots=np.stack([np.bincount(rng.integers(0,Ny,Ny),minlength=Ny) for i in range(NBOOT)]).astype(float)
+EXTRA=["hit_rate","false_alarm_rate","false_alarm_ratio","freq_bias"]     #reported without test (SI figure 78): _P1 = 50% rule, _P2 = tuned k
 rows=[]
 for (l,s),hf in HF.items():
 	hc=HC[(l,s)]
@@ -146,6 +150,12 @@ for (l,s),hf in HF.items():
 			clim_lo=np.nanquantile(bc[base],0.025) if k!="bss" else 0.0,clim_hi=np.nanquantile(bc[base],0.975) if k!="bss" else 0.0,
 			null_median=np.nanmedian(null[k]),null_q=q,p_value=(np.sum(null[k]>=v)+1)/(np.isfinite(null[k]).sum()+1),
 			significant=bool(v>q)))
+	#50% rule: hit rate, false alarm rate / ratio, frequency bias of forecast and climatology (no test; SI figure 78)
+	yes=pb>=0.5
+	ct=lambda h_:yesno_metrics(h_[yes,1].sum(),h_[~yes,1].sum(),h_[yes,0].sum(),h_[~yes,0].sum())
+	ef,ec=ct(hf.sum(0)),ct(hc.sum(0))
+	for k in EXTRA:
+		rows.append(dict(stratum=s,lead=l+1,metric=k + "_P1",value=float(ef[k]),clim=float(ec[k])))
 def sedi_c(h,fa,npos,nneg):
 	return yesno_metrics(h,npos-h,fa,nneg-fa)["sedi"]
 cstrata={**{s:(m,np.ones(R_,bool)) for s,m in strata.items()},**{r:(np.ones((Ny,12),bool),rnames==r) for r in rnames if r!="none"}}
@@ -172,6 +182,11 @@ for l in range(7):
 				clim_lo=np.nanquantile(bc,0.025),clim_hi=np.nanquantile(bc,0.975),null_median=np.nanmedian(null),null_q=q,
 				p_value=(np.sum(null>=vf-vc)+1)/(np.isfinite(null).sum()+1),significant=bool(vf-vc>q),
 				max_year_share=yn[:,1].max()/yn[:,1].sum()))
+			if metric=="sedi_k":
+				ef=yesno_metrics(yf[:,0].sum(),yn[:,1].sum()-yf[:,0].sum(),yf[:,1].sum(),yn[:,0].sum()-yf[:,1].sum())
+				ec=yesno_metrics(yc[:,0].sum(),yn[:,1].sum()-yc[:,0].sum(),yc[:,1].sum(),yn[:,0].sum()-yc[:,1].sum())
+				for k in EXTRA:
+					rows.append(dict(stratum=s,lead=l+1,metric=k + "_P2",value=float(ef[k]),clim=float(ec[k])))
 R=pd.DataFrame(rows)
 R.to_csv(OUT_DIR + "skill/dhw_vs_clim.csv",index=False)
 pd.set_option("display.width",250)
@@ -187,7 +202,7 @@ print(R.pivot_table(index=["metric","stratum"],columns="lead",values=["value","c
 NPERM_S=200
 prs=np.random.default_rng(17)
 srows=[]
-for l in range(7):
+for l in ([] if "nosite" in sys.argv[1:] else range(7)):
 	yok=[yi for yi in range(Ny) if all((C[l,yi,m]!=255).any() for m in range(12))]
 	f=C[l][yok].reshape(len(yok),-1)
 	o=ob[yok].reshape(len(yok),-1)
@@ -224,5 +239,6 @@ for l in range(7):
 			n_years=Yv,max_year_share=ev_year.max()/ev_year.sum()))
 	print("within-site lead",l+1,flush=True)
 SR=pd.DataFrame(srows)
-SR.to_csv(OUT_DIR + "skill/dhw_within_site_sedi.csv",index=False)
-print(SR.pivot_table(index="region",columns="lead",values=["value","significant","max_year_share"]).round(3).to_string())
+if len(SR):
+	SR.to_csv(OUT_DIR + "skill/dhw_within_site_sedi.csv",index=False)
+	print(SR.pivot_table(index="region",columns="lead",values=["value","significant","max_year_share"]).round(3).to_string())

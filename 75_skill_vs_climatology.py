@@ -15,7 +15,8 @@ from impact import Impact,threshold_arg
 #Three tests, each forecast (leads 1-7) and observed DHW (lead 0) against the climatology:
 # 1 pooled: ROC area (continuous score), Brier skill score (p vs p_clim) and SEDI of the 50% rule (P1) and of the
 #   regionally tuned k (P2; forecast: 41's LOYO k; climatology: k tuned the same way on p_clim), strata all / El Nino /
-#   non-El Nino / impact region / region x El Nino -> skill_vs_clim.csv
+#   non-El Nino / impact region / region x El Nino -> skill_vs_clim.csv; also hit rate, false alarm rate / ratio and
+#   frequency bias of both rules (metric_P1 / _P2, forecast and climatology, no test; SI figure 78)
 # 2 timing (default threshold only; threshold-free): anomaly correlation of region-season mean % bleached, observed vs
 #   predicted, over the SAME surveys (survey-matched, so changes in which sites are surveyed affect both); surveys
 #   averaged to site-seasons, within-site anomalies (sites surveyed in >= 2 seasons; minus the site's own mean, as the
@@ -115,8 +116,11 @@ def auc(score,yy):
 	r=rankdata(score)
 	npos=yy.sum()
 	return (r[yy].sum()-npos*(npos+1)/2)/(npos*(len(yy)-npos))
+EXTRA=["hit_rate","false_alarm_rate","false_alarm_ratio","freq_bias"]     #reported without test (SI figure 78)
+def yesno(yes,yy,w):
+	return {k:float(v) for k,v in yesno_metrics((w*(yes&yy)).sum(),(w*(~yes&yy)).sum(),(w*(yes&~yy)).sum(),(w*(~yes&~yy)).sum()).items()}
 def sedi(yes,yy,w):
-	return float(yesno_metrics((w*(yes&yy)).sum(),(w*(~yes&yy)).sum(),(w*(yes&~yy)).sum(),(w*(~yes&~yy)).sum())["sedi"])
+	return yesno(yes,yy,w)["sedi"]
 def pooled(m,s,p,y1,y2,w=None):
 	"""ROC, Brier, SEDI P1/P2 of one score set on stratum m (w: survey weights = year multiplicities)."""
 	yy=y[m]
@@ -125,7 +129,9 @@ def pooled(m,s,p,y1,y2,w=None):
 	else:
 		idx=np.repeat(np.arange(m.sum()),w.astype(int))
 		roc=auc(s[m][idx],yy[idx])
-	return dict(roc=roc,brier=(w*(yy-p[m])**2).sum()/w.sum(),sedi_P1=sedi(y1[m],yy,w),sedi_P2=sedi(y2[m],yy,w))
+	r1,r2=yesno(y1[m],yy,w),yesno(y2[m],yy,w)
+	return dict(roc=roc,brier=(w*(yy-p[m])**2).sum()/w.sum(),sedi_P1=r1["sedi"],sedi_P2=r2["sedi"],
+		**{k + "_P1":r1[k] for k in EXTRA},**{k + "_P2":r2[k] for k in EXTRA})
 def compare(f,c):
 	return dict(roc=f["roc"]-c["roc"],bss=1-f["brier"]/c["brier"],sedi_P1=f["sedi_P1"]-c["sedi_P1"],sedi_P2=f["sedi_P2"]-c["sedi_P2"])
 
@@ -168,6 +174,10 @@ def pooled_lead(l):
 				clim_hi=np.nanquantile([d[base] for d in bc],0.975) if k!="bss" else 0.0,
 				null_median=np.nanmedian(nv),null_q=q,p_value=(np.sum(nv>=v)+1)/(np.isfinite(nv).sum()+1),
 				significant=bool(v>q)))
+		for k in [e + p_ for p_ in ["_P1","_P2"] for e in EXTRA]:
+			rows.append(dict(stratum=s_,lead=l,metric=k,value=vf[k],clim=vc[k],lo=np.nanquantile([d[k] for d in bf],0.025),
+				hi=np.nanquantile([d[k] for d in bf],0.975),clim_lo=np.nanquantile([d[k] for d in bc],0.025),
+				clim_hi=np.nanquantile([d[k] for d in bc],0.975)))
 	print("pooled lead",l,"done",flush=True)
 	return rows
 
