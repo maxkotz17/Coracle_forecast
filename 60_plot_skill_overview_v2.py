@@ -17,15 +17,15 @@ apply_figstyle()
 # a: global % of reef cells with DHW >= 4, observed vs each initialization's 7-month trajectory (as 33)
 # b: SEDI of forecast DHW >= 4, cell level, rule p >= k with k tuned per region and lead (76), all / El Nino / non-El Nino
 # c: anomaly correlation of the regional % of cells with DHW >= 4 (24), globally and per region, all target months (59)
-# d: SEDI within region-months (observed number of cells with DHW >= 4 called yes from the top of p; 76), pooled and per region
+# d: SEDI within region-months (observed number of cells with DHW >= 4 called yes from the top of p; 76), all / El Nino /
+#    non-El Nino (user 2026-11-01: regions differ little; matches g)
 # e: SEDI of the regionally tuned bleaching (>= 10%) rule (75), all / El Nino / non-El Nino surveys
 # f: anomaly correlation of region-season mean % bleached, within-site anomalies, pooled over regions (75)
 # g: SEDI within region-seasons (observed number of bleached surveys called yes from the top of the score; 75)
 #Bleaching: leave-one-year-out regional impact models of <spec>; lead 0 = observed DHW.
 #Filled markers: significantly better than the flat leave-one-year-out climatology (paired year-swap permutation, one-sided
 #95th percentile; 75/76) or, for the anomaly correlations, than zero (c: year-shuffled forecasts, 59; f: seasons permuted
-#within regions, 75); SEDI also > 0. Dashed: the climatology (d: pooled only). Per-region lines in d without markers
-#where one year holds most events (memory: significance only where calibratable). Y axes from no skill to perfect.
+#within regions, 75); SEDI also > 0. Dashed: the climatology. Y axes from no skill to perfect.
 #Usage: python 60_plot_skill_overview_v2.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_overview.png
 
 SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
@@ -44,7 +44,6 @@ WW=pd.read_csv(OUT + "within_season_roc.csv")
 scol={"All":"k","El Nino":"#eb6834","non-El Nino":"#1baf7a"}
 slab={"All":"All","El Nino":"El Niño","non-El Nino":"Non-El Niño"}
 X=np.arange(0,8)
-MAXSHARE=0.5     #per-region DHW tests shown only where no single year holds more than half of the events
 
 def line(ax,x,v,sig,c,lab,lw=1.2,zorder=2):
 	ax.plot(x,v,color=c,lw=lw,label=lab,zorder=zorder)
@@ -66,7 +65,7 @@ def panel(ax,T,key,groups,metric=None,obs=True,clim=True,test=True,lw=1.2,col=No
 	ax.set_xlabel("Forecast lead month")
 
 fig=plt.figure(figsize=(WIDTH,6.9))
-#Row 3 (thin, empty): shared region legend of c and d
+#Row 3 (thin, empty): region legend of c
 gs=gridspec.GridSpec(4,3,figure=fig,height_ratios=[1.05,1,0.01,1],hspace=0.45,wspace=0.42,left=0.07,right=0.95,top=0.97,bottom=0.065)
 axa=fig.add_subplot(gs[0,:])
 axb,axc,axd=[fig.add_subplot(gs[1,k]) for k in range(3)]
@@ -105,11 +104,7 @@ for k in ["Global"]+regions:
 axc.set_xticks(leads)
 axc.set_xlabel("Forecast lead month")
 axc.set_ylabel("Anomaly corr. (% cells DHW ≥ 4)")
-DW=DS[DS.metric=="sedi_within"]
-for r in regions:
-	if (DW.stratum==r).any():
-		panel(axd,DW,"stratum",[r],obs=False,clim=False,lw=1.1,test=DW[DW.stratum==r].max_year_share.max()<=MAXSHARE)
-panel(axd,DW,"stratum",["All"],obs=False,lw=1.8)
+panel(axd,DS,"stratum",list(scol),"sedi_within",obs=False)
 axd.set_ylabel("SEDI within region-months")
 
 #### e-g: bleaching >= 10% ####
@@ -120,7 +115,7 @@ axf.set_ylabel("Anomaly corr. (% bleached)")
 panel(axg,WW,"stratum",list(scol),"sedi_within_season")
 axg.set_ylabel("SEDI within region-seasons")
 
-#Shared region legend of c, d (Global / pooled + all regions), between the rows
+#Region legend of c (Global + all regions), between the rows
 lax=fig.add_subplot(gs[2,:])
 lax.axis("off")
 h=[Line2D([],[],color="k",lw=1.6)]+[Line2D([],[],color=rcol[r],lw=1.2) for r in regions]
