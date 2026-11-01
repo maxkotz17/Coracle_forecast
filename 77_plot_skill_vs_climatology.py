@@ -13,9 +13,11 @@ apply_figstyle()
 # d-f bleaching >= 10%, all surveys pooled (75): ROC area, SEDI (regionally tuned k), Brier skill score; lead 0 = observed DHW
 # g timing: anomaly correlation of region-season mean % bleached, observed vs predicted on the same surveys
 #   (within-site anomalies), per impact region and pooled over regions (75)
+#   (per-region lines without significance markers: two or three events dominate a region's series)
 # h, i site level within a season: ROC area over pairs of surveys in the same region-season, all / El Nino / non-El
 #   Nino (h) and per region (i; no significance markers: too few independent seasons per region)
-#Filled markers: forecast significantly better than the climatology (paired year-swap permutation, 97.5th percentile);
+# j, k as h, i for the SEDI within region-seasons (observed number of bleached surveys called yes from the top of the score)
+#Filled markers: forecast significantly better than the climatology (paired year-swap permutation, one-sided, 95th percentile);
 #dashed: climatology (BSS: 0 by definition; timing: the climatology's own anomaly correlation, ~0).
 #Usage: python 77_plot_skill_vs_climatology.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_vs_climatology.png
 
@@ -48,7 +50,7 @@ def panel(ax,T,key,groups,metric=None,obs=True,clim=True,test=True):
 		ax.set_xticklabels(["Obs."]+[str(l) for l in leads])
 	ax.set_xlabel("Forecast lead month")
 
-fig,axs=plt.subplots(3,3,figsize=(WIDTH,7.2))
+fig,axs=plt.subplots(4,3,figsize=(WIDTH,9.4))
 S3=list(scol)
 #Row 1: DHW
 panel(axs[0,0],DD,"stratum",S3,"roc",obs=False)
@@ -66,28 +68,36 @@ axs[1,1].set_ylabel("SEDI (bleaching ≥ 10%)")
 axs[1,2].set_ylabel("Brier skill score (bleaching ≥ 10%)")
 #Row 3: timing and within-season
 treg=[r for r in bleach_regions if (TT.region==r).any()]
-panel(axs[2,0],TT,"region",treg+["All"],clim=False)
+panel(axs[2,0],TT,"region",treg,clim=False,test=False)
+panel(axs[2,0],TT,"region",["All"],clim=False)
 axs[2,0].set_ylabel("Anomaly correlation (region-season % bleached)")
 axs[2,0].set_ylim(-0.75,1.02)
-panel(axs[2,1],WW,"stratum",S3)
+panel(axs[2,1],WW,"stratum",S3,"roc_within_season")
 axs[2,1].set_ylabel("ROC area within region-seasons")
 #No significance per region (user 2026-11-01): two or three seasons hold most of a region's pairs (GBR 2016: 36%,
 #WIO 2016: 52%), so the swap test cannot be calibrated; all markers filled, caption explains
-panel(axs[2,2],WW,"stratum",[r for r in bleach_regions if (WW.stratum==r).any()],test=False)
+wreg=[r for r in bleach_regions if (WW.stratum==r).any()]
+panel(axs[2,2],WW,"stratum",wreg,"roc_within_season",test=False)
 axs[2,2].set_ylabel("ROC area within region-seasons")
+#Row 4: SEDI within region-seasons
+panel(axs[3,0],WW,"stratum",S3,"sedi_within_season")
+panel(axs[3,1],WW,"stratum",wreg,"sedi_within_season",test=False)
+axs[3,0].set_ylabel("SEDI within region-seasons")
+axs[3,1].set_ylabel("SEDI within region-seasons")
+axs[3,2].axis("off")
 for ax in [axs[0,0],axs[1,0],axs[2,1],axs[2,2]]:
 	ax.axhline(0.5,color="0.6",lw=0.5)
-for ax in [axs[0,1],axs[0,2],axs[1,1],axs[1,2],axs[2,0]]:
+for ax in [axs[0,1],axs[0,2],axs[1,1],axs[1,2],axs[2,0],axs[3,0],axs[3,1]]:
 	ax.axhline(0,color="0.6",lw=0.5)
 axs[0,0].legend(frameon=False,loc="lower left",fontsize=6)
 from matplotlib.lines import Line2D
 h=[Line2D([],[],color="k",lw=1.8)]+[Line2D([],[],color=rcol[r],lw=1.2) for r in treg]
 axs[2,0].legend(h,["Pooled"]+[rlab[r] for r in treg],frameon=False,loc="lower left",fontsize=5.5,ncol=2,handlelength=1.2)
 axs[0,1].legend([Line2D([],[],color="0.3",ls="--",lw=0.7)],["Climatology"],frameon=False,loc="lower left",fontsize=6)
-for i,ax in enumerate(axs.ravel()):
+for i,ax in enumerate(axs.ravel()[:11]):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
-	ax.text(-0.02,1.04,"abcdefghi"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	ax.text(-0.02,1.04,"abcdefghijk"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 fig.tight_layout(h_pad=1.2,w_pad=1.0)
 import os
 os.makedirs("figs/hindcast_validation/" + SPEC,exist_ok=True)

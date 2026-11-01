@@ -13,11 +13,12 @@ from coracle_utils import *
 #for the forecast and the climatology on the same cell-months.
 #Significance: paired year-swap permutation (as 73/75): 1000 permutations swap forecast and climatological probabilities
 #in a random half of the target years (all months and cells of a year together); significant = forecast-minus-climatology
-#difference (BSS: the BSS) above the 97.5th percentile of the permuted differences. 95% intervals by resampling years.
+#difference (BSS: the BSS) above the 95th percentile of the permuted differences. 95% intervals by resampling years.
 #Probabilities are binned to 1/1000 (forecast k/25 exact) so that both share one histogram axis.
 #Inputs: 57's cell counts (OUT_DIR/skill/cell_counts/), 22's observed DHW. Output: OUT_DIR/skill/dhw_vs_clim.csv
 #(copy to data/skill/). HPC: 4 CPUs (memory), ~20 min.
 NPERM=1000
+QQ=0.95     #one-sided test at 5% (user 2026-11-01; was the 97.5th percentile)
 NBOOT=500
 NB=1001
 rng=np.random.default_rng(14)
@@ -101,12 +102,12 @@ for (l,s),hf in HF.items():
 	bd=compare(bf,bc)
 	for k,v in obs.items():
 		base=k if k!="bss" else "brier"
-		q=np.nanquantile(null[k],0.975)
+		q=np.nanquantile(null[k],QQ)
 		rows.append(dict(stratum=s,lead=l+1,metric=k,value=vf[base] if k!="bss" else v,clim=vc[base] if k!="bss" else 0.0,
 			diff=v,diff_lo=np.nanquantile(bd[k],0.025),diff_hi=np.nanquantile(bd[k],0.975),
 			lo=np.nanquantile(bf[base] if k!="bss" else bd[k],0.025),hi=np.nanquantile(bf[base] if k!="bss" else bd[k],0.975),
 			clim_lo=np.nanquantile(bc[base],0.025) if k!="bss" else 0.0,clim_hi=np.nanquantile(bc[base],0.975) if k!="bss" else 0.0,
-			null_median=np.nanmedian(null[k]),null_p975=q,p_value=(np.sum(null[k]>=v)+1)/(np.isfinite(null[k]).sum()+1),
+			null_median=np.nanmedian(null[k]),null_q=q,p_value=(np.sum(null[k]>=v)+1)/(np.isfinite(null[k]).sum()+1),
 			significant=bool(v>q)))
 R=pd.DataFrame(rows)
 R.to_csv(OUT_DIR + "skill/dhw_vs_clim.csv",index=False)

@@ -25,12 +25,14 @@ from impact import Impact,threshold_arg
 #   leaving out a hot year lowers that year's climatology, e.g. r = -0.58 in the Caribbean, so it is reported (column
 #   clim) but not used as the paired reference); null = predicted series permuted across seasons within each region
 # 3 site level within a season: ROC area over pairs of surveys in the same region-season only (where reefs bleach,
-#   given the year), strata as 1 -> within_season_roc.csv
+#   given the year), and SEDI when the observed number of bleached surveys of each region-season is called yes from the
+#   top of the score (frequency bias 1 within every region-season, so only WHICH reefs bleach is scored; contingency
+#   pooled over region-seasons with both outcomes), strata as 1 -> within_season_roc.csv (metric column)
 #Season: calendar year (northern hemisphere) or July-June labelled by its second year (southern hemisphere, so the
 #austral summer peak falls in one season); the season year is the unit for the timing and within-season tests.
 #Significance: paired year-swap permutation (as 73; DelSole & Tippett 2014): 1000 permutations each swap the forecast
 #and climatological values in a random half of the years (whole years together, shared by all strata and leads);
-#significant = forecast-minus-climatology difference (BSS: the BSS itself) above the 97.5th percentile of the permuted
+#significant = forecast-minus-climatology difference (BSS: the BSS itself) above the 95th percentile of the permuted
 #differences (test 2: see above). 95% intervals by resampling years (500).
 #Inputs: 47's survey_prob.parquet, 41's bleaching_agreement_k_regional.csv, data/bleach_validation/survey_dhw_allyears.npz
 #(71). Outputs in model_outputs/<spec>/[t<N>/], plus clim_loyo_survey.parquet (per-survey climatology).
@@ -40,6 +42,7 @@ SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
 THR,TSUB=threshold_arg(sys.argv[2:])
 OUT="model_outputs/" + SPEC + "/" + TSUB
 NPERM=1000
+QQ=0.95     #one-sided test at 5% (user 2026-11-01; was the 97.5th percentile)
 NBOOT=500
 N_REAL=1000
 NCPU=8
@@ -152,7 +155,7 @@ def pooled_lead(l):
 			bd.append(compare(f_,c_))
 		for k,v in obs.items():
 			nv=np.array(null[k])
-			q=np.nanquantile(nv,0.975)
+			q=np.nanquantile(nv,QQ)
 			dd=np.array([d[k] for d in bd])
 			base=k if k!="bss" else "brier"
 			fv=[d[base] for d in bf]
@@ -162,7 +165,7 @@ def pooled_lead(l):
 				hi=np.nanquantile(fv,0.975) if k!="bss" else np.nanquantile(dd,0.975),
 				clim_lo=np.nanquantile([d[base] for d in bc],0.025) if k!="bss" else 0.0,
 				clim_hi=np.nanquantile([d[base] for d in bc],0.975) if k!="bss" else 0.0,
-				null_median=np.nanmedian(nv),null_p975=q,p_value=(np.sum(nv>=v)+1)/(np.isfinite(nv).sum()+1),
+				null_median=np.nanmedian(nv),null_q=q,p_value=(np.sum(nv>=v)+1)/(np.isfinite(nv).sum()+1),
 				significant=bool(v>q)))
 	print("pooled lead",l,"done",flush=True)
 	return rows
@@ -189,11 +192,47 @@ def group_U(score,m):
 	npos=np.bincount(g,weights=yy,minlength=len(ng))
 	U=np.bincount(g,weights=rw*yy,minlength=len(ng))-npos*(npos+1)/2
 	return U,npos*(ng-npos)
+def group_hits(score,m):
+	"""Per-group hits and false alarms when, in every group, the n_pos highest-scored surveys are called yes (frequency
+	bias 1 within each region-season: the observed number of bleached surveys is given, the score picks WHICH surveys;
+	ties at the cut share the remaining yes calls)."""
+	g=grp_codes[m]
+	yy=y[m]
+	ng=np.bincount(g,minlength=grp_codes.max()+1)
+	start=np.cumsum(ng)-ng
+	key=g*1000.0+(100-score[m])     #descending score within group
+	above=rankdata(key,method="min")-1-start[g]
+	tied=rankdata(key,method="max")-rankdata(key,method="min")+1
+	npos=np.bincount(g,weights=yy,minlength=len(ng))
+	w=np.clip((npos[g]-above)/tied,0,1)
+	return np.bincount(g,weights=w*yy,minlength=len(ng)),np.bincount(g,weights=w*~yy,minlength=len(ng)),npos,ng-npos
+def sedi_hits(h,fa,npos,nneg):
+	return float(yesno_metrics(h,npos-h,fa,nneg-fa)["sedi"])
 grp_season=pd.Series(season_idx).groupby(grp_codes).first().reindex(np.arange(grp_codes.max()+1)).values
 def within_lead(l):
 	rows=[]
 	sf=sF[l]
 	for s_,m in strata.items():
+		#SEDI within region-seasons (groups with bleached and unbleached surveys), pooled contingency over groups
+		Hf,FAf,npos,nneg=group_hits(sf,m)
+		Hc,FAc,_,_=group_hits(s_clim,m)
+		mix=(npos>0)&(nneg>0)
+		if mix.any():
+			Hf,FAf,Hc,FAc,npos,nneg=[a*mix for a in (Hf,FAf,Hc,FAc,npos,nneg)]
+			vf,vc=sedi_hits(Hf.sum(),FAf.sum(),npos.sum(),nneg.sum()),sedi_hits(Hc.sum(),FAc.sum(),npos.sum(),nneg.sum())
+			SW=sflips[:,grp_season].astype(float)     #groups lie within one season: swapping is linear in group counts
+			NP,NN=npos.sum(),nneg.sum()
+			nd=np.array([sedi_hits(*a,NP,NN)-sedi_hits(*b,NP,NN) for a,b in zip(
+				zip(Hf.sum()+SW@(Hc-Hf),FAf.sum()+SW@(FAc-FAf)),zip(Hc.sum()+SW@(Hf-Hc),FAc.sum()+SW@(FAf-FAc)))])
+			W=sboots[:,grp_season].astype(float)
+			bf=np.array([sedi_hits(*a) for a in zip(W@Hf,W@FAf,W@npos,W@nneg)])
+			bc=np.array([sedi_hits(*a) for a in zip(W@Hc,W@FAc,W@npos,W@nneg)])
+			q=np.nanquantile(nd,QQ)
+			rows.append(dict(stratum=s_,lead=l,metric="sedi_within_season",value=vf,clim=vc,diff=vf-vc,
+				diff_lo=np.nanquantile(bf-bc,0.025),diff_hi=np.nanquantile(bf-bc,0.975),lo=np.nanquantile(bf,0.025),
+				hi=np.nanquantile(bf,0.975),clim_lo=np.nanquantile(bc,0.025),clim_hi=np.nanquantile(bc,0.975),
+				n_groups=int(mix.sum()),null_median=np.nanmedian(nd),null_q=q,
+				p_value=(np.sum(nd>=vf-vc)+1)/(np.isfinite(nd).sum()+1),significant=bool(vf-vc>q)))
 		Uf,pairs=group_U(sf,m)
 		Uc,_=group_U(s_clim,m)
 		if pairs.sum()==0:
@@ -207,11 +246,11 @@ def within_lead(l):
 			nd[b]=(Ua.sum()-Ub.sum())/pairs.sum()
 		W=sboots[:,grp_season]     #season multiplicities per group (groups lie within one season: exact)
 		bf,bc=(W@Uf)/(W@pairs),(W@Uc)/(W@pairs)
-		q=np.quantile(nd,0.975)
+		q=np.quantile(nd,QQ)
 		rows.append(dict(stratum=s_,lead=l,metric="roc_within_season",value=vf,clim=vc,diff=vf-vc,
 			diff_lo=np.nanquantile(bf-bc,0.025),diff_hi=np.nanquantile(bf-bc,0.975),lo=np.nanquantile(bf,0.025),
 			hi=np.nanquantile(bf,0.975),clim_lo=np.nanquantile(bc,0.025),clim_hi=np.nanquantile(bc,0.975),
-			n_groups=int((pairs>0).sum()),null_median=np.median(nd),null_p975=q,
+			n_groups=int((pairs>0).sum()),null_median=np.median(nd),null_q=q,
 			p_value=(np.sum(nd>=vf-vc)+1)/(NPERM+1),significant=bool(vf-vc>q)))
 	print("within-season lead",l,"done",flush=True)
 	return rows
@@ -226,7 +265,7 @@ if __name__=="__main__":
 	print("Pooled skill vs LOYO climatology (value, clim, significant)")
 	print(R[R.lead.isin([0,1,3,5,7])].pivot_table(index=["metric","stratum"],columns="lead",values=["value","clim","significant"]).round(3).to_string())
 	print("Within-season ROC")
-	print(W_[W_.lead.isin([0,1,3,5,7])].pivot_table(index="stratum",columns="lead",values=["value","clim","significant"]).round(3).to_string())
+	print(W_[W_.lead.isin([0,1,3,5,7])].pivot_table(index=["metric","stratum"],columns="lead",values=["value","clim","significant"]).round(3).to_string())
 
 	#### 2: timing, region-season anomaly correlation of % bleached (threshold-free: default threshold run only) ####
 	if TSUB=="":
@@ -291,10 +330,10 @@ if __name__=="__main__":
 					bf.append(wcorr(f,o,w))
 					bc.append(wcorr(c,o,w))
 				bf,bc=np.array(bf),np.array(bc)
-				q=np.quantile(nd,0.975)
+				q=np.quantile(nd,QQ)
 				rows.append(dict(region=g,lead=l,metric="anom_corr",value=rf,clim=rc,diff=rf,lo=np.nanquantile(bf,0.025),
 					hi=np.nanquantile(bf,0.975),diff_lo=np.nanquantile(bf-bc,0.025),diff_hi=np.nanquantile(bf-bc,0.975),
-					n_seasons=int(m.sum()),n_years=len(np.unique(RS.season[m])),null_median=np.median(nd),null_p975=q,
+					n_seasons=int(m.sum()),n_years=len(np.unique(RS.season[m])),null_median=np.median(nd),null_q=q,
 					p_value=(np.sum(nd>=rf)+1)/(NPERM+1),significant=bool(rf>q)))
 		T=pd.DataFrame(rows)
 		T.to_csv(OUT + "timing_anomcorr.csv",index=False)
