@@ -16,23 +16,25 @@ apply_figstyle()
 #one DHW row and one bleaching row with the same three levels: overall skill, timing, which reefs within a region-season.
 # a: global % of reef cells with DHW >= 4, observed vs each initialization's 7-month trajectory (as 33)
 # b: SEDI of forecast DHW >= 4, cell level, rule p >= k with k tuned per region and lead (76), all / El Nino / non-El Nino
-# c: anomaly correlation of the regional % of cells with DHW >= 4 (24), globally and per region, all target months (59)
+# c: SEDI within cell-months (timing at individual cells; see SITE below), globally and per region
 # d: SEDI within region-months (observed number of cells with DHW >= 4 called yes from the top of p; 76), all / El Nino /
 #    non-El Nino (user 2026-11-01: regions differ little; matches g)
 # e: SEDI of the regionally tuned bleaching (>= 10%) rule (75), all / El Nino / non-El Nino surveys
-# f: anomaly correlation of region-season mean % bleached, within-site anomalies, pooled over regions (75)
+# f: SEDI within sites (timing at individual reefs), pooled and per region
 # g: SEDI within region-seasons (observed number of bleached surveys called yes from the top of the score; 75)
 #Bleaching: leave-one-year-out regional impact models of <spec>; lead 0 = observed DHW.
 #Filled markers: significantly better than the flat leave-one-year-out climatology (paired year-swap permutation, one-sided
-#95th percentile; 75/76) or, for the anomaly correlations, than zero (c: year-shuffled forecasts, 59; f: seasons permuted
-#within regions, 75); SEDI also > 0. Dashed: the climatology. Y axes from no skill to perfect.
-#Usage: python 60_plot_skill_overview_v2.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_overview.png
+#95th percentile; 75/76) or, for c and f, than zero (years / seasons permuted within region; anomcorr c: year-shuffled
+#forecasts, 59); SEDI also > 0. Dashed: the climatology (b, d, e, g). Y axes from no skill to perfect.
+#Usage: python 60_plot_skill_overview_v2.py [spec, default v2_mixed] [anomcorr] -> figs/hindcast_validation/<spec>/skill_overview.png
 
-SPEC=next((a for a in sys.argv[1:] if a!="sitesedi"),"v2_mixed")
-#"sitesedi" (user 2026-11-01, for comparison): c and f show timing at individual sites instead of the anomaly
-#correlations, SEDI within cell-months (76) / sites (75) against zero, pooled (with test) and per region
-#(DHW with tests; bleaching without: too few independent seasons) -> skill_overview_sitesedi.png
-SITE="sitesedi" in sys.argv[1:]
+SPEC=next((a for a in sys.argv[1:] if a!="anomcorr"),"v2_mixed")
+#c, f (main, user 2026-11-01): timing at individual sites, SEDI within cell x calendar month over years (76) / within
+#sites over seasons (75; one value per site-season, so the seasonal cycle is mostly removed, but part of the skill may
+#reflect the survey month) against zero, pooled (with test) and per region (DHW with tests: 40 years x 12 months, no
+#year > 23% of events; bleaching without: a few seasons hold most events). "anomcorr": anomaly correlations instead
+#(c: regional % of cells, 59; f: region-season mean % bleached, 75) -> skill_overview_anomcorr.png
+SITE="anomcorr" not in sys.argv[1:]
 OUT="model_outputs/" + SPEC + "/"
 D="data/skill/"
 G=hindcast_only(pd.read_csv(D + "global_pct_by_init.csv",parse_dates=["init","target"]))
@@ -152,6 +154,6 @@ for i,ax in enumerate([axa,axb,axc,axd,axe,axf,axg]):
 	ax.text(-0.02 if i>0 else -0.01,1.04,"abcdefg"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 import os
 os.makedirs("figs/hindcast_validation/" + SPEC,exist_ok=True)
-fn="figs/hindcast_validation/" + SPEC + "/skill_overview" + ("_sitesedi" if SITE else "") + ".png"
+fn="figs/hindcast_validation/" + SPEC + "/skill_overview" + ("" if SITE else "_anomcorr") + ".png"
 fig.savefig(fn,dpi=300)
 print("Saved",fn)

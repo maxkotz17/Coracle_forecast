@@ -1,0 +1,141 @@
+import os
+import sys
+import subprocess
+import numpy as np
+import pandas as pd
+import matplotlib
+from figstyle import WIDTH,LETTER,apply as apply_figstyle
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from impact import threshold_arg
+apply_figstyle()
+
+#SI figures (user 2026-11-01): full set of skill scores of the two yes/no forecast rules against the flat
+#leave-one-year-out climatology, one figure each for DHW >= 4 (76) and bleaching (75):
+# rule 1 "50% agreement": >= 50% of members (DHW) / realisations (bleaching) reach the threshold
+# rule 2 "tuned k": >= k of members / realisations, k tuned per region and lead to frequency bias 1 on the other years
+#Columns ROC area (of the forecast probability for DHW / predicted bleaching for bleaching: shared by both rules) | SEDI |
+#hit rate H | false alarm rate F | false alarm ratio | frequency bias; rows all / El Nino / non-El Nino (target months for
+#DHW, surveys for bleaching); bleaching lead 0 = observed DHW. Dashed: the climatology (same rule, its own k).
+#Filled markers (ROC, SEDI): significantly better than the climatology (paired year-swap permutation, one-sided 95th
+#percentile; SEDI also > 0); H, F, FAR and bias have no test (always filled). The climatology of the 50% rule is almost
+#never >= 0.5 (H, F, bias ~0, SEDI undefined or low): its tuned-k counterpart is the meaningful reference.
+#Usage: python 78_plot_skill_scores_SI.py [spec, default v2_mixed] [t<N>] -> figs/hindcast_validation/<spec>/[t<N>/]
+#skill_scores_{dhw,bleaching}.png, tables/skill_scores_{dhw,bleaching}_<spec>[_t<N>].{tex,pdf,jpg} (all strata, leads
+#0 or 1, 4, 7)
+
+SPEC=next((a for a in sys.argv[1:] if not a.startswith("t")),"v2_mixed")
+THR,TSUB=threshold_arg(sys.argv[1:])
+OUT="model_outputs/" + SPEC + "/" + TSUB
+FIG="figs/hindcast_validation/" + SPEC + "/" + TSUB
+os.makedirs(FIG,exist_ok=True)
+os.makedirs("tables",exist_ok=True)
+cols=[("roc","ROC area"),("sedi","SEDI"),("hit_rate","Hit rate H"),("false_alarm_rate","False alarm rate F"),
+	("false_alarm_ratio","False alarm ratio"),("freq_bias","Frequency bias")]
+rules={"P1":"50% agreement","P2":"Tuned k"}
+rcol={"P1":"#2a78d6","P2":"#eb6834","roc":"0.25"}
+strata=[("All","All"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
+ylims={"roc":(0.5,1),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
+
+def key(var,m,r):
+	"""Column name of metric m of rule r in the 75 / 76 outputs."""
+	if m=="roc":
+		return "roc"
+	if m=="sedi":
+		return {"dhw":{"P1":"sedi","P2":"sedi_k"},"bleaching":{"P1":"sedi_P1","P2":"sedi_P2"}}[var][r]
+	return m + "_" + r
+
+def figure(var,T,X,rowlab,thr_lab):
+	fig,axs=plt.subplots(len(strata),len(cols),figsize=(WIDTH,1.6*len(strata)+0.3),sharex=True)
+	for i,(st,stl) in enumerate(strata):
+		for j,(m,ml) in enumerate(cols):
+			ax=axs[i,j]
+			for k,r in enumerate(["roc"] if m=="roc" else list(rules)):
+				d=T[(T.stratum==st)&(T.metric==key(var,m,r))].set_index("lead").reindex(X)
+				c=rcol[r]
+				dx=0 if m=="roc" else (k-0.5)*0.12
+				if m in ["roc","sedi"]:
+					sig=d.significant.fillna(False).values.astype(bool)&((d.value>0).values if m=="sedi" else True)
+				else:
+					sig=np.ones(len(X),bool)
+				ax.plot(X+dx,d.value,"-",color=c,lw=0.9)
+				ax.scatter(X+dx,d.value,s=6,color=c,zorder=3,facecolors=np.where(sig,c,"white"),linewidths=0.7)
+				ax.axhline(d.clim.get(1,np.nan),color=c,ls="--",lw=0.6,zorder=0)
+			ax.axhline({"sedi":0,"freq_bias":1}.get(m,np.nan),color="0.6",lw=0.5)
+			ax.set_ylim(*ylims[m])
+			ax.set_xticks(X)
+			ax.set_xticklabels(["Obs." if x==0 else str(x) for x in X],fontsize=5.5)
+			ax.tick_params(labelsize=6)
+			ax.spines[["top","right"]].set_visible(False)
+			ax.grid(axis="y",color="0.92",lw=0.5)
+			if i==0:
+				ax.set_title(ml,fontsize=6.5,pad=4)
+			if i==len(strata)-1:
+				ax.set_xlabel("Forecast lead month",fontsize=6.5)
+			if j==0:
+				ax.set_ylabel(rowlab[st],fontsize=6)
+		axs[i,0].text(-0.5,1.04,"abc"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	h=[Line2D([],[],color=rcol["roc"],marker="o",ms=3,lw=0.9)]+[Line2D([],[],color=rcol[r],marker="o",ms=3,lw=0.9) for r in rules]+[Line2D([],[],color="0.3",ls="--",lw=0.6)]
+	fig.legend(h,["Forecast probability (both rules)" if var=="dhw" else "Predicted bleaching (both rules)"]+list(rules.values())+["Climatology"],
+		loc="upper center",ncol=4,frameon=False,fontsize=6.5)
+	fig.tight_layout(rect=(0,0,1,0.94),h_pad=0.5,w_pad=0.3)
+	fn=FIG + "skill_scores_" + var + ".png"
+	fig.savefig(fn,dpi=300)
+	print("Saved",fn)
+	table(var,T,[X[0],1,4,7] if X[0]==0 else [1,4,7],thr_lab)
+
+def table(var,T,leads_t,thr_lab):
+	f=lambda v:"" if pd.isna(v) else format(v,".2f").replace("-","$-$")
+	body=[]
+	for st,stl in strata:
+		for r in ["roc"]+list(rules):
+			for m,ml in cols:
+				if (r=="roc")!=(m=="roc"):
+					continue
+				d=T[(T.stratum==st)&(T.metric==key(var,m,r))].set_index("lead")
+				lab=(stl + ", " + ("probability" if r=="roc" else rules[r].replace("%","\\%"))) if m in ["roc","sedi"] else ""
+				cells=[lab,ml]+[f(d.value.get(l)) + " (" + f(d.clim.get(l)) + ")" + ("$^*$" if m in ["roc","sedi"] and bool(d.significant.get(l,False)) else "") for l in leads_t]
+				body.append(" & ".join(cells) + " \\\\")
+		body.append("\\hline")
+	what=("forecast DHW $\\geq$ 4 at all reef cells (target months to April 2026)" if var=="dhw" else
+		"bleaching $\\geq$ " + str(THR) + "\\% at the validation surveys (leave-one-year-out impact models " + SPEC.replace("_","\\_") + ")")
+	caption=("Hindcast skill of the two yes/no rules for " + what + ": 50\\% agreement and k tuned per region and lead to frequency "
+		"bias 1 (leave-one-year-out). Values (climatology: flat leave-one-year-out climatology, same rule); $^*$ significantly better "
+		"than the climatology (paired year-swap permutation, one-sided 5\\%)." + (" Lead 0: observed DHW." if var=="bleaching" else ""))
+	hdr=" & ".join(["Rule","Metric"]+["Lead 0 (observed)" if l==0 else "Lead " + str(l) for l in leads_t])
+	tex=(r"""\documentclass[border=12pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\begin{document}
+\begin{minipage}{19cm}
+\captionof{table}{""" + caption + r"""}
+\centering
+\footnotesize
+\begin{tabular}{""" + "l"*(2+len(leads_t)) + r"""}
+\hline
+""" + hdr + r""" \\
+\hline
+""" + "\n".join(body) + r"""
+\end{tabular}
+\end{minipage}
+\end{document}
+""")
+	name="tables/skill_scores_" + var + "_" + SPEC + ("_t" + str(THR) if TSUB else "")
+	open(name + ".tex","w").write(tex)
+	subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
+	subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)
+	for ext in ["aux","log"]:
+		os.remove(name + "." + ext)
+	print("Saved " + name + ".{tex,pdf,jpg}")
+
+#Bleaching: row labels with the number of surveys (and with bleaching >= threshold)
+B=pd.read_csv(OUT + "skill_vs_clim.csv")
+PS=pd.read_parquet(OUT + "survey_prob.parquet")
+mk={"All":np.ones(len(PS),bool),"El Nino":PS.elnino.values,"non-El Nino":~PS.elnino.values}
+rowlab={s:l + "\nn = " + format(int(mk[s].sum()),",") + " (" + format(int(PS.y.values[mk[s]].sum()),",") + " ≥ " + str(THR) + "%)" for s,l in strata}
+figure("bleaching",B,np.arange(0,8),rowlab,str(THR))
+if not TSUB:
+	D=pd.read_csv("data/skill/dhw_vs_clim.csv")
+	figure("dhw",D,np.arange(1,8),dict(strata),"4")
