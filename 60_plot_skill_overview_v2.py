@@ -28,7 +28,11 @@ apply_figstyle()
 #within regions, 75); SEDI also > 0. Dashed: the climatology. Y axes from no skill to perfect.
 #Usage: python 60_plot_skill_overview_v2.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_overview.png
 
-SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
+SPEC=next((a for a in sys.argv[1:] if a!="sitesedi"),"v2_mixed")
+#"sitesedi" (user 2026-11-01, for comparison): c and f show timing at individual sites instead of the anomaly
+#correlations, SEDI within cell-months (76) / sites (75) against zero, pooled (with test) and per region
+#(DHW with tests; bleaching without: too few independent seasons) -> skill_overview_sitesedi.png
+SITE="sitesedi" in sys.argv[1:]
 OUT="model_outputs/" + SPEC + "/"
 D="data/skill/"
 G=hindcast_only(pd.read_csv(D + "global_pct_by_init.csv",parse_dates=["init","target"]))
@@ -96,22 +100,35 @@ cb.set_label("Forecast lead month")
 #### b-d: DHW >= 4 ####
 panel(axb,DS,"stratum",list(scol),"sedi_k",obs=False)
 axb.set_ylabel("SEDI (DHW ≥ 4)")
-for k in ["Global"]+regions:
+if SITE:
+	DT=pd.read_csv(D + "dhw_within_site_sedi.csv")
+	panel(axc,DT,"region",[r for r in regions if (DT.region==r).any()],obs=False,clim=False,lw=1.1)
+	panel(axc,DT,"region",["All"],obs=False,clim=False,lw=1.8)
+	axc.set_ylabel("SEDI within cell-months")
+for k in ([] if SITE else ["Global"]+regions):
 	d=A[A.region==k].sort_values("lead_month")
 	sig=np.array([bool(AS.significant.get((k,l),False)) for l in d.lead_month])
 	line(axc,d.lead_month,d.anom_corr,sig,"k" if k=="Global" else rcol[k],"Global" if k=="Global" else rlab[k],
 		lw=1.8 if k=="Global" else 1.1,zorder=3 if k=="Global" else 2)
 axc.set_xticks(leads)
 axc.set_xlabel("Forecast lead month")
-axc.set_ylabel("Anomaly corr. (% cells DHW ≥ 4)")
+if not SITE:
+	axc.set_ylabel("Anomaly corr. (% cells DHW ≥ 4)")
 panel(axd,DS,"stratum",list(scol),"sedi_within",obs=False)
 axd.set_ylabel("SEDI within region-months")
 
 #### e-g: bleaching >= 10% ####
 panel(axe,BB,"stratum",list(scol),"sedi_P2")
 axe.set_ylabel("SEDI (bleaching ≥ 10%)")
-panel(axf,TT,"region",["All"],clim=False,lw=1.8)
-axf.set_ylabel("Anomaly corr. (% bleached)")
+if SITE:
+	from skillplots import bleach_regions
+	BT=pd.read_csv(OUT + "within_site_sedi.csv")
+	panel(axf,BT,"region",[r for r in bleach_regions if (BT.region==r).any()],clim=False,test=False,lw=1.1)
+	panel(axf,BT,"region",["All"],clim=False,lw=1.8)
+	axf.set_ylabel("SEDI within sites")
+else:
+	panel(axf,TT,"region",["All"],clim=False,lw=1.8)
+	axf.set_ylabel("Anomaly corr. (% bleached)")
 panel(axg,WW,"stratum",list(scol),"sedi_within_season")
 axg.set_ylabel("SEDI within region-seasons")
 
@@ -135,5 +152,6 @@ for i,ax in enumerate([axa,axb,axc,axd,axe,axf,axg]):
 	ax.text(-0.02 if i>0 else -0.01,1.04,"abcdefg"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 import os
 os.makedirs("figs/hindcast_validation/" + SPEC,exist_ok=True)
-fig.savefig("figs/hindcast_validation/" + SPEC + "/skill_overview.png",dpi=300)
-print("Saved figs/hindcast_validation/" + SPEC + "/skill_overview.png")
+fn="figs/hindcast_validation/" + SPEC + "/skill_overview" + ("_sitesedi" if SITE else "") + ".png"
+fig.savefig(fn,dpi=300)
+print("Saved",fn)

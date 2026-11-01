@@ -16,6 +16,7 @@ apply_figstyle()
 #   (per-region lines without significance markers: two or three events dominate a region's series)
 # h, i site level within a season: ROC area over pairs of surveys in the same region-season, all / El Nino / non-El
 #   Nino (h) and per region (i; no significance markers: too few independent seasons per region)
+# l timing at individual sites: SEDI within sites against zero, pooled and per region
 # j, k as h, i for the SEDI within region-seasons (observed number of bleached surveys called yes from the top of the score)
 #Filled markers: forecast significantly better than the climatology (paired year-swap permutation, one-sided, 95th percentile);
 #dashed: climatology (BSS: 0 by definition; timing: the climatology's own anomaly correlation, ~0).
@@ -84,20 +85,24 @@ panel(axs[3,0],WW,"stratum",S3,"sedi_within_season")
 panel(axs[3,1],WW,"stratum",wreg,"sedi_within_season",test=False)
 axs[3,0].set_ylabel("SEDI within region-seasons")
 axs[3,1].set_ylabel("SEDI within region-seasons")
-axs[3,2].axis("off")
+#l: timing at individual sites, SEDI within sites against zero (75), pooled (test) and per region (no markers)
+ST=pd.read_csv(OUT + "within_site_sedi.csv")
+panel(axs[3,2],ST,"region",[r for r in bleach_regions if (ST.region==r).any()],clim=False,test=False)
+panel(axs[3,2],ST,"region",["All"],clim=False)
+axs[3,2].set_ylabel("SEDI within sites (bleaching ≥ 10%)")
 for ax in [axs[0,0],axs[1,0],axs[2,1],axs[2,2]]:
 	ax.axhline(0.5,color="0.6",lw=0.5)
-for ax in [axs[0,1],axs[0,2],axs[1,1],axs[1,2],axs[2,0],axs[3,0],axs[3,1]]:
+for ax in [axs[0,1],axs[0,2],axs[1,1],axs[1,2],axs[2,0],axs[3,0],axs[3,1],axs[3,2]]:
 	ax.axhline(0,color="0.6",lw=0.5)
 axs[0,0].legend(frameon=False,loc="lower left",fontsize=6)
 from matplotlib.lines import Line2D
 h=[Line2D([],[],color="k",lw=1.8)]+[Line2D([],[],color=rcol[r],lw=1.2) for r in treg]
 axs[2,0].legend(h,["Pooled"]+[rlab[r] for r in treg],frameon=False,loc="lower left",fontsize=5.5,ncol=2,handlelength=1.2)
 axs[0,1].legend([Line2D([],[],color="0.3",ls="--",lw=0.7)],["Climatology"],frameon=False,loc="lower left",fontsize=6)
-for i,ax in enumerate(axs.ravel()[:11]):
+for i,ax in enumerate(axs.ravel()):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
-	ax.text(-0.02,1.04,"abcdefghijk"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	ax.text(-0.02,1.04,"abcdefghijkl"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 fig.tight_layout(h_pad=1.2,w_pad=1.0)
 import os
 os.makedirs("figs/hindcast_validation/" + SPEC,exist_ok=True)
