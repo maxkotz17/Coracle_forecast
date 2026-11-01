@@ -1,0 +1,288 @@
+import sys
+import numpy as np
+import pandas as pd
+from multiprocessing import Pool
+from scipy.stats import rankdata
+from skillplots import leads,yesno_metrics,bleach_regions
+from impact import Impact,threshold_arg
+
+#Bleaching skill against the climatological reference (user 2026-11-01; replaces the random-year / shuffle nulls of
+#56/72 as the main significance test, standard WMO-style reference). Climatology = flat leave-one-year-out (LOYO)
+#climatology through the impact model: for every survey the observed CoralTemp DHW (71) at its location and calendar
+#month in each other year 1986-2025 (own survey year left out), each run through the 1000 realisations of 47 (impact
+#parameter draws around the leave-one-year-out parameters of the survey's own year), so p_clim = fraction of
+#(year x draw) realisations >= threshold and the continuous score = mean predicted heat-driven bleaching.
+#Three tests, each forecast (leads 1-7) and observed DHW (lead 0) against the climatology:
+# 1 pooled: ROC area (continuous score), Brier skill score (p vs p_clim) and SEDI of the 50% rule (P1) and of the
+#   regionally tuned k (P2; forecast: 41's LOYO k; climatology: k tuned the same way on p_clim), strata all / El Nino /
+#   non-El Nino / impact region / region x El Nino -> skill_vs_clim.csv
+# 2 timing (default threshold only; threshold-free): anomaly correlation of region-season mean % bleached, observed vs
+#   predicted, over the SAME surveys (survey-matched, so changes in which sites are surveyed affect both); surveys
+#   averaged to site-seasons, within-site anomalies (sites surveyed in >= 2 seasons; minus the site's own mean, as the
+#   site fixed effects of the impact model), averaged per region-season (>= 10 surveys); per region and pooled over
+#   regions (region means removed) -> timing_anomcorr.csv, timing_series.csv
+# 3 site level within a season: ROC area over pairs of surveys in the same region-season only (where reefs bleach,
+#   given the year), strata as 1 -> within_season_roc.csv
+#Season: calendar year (northern hemisphere) or July-June labelled by its second year (southern hemisphere, so the
+#austral summer peak falls in one season); the season year is the unit for the timing and within-season tests.
+#Significance: paired year-swap permutation (as 73; DelSole & Tippett 2014): 1000 permutations each swap the forecast
+#and climatological values in a random half of the years (whole years together, shared by all strata and leads);
+#significant = forecast-minus-climatology difference (BSS: the BSS itself) above the 97.5th percentile of the permuted
+#differences. 95% intervals by resampling years (500). The climatology has (almost) no temporal signal, so test 2 is in
+#effect a test of the correlation against zero.
+#Inputs: 47's survey_prob.parquet, 41's bleaching_agreement_k_regional.csv, data/bleach_validation/survey_dhw_allyears.npz
+#(71). Outputs in model_outputs/<spec>/[t<N>/], plus clim_loyo_survey.parquet (per-survey climatology).
+#Usage: python 75_skill_vs_climatology.py <spec> [t<N>]
+
+SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
+THR,TSUB=threshold_arg(sys.argv[2:])
+OUT="model_outputs/" + SPEC + "/" + TSUB
+NPERM=1000
+NBOOT=500
+N_REAL=1000
+NCPU=8
+P=pd.read_parquet(OUT + "survey_prob.parquet")
+S=pd.read_csv("data/bleach_validation/surveys_v2.csv",low_memory=False).set_index("survey").loc[P.survey]
+n=len(P)
+y=P.y.values.astype(bool)
+yr=P.Date_Year.values
+reg=P.region.values
+el=P.elnino.values
+L=[0]+list(leads)
+
+#### LOYO climatology through the impact model (realisations as 47/72: rng(1), coracle_v1 draws first) ####
+rng_b=np.random.default_rng(1)
+coefs=pd.read_csv("model_outputs/global_linear_lat_coefs.csv",index_col=0).x
+vcov=pd.read_csv("model_outputs/global_linear_lat_vcov.csv",index_col=0).loc[coefs.index,coefs.index].values
+rng_b.multivariate_normal(np.zeros(2),vcov,size=N_REAL)
+IM=Impact(SPEC)
+models=IM.model_of(S.coord_id.values)
+eps_m=IM.draws(N_REAL,rng_b)
+Z=np.load("data/bleach_validation/survey_dhw_allyears.npz")
+years=Z["years"]
+pidx={(int(c),int(m)):i for i,(c,m) in enumerate(Z["pairs"])}
+pi=np.array([pidx[(int(c),int(m))] for c,m in zip(S.coord_id,S.Date_Month)])
+exc,tot,cnt,nyr=np.zeros(n),np.zeros(n),np.zeros(n),np.zeros(n)
+for j,Y in enumerate(years):
+	dhw=Z["obs"][pi,j]
+	ok=np.isfinite(dhw)&(yr!=Y)
+	B=IM.bleach(np.broadcast_to(dhw[ok][:,None],(ok.sum(),N_REAL)),models[ok],years=yr[ok],eps=eps_m)
+	fin=np.isfinite(B)
+	exc[ok]+=(B>=THR).sum(1)
+	tot[ok]+=np.where(fin,B,0).sum(1)
+	cnt[ok]+=fin.sum(1)
+	nyr[ok]+=1
+p_clim=exc/cnt
+s_clim=tot/cnt
+pd.DataFrame(dict(survey=P.survey.values,p_clim=p_clim,s_clim=s_clim,n_years=nyr)).to_parquet(OUT + "clim_loyo_survey.parquet",index=False)
+print("LOYO climatology: years per survey",int(nyr.min()),"-",int(nyr.max()),"; mean p_clim",round(float(p_clim.mean()),3),flush=True)
+
+#### Yes/no rules: 50% (P1) and regionally tuned k (P2), LOYO per region and held-out year (as 41) ####
+K=pd.read_csv(OUT + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
+kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
+def tune_k(p):
+	k=np.full(n,0.5)
+	for g in np.unique(reg):
+		gi=reg==g
+		for Y in np.unique(yr[gi]):
+			tr=gi&(yr!=Y)
+			if y[tr].sum()>0:
+				fb=np.array([(p[tr]>=kk).sum() for kk in kgrid])/y[tr].sum()
+				k[gi&(yr==Y)]=kgrid[np.argmin(np.abs(fb-1))]
+	return k
+k_clim=tune_k(p_clim)
+pF={l:P["p_" + str(l)].values for l in L}
+sF={l:P["s_" + str(l)].values for l in L}
+yes1F={l:pF[l]>=0.5 for l in L}
+yes2F={l:pF[l]>=K.reindex(list(zip(reg,np.full(n,l),yr))).values for l in L}
+yes1C,yes2C=p_clim>=0.5,p_clim>=k_clim
+
+strata={"All":np.ones(n,bool),"El Nino":el,"non-El Nino":~el}
+strata.update({r:reg==r for r in bleach_regions if (reg==r).any()})
+strata.update({r + "|El Nino":(reg==r)&el for r in bleach_regions if ((reg==r)&el).any()})
+uyears,year_idx=np.unique(yr,return_inverse=True)
+rng=np.random.default_rng(13)
+flips=rng.random((NPERM,len(uyears)))<0.5
+boots=np.stack([np.bincount(rng.integers(0,len(uyears),len(uyears)),minlength=len(uyears)) for i in range(NBOOT)])
+
+def auc(score,yy):
+	r=rankdata(score)
+	npos=yy.sum()
+	return (r[yy].sum()-npos*(npos+1)/2)/(npos*(len(yy)-npos))
+def sedi(yes,yy,w):
+	return float(yesno_metrics((w*(yes&yy)).sum(),(w*(~yes&yy)).sum(),(w*(yes&~yy)).sum(),(w*(~yes&~yy)).sum())["sedi"])
+def pooled(m,s,p,y1,y2,w=None):
+	"""ROC, Brier, SEDI P1/P2 of one score set on stratum m (w: survey weights = year multiplicities)."""
+	yy=y[m]
+	if w is None:
+		roc,w=auc(s[m],yy),np.ones(m.sum())
+	else:
+		idx=np.repeat(np.arange(m.sum()),w.astype(int))
+		roc=auc(s[m][idx],yy[idx])
+	return dict(roc=roc,brier=(w*(yy-p[m])**2).sum()/w.sum(),sedi_P1=sedi(y1[m],yy,w),sedi_P2=sedi(y2[m],yy,w))
+def compare(f,c):
+	return dict(roc=f["roc"]-c["roc"],bss=1-f["brier"]/c["brier"],sedi_P1=f["sedi_P1"]-c["sedi_P1"],sedi_P2=f["sedi_P2"]-c["sedi_P2"])
+
+def pooled_lead(l):
+	rows=[]
+	for s_,m in strata.items():
+		yy=y[m]
+		if yy.all() or not yy.any():
+			continue
+		F,C=(sF[l],pF[l],yes1F[l],yes2F[l]),(s_clim,p_clim,yes1C,yes2C)
+		vf,vc=pooled(m,*F),pooled(m,*C)
+		obs=compare(vf,vc)
+		null={k:[] for k in obs}
+		for b in range(NPERM):
+			sw=flips[b][year_idx]
+			a=tuple(np.where(sw,xc,xf) for xf,xc in zip(F,C))
+			c=tuple(np.where(sw,xf,xc) for xf,xc in zip(F,C))
+			for k,v in compare(pooled(m,*a),pooled(m,*c)).items():
+				null[k].append(v)
+		bf,bc,bd=[],[],[]
+		for b in range(NBOOT):
+			w=boots[b][year_idx[m]]
+			if not (w*yy).any() or not (w*~yy).any():
+				continue
+			f_,c_=pooled(m,*F,w=w),pooled(m,*C,w=w)
+			bf.append(f_)
+			bc.append(c_)
+			bd.append(compare(f_,c_))
+		for k,v in obs.items():
+			nv=np.array(null[k])
+			q=np.nanquantile(nv,0.975)
+			dd=np.array([d[k] for d in bd])
+			base=k if k!="bss" else "brier"
+			fv=[d[base] for d in bf]
+			rows.append(dict(stratum=s_,lead=l,metric=k,value=vf[base] if k!="bss" else v,clim=vc[base] if k!="bss" else 0.0,
+				diff=v,diff_lo=np.nanquantile(dd,0.025),diff_hi=np.nanquantile(dd,0.975),
+				lo=np.nanquantile(fv,0.025) if k!="bss" else np.nanquantile(dd,0.025),
+				hi=np.nanquantile(fv,0.975) if k!="bss" else np.nanquantile(dd,0.975),
+				clim_lo=np.nanquantile([d[base] for d in bc],0.025) if k!="bss" else 0.0,
+				clim_hi=np.nanquantile([d[base] for d in bc],0.975) if k!="bss" else 0.0,
+				null_median=np.nanmedian(nv),null_p975=q,p_value=(np.sum(nv>=v)+1)/(np.isfinite(nv).sum()+1),
+				significant=bool(v>q)))
+	print("pooled lead",l,"done",flush=True)
+	return rows
+
+#### Season, site and region-season groups (tests 2 and 3) ####
+lat=S.Latitude_Degrees.values
+season=yr+((lat<0)&(P.Date_Month.values>=7))
+site=(S.dataset.fillna("coracle").astype(str)+"_"+S.Site_ID.astype(str)).values
+useasons,season_idx=np.unique(season,return_inverse=True)
+sflips=rng.random((NPERM,len(useasons)))<0.5
+sboots=np.stack([np.bincount(rng.integers(0,len(useasons),len(useasons)),minlength=len(useasons)) for i in range(NBOOT)])
+grp_codes=pd.factorize(pd.Series(reg).astype(str)+"_"+pd.Series(season).astype(str))[0]
+
+#### 3: ROC within region-seasons (pairs within a group only), via ranks within groups ####
+def group_U(score,m):
+	"""Per-group Mann-Whitney U (positives above negatives) and number of pos x neg pairs, stratum m."""
+	g=grp_codes[m]
+	yy=y[m]
+	#scores are % bleaching (0-100), so g * 1000 + score orders by group, then score; average ranks for ties
+	r=rankdata(g*1000.0+score[m])
+	ng=np.bincount(g,minlength=grp_codes.max()+1)
+	start=np.cumsum(ng)-ng
+	rw=r-start[g]
+	npos=np.bincount(g,weights=yy,minlength=len(ng))
+	U=np.bincount(g,weights=rw*yy,minlength=len(ng))-npos*(npos+1)/2
+	return U,npos*(ng-npos)
+grp_season=pd.Series(season_idx).groupby(grp_codes).first().reindex(np.arange(grp_codes.max()+1)).values
+def within_lead(l):
+	rows=[]
+	sf=sF[l]
+	for s_,m in strata.items():
+		Uf,pairs=group_U(sf,m)
+		Uc,_=group_U(s_clim,m)
+		if pairs.sum()==0:
+			continue
+		vf,vc=Uf.sum()/pairs.sum(),Uc.sum()/pairs.sum()
+		nd=np.empty(NPERM)
+		for b in range(NPERM):
+			sw=sflips[b][season_idx]
+			Ua,_=group_U(np.where(sw,s_clim,sf),m)
+			Ub,_=group_U(np.where(sw,sf,s_clim),m)
+			nd[b]=(Ua.sum()-Ub.sum())/pairs.sum()
+		W=sboots[:,grp_season]     #season multiplicities per group (groups lie within one season: exact)
+		bf,bc=(W@Uf)/(W@pairs),(W@Uc)/(W@pairs)
+		q=np.quantile(nd,0.975)
+		rows.append(dict(stratum=s_,lead=l,metric="roc_within_season",value=vf,clim=vc,diff=vf-vc,
+			diff_lo=np.nanquantile(bf-bc,0.025),diff_hi=np.nanquantile(bf-bc,0.975),lo=np.nanquantile(bf,0.025),
+			hi=np.nanquantile(bf,0.975),clim_lo=np.nanquantile(bc,0.025),clim_hi=np.nanquantile(bc,0.975),
+			n_groups=int((pairs>0).sum()),null_median=np.median(nd),null_p975=q,
+			p_value=(np.sum(nd>=vf-vc)+1)/(NPERM+1),significant=bool(vf-vc>q)))
+	print("within-season lead",l,"done",flush=True)
+	return rows
+
+if __name__=="__main__":
+	with Pool(NCPU) as pool:
+		R=pd.DataFrame(sum(pool.map(pooled_lead,L),[]))
+		W_=pd.DataFrame(sum(pool.map(within_lead,L),[]))
+	R.to_csv(OUT + "skill_vs_clim.csv",index=False)
+	W_.to_csv(OUT + "within_season_roc.csv",index=False)
+	pd.set_option("display.width",250)
+	print("Pooled skill vs LOYO climatology (value, clim, significant)")
+	print(R[R.lead.isin([0,1,3,5,7])].pivot_table(index=["metric","stratum"],columns="lead",values=["value","clim","significant"]).round(3).to_string())
+	print("Within-season ROC")
+	print(W_[W_.lead.isin([0,1,3,5,7])].pivot_table(index="stratum",columns="lead",values=["value","clim","significant"]).round(3).to_string())
+
+	#### 2: timing, region-season anomaly correlation of % bleached (threshold-free: default threshold run only) ####
+	if TSUB=="":
+		cols=["s_" + str(l) for l in L]
+		D=pd.DataFrame({"region":reg,"season":season,"site":site,"obs":S.Percent_Bleached.values,"clim":s_clim,
+			**{c:P[c].values for c in cols}})
+		while True:
+			nrs=D.groupby(["region","season"]).obs.transform("size")
+			nse=D.groupby("site").season.transform("nunique")
+			keep=(nrs>=10)&(nse>=2)
+			if keep.all():
+				break
+			D=D[keep]
+		V=["obs","clim"]+cols
+		SSn=D.groupby(["region","site","season"]).size().rename("n_surveys")
+		SS=D.groupby(["region","site","season"])[V].mean()
+		SS=SS-SS.groupby(level="site").transform("mean")
+		RS=SS.groupby(level=["region","season"]).mean()
+		RS["n_sites"]=SS.groupby(level=["region","season"]).size()
+		RS["n_surveys"]=SSn.groupby(level=["region","season"]).sum()
+		RS=RS.reset_index()
+		RS.to_csv(OUT + "timing_series.csv",index=False)
+		si=np.searchsorted(useasons,RS.season.values)
+		def wcorr(a,b,w):
+			a=a-np.average(a,weights=w)
+			b=b-np.average(b,weights=w)
+			return np.average(a*b,weights=w)/np.sqrt(np.average(a*a,weights=w)*np.average(b*b,weights=w))
+		groups={r:(RS.region==r).values for r in RS.region.unique()}
+		groups["All"]=np.ones(len(RS),bool)
+		rows=[]
+		for g,m in groups.items():
+			#Pooled: region means removed (within-region temporal correlation)
+			dm=lambda v:(v-RS.groupby("region")[v.name].transform("mean")).values if g=="All" else v.values
+			o=dm(RS.obs)[m]
+			c=dm(RS.clim)[m]
+			for l in L:
+				f=dm(RS["s_" + str(l)])[m]
+				one=np.ones(m.sum())
+				rf,rc=wcorr(f,o,one),wcorr(c,o,one)
+				nd=np.empty(NPERM)
+				for b in range(NPERM):
+					sw=sflips[b][si[m]]
+					nd[b]=wcorr(np.where(sw,c,f),o,one)-wcorr(np.where(sw,f,c),o,one)
+				bf,bc=[],[]
+				for b in range(NBOOT):
+					w=sboots[b][si[m]].astype(float)
+					if (w>0).sum()<3:
+						continue
+					bf.append(wcorr(f,o,w))
+					bc.append(wcorr(c,o,w))
+				bf,bc=np.array(bf),np.array(bc)
+				q=np.quantile(nd,0.975)
+				rows.append(dict(region=g,lead=l,metric="anom_corr",value=rf,clim=rc,diff=rf-rc,lo=np.nanquantile(bf,0.025),
+					hi=np.nanquantile(bf,0.975),diff_lo=np.nanquantile(bf-bc,0.025),diff_hi=np.nanquantile(bf-bc,0.975),
+					n_seasons=int(m.sum()),n_years=len(np.unique(RS.season[m])),null_median=np.median(nd),null_p975=q,
+					p_value=(np.sum(nd>=rf-rc)+1)/(NPERM+1),significant=bool(rf-rc>q)))
+		T=pd.DataFrame(rows)
+		T.to_csv(OUT + "timing_anomcorr.csv",index=False)
+		print("Timing: region-season anomaly correlation of % bleached (value, clim, significant)")
+		print(T[T.lead.isin([0,1,3,5,7])].pivot_table(index="region",columns="lead",values=["value","clim","significant"]).round(3).to_string())
+		print(T[T.lead==1][["region","n_seasons","n_years"]].to_string(index=False))
