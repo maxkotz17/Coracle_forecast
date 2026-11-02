@@ -2,10 +2,9 @@
 # Full rerun of the v2_mixed hindcast validation and forecast products after a change of the benchmark sample / impact
 # models (53), run locally (user 2026-10-30: rerun after the review of the external additions). HPC jobs 26 v2, 71 and 20
 # (per init) must have been submitted; 19 is submitted here after 41. Waits for the HPC jobs by name, copies outputs, runs:
-#  validation (LOYO impact models of 53, k tuned per impact region and lead in 41): 31 loyo -> 41 -> 47 -> 56 -> 72 staged
-#    (random-year observed DHW with the true model = exposure; with a random regional model, survey-weighted and uniform =
-#    full system) -> 73, for bleaching >= 10% and >= 40%; 75 (skill vs the LOYO climatology);
-#    figures 60, 77, and 54 with sig=obs and sig=full_uniform
+#  validation (LOYO impact models of 53, k tuned per impact region and lead in 41): 31 loyo -> 41 -> 47 (per-survey
+#    realisations) -> 75 (skill vs the leave-one-year-out climatology), for bleaching >= 10% and >= 40%; figures 60
+#    (Figure 1, and its anomcorr variant), 77, 78 (SI skill scores)
 #  forecast: 09, 12, 21, 35, 62 per init, GIFs 52 and 62
 # Usage: nohup bash submission_scripts/run_v2_validation_forecast.sh > logs_v2/driver.log 2>&1 &
 cd ~/Documents/projects/Coracle_forecast
@@ -38,21 +37,15 @@ for m in $INITS; do
 done
 for t in "" t40; do
 	run $PY 47_probabilistic_skill.py $SPEC $t
-	run $PY 56_shuffle_significance.py $SPEC $t
-	run $PY 72_random_year_significance.py $SPEC $t staged
-	run $PY 73_climatology_permutation.py $SPEC $t
 	run $PY 75_skill_vs_climatology.py $SPEC $t
+	run $PY 78_plot_skill_scores_SI.py $SPEC $t
 done
-#Figure 1 and 77: tests against the LOYO climatology (75 here, 76 on the HPC -> data/skill/dhw_vs_clim.csv)
+#Figure 1 (main), 77 (SI) and the anomaly-correlation variant of Figure 1 (SI): bleaching from 75, DHW from 76 / 59
+#(76 runs on the HPC and does not depend on the surveys)
+scp -q "nord4:$FA/skill/{dhw_vs_clim.csv,dhw_within_site_sedi.csv}" data/skill/ || step "FAILED copy 76 outputs"
 run $PY 60_plot_skill_overview_v2.py $SPEC
+run $PY 60_plot_skill_overview_v2.py $SPEC anomcorr
 run $PY 77_plot_skill_vs_climatology.py $SPEC
-for sg in obs full_uniform; do
-	for t in "" t40; do
-		run $PY 54_plot_bleaching_products.py $SPEC $t sig=$sg
-		run $PY 54_plot_bleaching_products.py $SPEC regions $t sig=$sg
-		run $PY 54_plot_bleaching_products.py $SPEC regions elnino $t sig=$sg
-	done
-done
 
 # 3. Forecast products from the HPC (19, 20)
 step "waiting for HPC jobs agg / exc"
