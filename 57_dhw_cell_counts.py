@@ -6,11 +6,10 @@ import os
 import sys
 from coracle_utils import *
 
-#Cell-level forecast member counts for the year-shuffle significance test of the DHW skill (58_dhw_shuffle.py):
-#for every initialization of one year, lead month 1-7 and forecast location (the 73,064 cells of 22/23, same order),
-#the number of members 0-24 with forecast DHW (monthly max) >= 4 (255 = missing: fewer than 25 members or any NaN).
-#Forecast DHW read as in 23_hindcast_counts.py.
-#Output: OUT_DIR/skill/cell_counts/cell_counts4_<year>.npz (inits, counts (init, lead, cell) uint8, coord_id).
+#Cell-level forecast member counts (inputs of 76 and 79): for every initialization of one year, lead month 1-7 and
+#forecast location (the 73,064 cells of 22/23, same order), the number of members 0-24 with forecast DHW (monthly max)
+#>= 4 and >= 8 (255 = missing: fewer than 25 members or any NaN). Forecast DHW read as in 23_hindcast_counts.py.
+#Output: OUT_DIR/skill/cell_counts/cell_counts<4|8>_<year>.npz (inits, counts (init, lead, cell) uint8, coord_id).
 #Usage: python 57_dhw_cell_counts.py <year> (HPC, one job per year, as 23)
 
 year=int(sys.argv[1])
@@ -19,7 +18,7 @@ ids=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".n
 available=set(f.split("=")[1] for f in os.listdir(FORECAST_DIR + "dhw"))
 out=OUT_DIR + "skill/cell_counts/"
 os.makedirs(out,exist_ok=True)
-done,counts=[],[]
+done,counts=[],{4:[],8:[]}
 for init in inits:
 	if init.strftime("%Y-%m") not in available:
 		continue
@@ -31,10 +30,13 @@ for init in inits:
 	A=np.full((25,7,len(ids)),np.nan,dtype=np.float32)
 	A[F.member.values[keep],F.lead_month.values[keep]-1,cols[keep]]=F.dhw.values[keep]
 	del F
-	c=(A>=4).sum(0).astype(np.uint8)
-	c[~np.isfinite(A).all(0)]=255
+	miss=~np.isfinite(A).all(0)
+	for t in counts:
+		c=(A>=t).sum(0).astype(np.uint8)
+		c[miss]=255
+		counts[t].append(c)
 	done.append(init.strftime("%Y-%m"))
-	counts.append(c)
 	print(init.strftime("%Y-%m") + " done",flush=True)
-np.savez_compressed(out + "cell_counts4_" + str(year) + ".npz",inits=np.array(done),counts=np.stack(counts),coord_id=ids)
+for t,c in counts.items():
+	np.savez_compressed(out + "cell_counts" + str(t) + "_" + str(year) + ".npz",inits=np.array(done),counts=np.stack(c),coord_id=ids)
 print("Saved " + str(len(done)) + " initializations")
