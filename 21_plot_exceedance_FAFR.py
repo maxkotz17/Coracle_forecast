@@ -96,7 +96,8 @@ if __name__=="__main__":
 	SPEC,SUF,FIGDIR=spec_args(sys.argv[2:])
 	E=pd.read_csv("data/exceedance_curves_pixels_" + tag + SUF + ".csv")
 	M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + SUF + ".csv")
-	for reg in regions:
+	#Global figure only (user 2026-11-02: the regional curves are in 35's combined SI figures)
+	for reg in ["Global"]:
 		fig,axs=plt.subplots(2,2,figsize=(WIDTH,5.8))
 		for j,(var,xlabel,thresholds) in enumerate(variables):
 			exceedance_panel(axs[0,j],E,reg,var)
@@ -117,4 +118,4 @@ if __name__=="__main__":
 		fig.tight_layout(rect=(0,0,1,0.96))
 		fig.savefig(FIGDIR + "exceedance_FAFR_" + reg + "_pixels_" + tag + RSX + ".png",dpi=300)
 		plt.close(fig)
-	print("Saved " + FIGDIR + "exceedance_FAFR_<region>_pixels_" + tag + RSX + ".png for " + ", ".join(regions))
+	print("Saved " + FIGDIR + "exceedance_FAFR_Global_pixels_" + tag + RSX + ".png")
