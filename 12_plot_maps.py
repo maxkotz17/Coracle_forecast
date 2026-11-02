@@ -39,6 +39,9 @@ MS=0.5 if pixels else 2
 def bin_pixels(P,res=0.25):
 	"""All forecast locations (19_pixels_aggregate.py) aggregated to res-degree cells: medians of
 	continuous fields, majority of flags; renamed to the site map-data columns."""
+	#Exposure categories: 50% rule (19 writes the tuned-k rule as exposed_* and the 50% rule as exposed_*_50 since 2026-11-02)
+	if "exposed_DHW4_fact_50" in P:
+		P=P.drop(columns=["exposed_DHW4_fact","exposed_DHW4_cf"]).rename(columns={"exposed_DHW4_fact_50":"exposed_DHW4_fact","exposed_DHW4_cf_50":"exposed_DHW4_cf"})
 	P=P.rename(columns={"P_DHW4_fact":"P4_fact","P_DHW8_fact":"P8_fact","exposed_DHW4_fact":"exposed4_fact",
 		"exposed_DHW4_cf":"exposed4_cf","FAFR_DHW8":"FAR8"})
 	P["lat"]=np.floor(P.lat/res)*res+res/2

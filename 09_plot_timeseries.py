@@ -17,10 +17,12 @@ from coracle_utils import *
 #pixels mode (all forecast locations, 19_pixels_aggregate.py): row 2 shows bleaching >= 10% (solid)
 #and >= 20% (dashed), global impact model only
 #Usage: python 09_plot_timeseries.py <tag, e.g. 2026-10_dGMT2025_coraltemp> [pixels] [spec] [rule=k|p50]
-#Two forecast products for the v2 specs (19 rule column; user 2026-10-30), one figure each: rule=p50 (% of locations
-#where >= 50% of members / realisations reach the threshold; no shading) -> timeseries_pixels_<tag>_p50.png, rule=k
-#(bleaching: fraction of realisations >= the k tuned per impact region and lead, shading = range of the leave-one-year-out
-#k; DHW as p50) -> timeseries_pixels_<tag>_k.png. Without rule= both are made.
+#Two forecast products for the v2 specs (19 rule column; user 2026-10-30, DHW k 2026-11-02), one figure each: rule=p50
+#(conservative: % of locations where >= 50% of members / realisations reach the threshold; no shading)
+#-> timeseries_pixels_<tag>_p50.png, rule=k (expected extent: fraction of members / realisations >= the k tuned per region
+#and lead to frequency bias 1, DHW 79 and bleaching 41; shading = range of the leave-one-year-out k)
+#-> timeseries_pixels_<tag>_k.png. Without rule= both are made. Regions = impact regions (63/70), labels as Figure 1
+#(skillplots.rlab); bleaching panels only for regions with an impact model, n = locations with a model.
 #spec (v2_mixed / v2_linear; pixels only): bleaching of the impact models of 53 (19 <tag> <spec>) -> figs/Nino_forecast/<spec>/
 
 tag=sys.argv[1]
@@ -40,7 +42,7 @@ if pixels:
 			subprocess.run([sys.executable,sys.argv[0]]+sys.argv[1:]+["rule=" + r],check=True)
 		sys.exit(0)
 	if "rule" in ts.columns:
-		ts=ts[(ts.rule==RULE)|((ts.variable=="DHW")&(ts.rule=="p50"))] if RULE=="k" else ts[ts.rule==RULE]
+		ts=ts[ts.rule==RULE]
 	dhw=ts[ts.variable=="DHW"]
 	bl=ts[ts.variable=="Bleaching"].assign(model=lambda d: np.where(d.threshold==10,"global","b20"))
 	#second bleaching threshold: 20% (coracle_v1) or 40% (v2 specs; 19 <tag> <spec>)
@@ -58,6 +60,7 @@ if pixels:
 		"Red_Sea","Tropical_Eastern_Pacific"] if SPEC else ["Global","Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific"])
 else:
 	regions=["Global","Caribbean","East_Africa","Coral_Triangle","GBR","SW_Pacific"]
+from skillplots import rlab
 labels={"Global":"Global","Caribbean":"Tropical Atlantic" if SPEC else "Caribbean","NW_Pacific":"NW Pacific",
 	"Western_Indian_Ocean":"Western Indian Ocean","Red_Sea":"Red Sea & Arabia","Tropical_Eastern_Pacific":"Tropical Eastern Pacific","Coral_Triangle":"Coral Triangle","East_Africa":"East Africa",
 	"Coral_Triangle_S":"Southern Coral Triangle","Coral_Triangle_NE":"N. & E. Coral Triangle",
@@ -85,9 +88,15 @@ def plot_series(ax,var,reg):
 	#Ticks every 3 months from the first forecast month (initialization), e.g. Oct/Jan/Apr or May/Aug/Nov
 	ax.set_xticks(sorted(dhw.month.unique())[::3])
 
-def nlabel(reg,sep=" "):
-	n=int(dhw.loc[dhw.region==reg,"nsites"].iloc[0])
-	return labels[reg] + sep + "(n=" + format(n,",") + ")"
+if SPEC:
+	labels.update(rlab)
+def nlabel(reg,sep=" ",var="DHW"):
+	"""Region label with the number of locations (bleaching: locations with a model reaching each threshold)."""
+	d=dhw if var=="DHW" else bl
+	n=d[d.region==reg].groupby("threshold").nsites.first()
+	if len(n)>1 and n.nunique()>1:
+		return labels[reg] + sep + "(n=" + "; ".join(format(int(v),",") + " for ≥ " + str(t) + "%" for t,v in n.items()) + ")"
+	return labels[reg] + sep + "(n=" + format(int(n.iloc[0]),",") + ")"
 
 #Layout: two halves (DHW, bleaching), each a large global panel above the regions in 2 columns
 subregions=regions[1:]
@@ -101,24 +110,29 @@ for h,(var,ylabel) in enumerate([("DHW","Exceeding DHW threshold (%)"),
 	inner=gridspec.GridSpecFromSubplotSpec(1+nrow,2,subplot_spec=outer[h],height_ratios=[1.5]+[1]*nrow,hspace=0.35,wspace=0.12)
 	ax=fig.add_subplot(inner[0,:])
 	plot_series(ax,var,"Global")
-	ax.text(0.02,0.95,nlabel("Global"),transform=ax.transAxes,va="top")
+	ax.text(0.02,0.95,nlabel("Global",var=var),transform=ax.transAxes,va="top")
 	ax.set_ylabel(ylabel)
 	axes[(var,"Global")]=ax
 	for k,reg in enumerate(subregions):
 		ax=fig.add_subplot(inner[1+k//2,k%2],sharex=axes[(var,"Global")])
+		if pixels and var=="Bleaching" and not (bl.region==reg).any():
+			#no impact model in this region (DHW and attribution only): panel left empty
+			ax.axis("off")
+			continue
 		plot_series(ax,var,reg)
 		#Headroom above 100% for the region label, so it never covers the data
 		ax.set_ylim(-3,140)
 		ax.set_yticks([0,25,50,75,100])
-		ax.text(0.03,0.97,nlabel(reg,"\n"),transform=ax.transAxes,va="top")
+		ax.text(0.03,0.97,nlabel(reg,"\n",var),transform=ax.transAxes,va="top")
 		if k%2==1:
 			ax.tick_params(labelleft=False)
-		if k//2<nrow-1 and k+2<len(subregions):
+		below=subregions[k+2] if k+2<len(subregions) else None
+		if below is not None and not (pixels and var=="Bleaching" and not (bl.region==below).any()):
 			ax.tick_params(labelbottom=False)
 		axes[(var,reg)]=ax
 #Panel letters: global DHW, global bleaching, then DHW regions, then bleaching regions
 order=[("DHW","Global"),("Bleaching","Global")]+[("DHW",r) for r in subregions]+[("Bleaching",r) for r in subregions]
-for key in order:
+for key in [k_ for k_ in order if k_ in axes]:
 	axes[key].text(-0.02,1.03,next(letters),transform=axes[key].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 
 handles=[Line2D([],[],color=col["fact"],lw=1.5,label="Forecast"),

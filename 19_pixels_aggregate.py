@@ -24,9 +24,11 @@ from coracle_utils import *
 #region and lead to frequency bias 1 over all hindcast years (41 <spec> [t40]: bleaching_agreement_k_regional_allyears.csv,
 #copied to model_outputs/<spec>/[t40/] on the HPC); counterfactual with the same k. The 50% rule on the window maximum is
 #kept as exposed_*_50. FAFR (1 - P_cf / P_f of the window maximum) is unchanged.
-#Two forecast products (user 2026-10-30): "p50" = a location counts where >= 50% of members (DHW forecast) / realisations
-#(bleaching, counterfactual) reach the threshold (conservative, fewer false positives); "k" = bleaching where the fraction of
-#realisations reaches the tuned k (expected frequency; DHW: no k is tuned, the k product uses the 50% rule for DHW).
+#Two forecast products (user 2026-10-30, DHW k added 2026-11-02): "p50" = a location counts where >= 50% of members (DHW
+#forecast) / realisations (bleaching, counterfactual) reach the threshold (conservative, fewer false positives); "k" = where
+#the fraction reaches the tuned k (frequency bias 1, i.e. the expected extent): bleaching k of 41, DHW k of 79 (per region,
+#threshold and lead on all hindcast years: model_outputs/dhw_k_regional_allyears.csv; range: its LOYO folds), the same k
+#for the counterfactual. Per-location exposure: exposed_* = k rule, exposed_*_50 = 50% rule (DHW and bleaching).
 #Regional time series (column rule): "p50" and "k" per lead month (k: p05 / p95 = with the largest / smallest k of the
 #leave-one-year-out folds, bleaching_agreement_k_regional.csv), and "realisations" (median and 5-95% range over members /
 #realisations of the % of locations reaching the threshold). Summary table and FAFR curves (window l0-l1): rule "k" and
@@ -62,6 +64,12 @@ if SPEC:
 	KMIN={t:g.min() for t,g in KL.items()}
 	KMAX={t:g.max() for t,g in KL.items()}
 	print("Bleaching thresholds evaluated with the models:",REACH)
+	KD=pd.read_csv("model_outputs/dhw_k_regional_allyears.csv").set_index(["threshold","group","lead"]).k
+	KDL=pd.read_csv("model_outputs/dhw_k_regional.csv").groupby(["threshold","group","lead"]).k
+	KDMIN,KDMAX=KDL.min(),KDL.max()
+	def kmap(K,t,keys,l):
+		"""k per location (keys: region of each location) for threshold t and lead l; DHW k series indexed (threshold, group, lead)."""
+		return pd.Series(keys).map(K.xs((t,l),level=["threshold","lead"])).values.astype(float)
 	def bleach_field(X,models):
 		"""Heat-driven bleaching (real, lead_month, Site_ID) from DHW, realisation j with parameter draw j."""
 		X=X.transpose("real","lead_month","Site_ID")
@@ -125,15 +133,15 @@ for p in parts:
 		out["P_" + k + "_cf"]=p_c
 		out["exposed_" + k + "_fact"]=p_f>=0.5
 		out["exposed_" + k + "_cf"]=p_c>=0.5
-		if SPEC and var=="Bleaching":
+		if SPEC:
 			#tuned-k rule per lead month (see header)
 			out["exposed_" + k + "_fact_50"]=p_f>=0.5
 			out["exposed_" + k + "_cf_50"]=p_c>=0.5
 			ef=np.zeros(len(region),bool)
 			ec=np.zeros(len(region),bool)
 			for l in range(l0,l1+1):
-				kl=pd.Series(models).map(KREG[t].xs(l,level="lead")).values.astype(float)
-				ef|=ok&((fields[(var,"fact")].sel(lead_month=l)>=t).mean("real").values>=kl)
+				kl=pd.Series(models).map(KREG[t].xs(l,level="lead")).values.astype(float) if var=="Bleaching" else kmap(KD,t,region,l)
+				ef|=ok&((fields[(var,"fact")].sel(lead_month=l)>=t).mean(fdim).values>=kl)
 				ec|=ok&((fields[(var,"cf")].sel(lead_month=l)>=t).mean("real").values>=kl)
 			out["exposed_" + k + "_fact"]=ef
 			out["exposed_" + k + "_cf"]=ec
@@ -162,6 +170,9 @@ for p in parts:
 			if SPEC and var=="Bleaching":
 				for rname,K in [("k",KREG[t]),("k_lo",KMAX[t]),("k_hi",KMIN[t])]:
 					rules[rname]=np.stack([pd.Series(models).map(K.xs(l+1,level="lead")).values.astype(float) for l in range(pl.shape[0])])
+			elif SPEC:
+				for rname,K in [("k",KD),("k_lo",KDMAX),("k_hi",KDMIN)]:
+					rules[rname]=np.stack([kmap(K,t,region,l+1) for l in range(pl.shape[0])])
 			for rname,kk in rules.items():
 				yes=(pl>=kk)&ok[None,:]
 				for reg in regions:
@@ -201,7 +212,7 @@ curves=[]
 for rule in (["k","p50"] if SPEC else ["p50"]):
 	for var,t in thresholds:
 		k=var + str(t)
-		sx="_50" if (rule=="p50" and SPEC and var=="Bleaching") else ""
+		sx="_50" if (rule=="p50" and SPEC) else ""
 		for reg in regions:
 			s=P if reg=="Global" else P[P.region==reg]
 			s=s[s["valid_" + k]]
