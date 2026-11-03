@@ -73,7 +73,7 @@ def panel(ax,T,key,groups,metric=None,obs=True,clim=True,test=True,lw=1.2,col=No
 
 fig=plt.figure(figsize=(WIDTH,6.9))
 #Row 3 (thin, empty): region legend of c
-gs=gridspec.GridSpec(4,3,figure=fig,height_ratios=[1.05,1,0.01,1],hspace=0.45,wspace=0.55,left=0.085,right=0.97,top=0.97,bottom=0.065)
+gs=gridspec.GridSpec(4,3,figure=fig,height_ratios=[1.05,1,0.01,1],hspace=0.45,wspace=0.55,left=0.085,right=0.95,top=0.97,bottom=0.065)
 axa=fig.add_subplot(gs[0,:])
 axb,axc,axd=[fig.add_subplot(gs[1,k]) for k in range(3)]
 axe,axf,axg=[fig.add_subplot(gs[3,k]) for k in range(3)]
