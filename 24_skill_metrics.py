@@ -28,6 +28,13 @@ codes["region"]=codes.ECOREGION.map(eco_region)
 C=C.merge(codes,on="eco")
 M=M.merge(codes,on="eco")
 
+#Figure 1a (moved from the removed 32_dhw_roc.py, 2026-11-03): global % of cells with forecast "yes" (>= 50% of the 25
+#members, 23's fc_yes) and with observed exceedance, per initialization and lead -> skill/global_pct_by_init.csv
+G=C[C.ens=="m25"].groupby(["init","lead_month","target","threshold"])[["n","obs_yes","fc_yes"]].sum().reset_index()
+G["fc_pct"]=100*G.fc_yes/G.n
+G["obs_pct"]=100*G.obs_yes/G.n
+G.to_csv(D + "global_pct_by_init.csv",index=False)
+
 def in_windows(t):
 	t=pd.DatetimeIndex(t).to_period("M")
 	out=np.zeros(len(t),bool)
