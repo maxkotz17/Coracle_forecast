@@ -29,7 +29,7 @@ labels={"Global":"Global","Caribbean":"Tropical Atlantic","Coral_Triangle":"Cora
 	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific & E Indo-Pacific","Red_Sea":"Red Sea & Arabia","NW_Pacific":"NW Pacific",
 	"CT_S":"Southern Coral Triangle","CT_NE":"N. & E. Coral Triangle"}
 colors={"Global":"k","Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","Western_Indian_Ocean":"#1baf7a","GBR":"#e87ba4",
-	"SW_Pacific":"#6250d6","Red_Sea":"#c0392b","NW_Pacific":"#8c6d31","CT_S":"#c4501c","CT_NE":"#f2a46b"}
+	"SW_Pacific":"#6250d6","Red_Sea":"#d4a017","NW_Pacific":"#8c6d31","CT_S":"#c4501c","CT_NE":"#f2a46b"}
 #x axis per panel: 99th percentile of the panel's survey DHW, rounded up to an even number, at least 12
 xmax=lambda g:max(12,2*int(np.ceil(H[H.group==g].DHW.quantile(0.99)/2)))
 
