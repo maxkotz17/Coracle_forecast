@@ -122,3 +122,42 @@ class Impact:
 				T=th[:,None,:]+(eps[m][None,:D.shape[1],:] if eps is not None else 0)
 				out[i]=self._f(m,T,D,al[i][:,None])
 		return out
+
+def heat_driven_obs(S,spec,min_years=3,root="model_outputs/"):
+	"""Observed heat-driven bleaching of validation surveys (user 2026-11-03): observed % bleached minus the zero-DHW baseline
+	of the full fit of the survey's coral reef province model (53): site fixed effect (own effect only for sites fitted on
+	>= min_years years, otherwise the mean site effect of its ecoregion, else of the province: a site effect estimated from one
+	or two years largely absorbs those years' anomaly) + ecoregion x calendar-month effect + mean year effect (level only; the
+	survey year's own year effect is kept: it carries the year-specific signal being verified) + f(0) (sigmoid models).
+	The fixed effects are identified up to constants that cancel in this sum. S: Site_ID, Ecoregion_Name, Date_Month,
+	coord_id, Percent_Bleached. Returns an array (NaN where the province has no bleaching model)."""
+	I=Impact(spec,root)
+	models=I.model_of(S.coord_id.values)
+	F=pd.read_csv(root + spec + "/fixed_effects.csv.gz",dtype={"level":str,"held_out":str})
+	F=F[F.held_out=="full"]
+	site=S.Site_ID.astype("Int64").astype(str).values
+	eco=S.Ecoregion_Name.astype(str).values
+	ecomonth=(S.Ecoregion_Name.astype(str)+"_"+S.Date_Month.astype(int).astype(str)).values
+	ny=pd.read_csv("data/benchmark_bleaching_panel_v2.csv",low_memory=False,usecols=["Site_ID","Date_Year"]).groupby("Site_ID").Date_Year.nunique()
+	ny.index=pd.Index(ny.index).astype("Int64").astype(str)
+	nys=pd.Series(site).map(ny).fillna(0).values
+	site_eco=pd.Series(eco,index=site).groupby(level=0).first()
+	B=np.full(len(S),np.nan)
+	for m in np.unique(models):
+		if m=="None" or m not in I.form:
+			continue
+		i=np.flatnonzero(models==m)
+		f=F[F.model==m]
+		fs=f[f.fe=="Site_ID"].set_index("level").value
+		fe=f[f.fe=="Ecoregion_Name^Date_Month"].set_index("level").value
+		fy=f[f.fe=="Date_Year"].value.mean()
+		eco_mean=fs.groupby(site_eco.reindex(fs.index).values).mean()
+		own=pd.Series(site[i]).map(fs).values
+		em=pd.Series(eco[i]).map(eco_mean).values
+		s_eff=np.where((nys[i]>=min_years)&np.isfinite(own),own,np.where(np.isfinite(em),em,fs.mean()))
+		e=pd.Series(ecomonth[i]).map(fe).values
+		e=np.where(np.isfinite(e),e,fe.mean())
+		th=I.full[m]
+		f0=0.0 if I.form[m]=="linear" else float(logistic(0,np.clip(th[0],0,100),th[1],max(th[2],0.1)))
+		B[i]=s_eff+e+fy+f0
+	return S.Percent_Bleached.values-B

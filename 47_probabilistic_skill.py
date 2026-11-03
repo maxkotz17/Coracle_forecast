@@ -2,14 +2,16 @@ import numpy as np
 import pandas as pd
 import sys
 import os
-from impact import threshold_arg,drop_excluded,regions_reaching,Impact
+from impact import threshold_arg,drop_excluded,regions_reaching,Impact,heat_driven_obs
 from skillplots import leads
 
 #Per-survey bleaching forecasts of the hindcast validation (input of 75): for every validation survey and lead (0 =
 #observed DHW, 1-7 = forecast members 0-24) the 1000 realisations (hindcast member x impact-parameter draw around the
 #leave-one-year-out parameters of the survey's year; regional models of <spec>, impact.py; zero-DHW baseline) give
 #p = fraction of realisations >= threshold (yes/no rules: 50% and the tuned k of 41) and s = mean predicted heat-driven
-#bleaching (continuous score for ROC areas and the timing tests). Random draws as before (rng(1): coracle_v1 draws
+#bleaching (continuous score for ROC areas and the timing tests). Target (user 2026-11-03): observed HEAT-DRIVEN bleaching
+#obs_adj (observed minus the zero-DHW baseline of the province model, impact.heat_driven_obs; y = obs_adj >= threshold),
+#consistent with the heat-driven forecast; total observed bleaching kept as obs. Random draws as before (rng(1): coracle_v1 draws
 #first, then the regional draws), so the realisations are identical to 41.
 #(Cleanup 2026-11-02: the exploratory probabilistic scores, DHW part and figures of this script were dropped; see git
 #history.)
@@ -36,7 +38,9 @@ S=S[S.survey.isin(Fm.dropna().index)&S.obs_cell.notna()&S.clim_dhw.notna()].rese
 Fm=Fm.loc[S.survey]
 DHW={l:Fm[l].values for l in leads}
 DHW[0]=S.obs_cell.values[:,None]
-y=(S.Percent_Bleached>=THR).values
+#Observed heat-driven bleaching (user 2026-11-03): observed minus the zero-DHW baseline of the province model (impact.py)
+obs_adj=heat_driven_obs(S,SPEC)
+y=obs_adj>=THR
 t=pd.PeriodIndex.from_fields(year=S.Date_Year,month=S.Date_Month,freq="M")
 elnino=np.any([(t>=pd.Period(a,"M"))&(t<=pd.Period(b,"M")) for a,b in windows],axis=0)
 S["region"]=S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region)
@@ -56,5 +60,5 @@ for l in [0]+list(leads):
 	prob[l]=(B>=THR).mean(1)
 	score[l]=B.mean(1)
 pd.DataFrame({"survey":S.survey.values,"Date_Year":S.Date_Year.values,"Date_Month":S.Date_Month.values,"region":S.region.values,
-	"y":y,"elnino":elnino,**{"p_" + str(l):prob[l] for l in [0]+list(leads)},**{"s_" + str(l):score[l] for l in [0]+list(leads)}}).to_parquet(OUT + "survey_prob.parquet",index=False)
+	"y":y,"obs_adj":obs_adj,"obs":S.Percent_Bleached.values,"elnino":elnino,**{"p_" + str(l):prob[l] for l in [0]+list(leads)},**{"s_" + str(l):score[l] for l in [0]+list(leads)}}).to_parquet(OUT + "survey_prob.parquet",index=False)
 print("Saved",OUT + "survey_prob.parquet",len(S),"surveys")

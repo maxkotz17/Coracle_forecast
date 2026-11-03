@@ -208,6 +208,12 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   the other years; bleaching: observed DHW of the other years through the impact model, 75). Paired year-swap
   permutation, significant above the one-sided 95th percentile. Timing tests (within-site SEDI, anomaly correlations)
   against zero instead: within a site the LOYO climatology only reflects the left-out year / survey month.
+- Bleaching validation target (user 2026-11-03): observed HEAT-DRIVEN bleaching, consistent with the forecast product
+  f(DHW) - f(0): observed % bleached minus the zero-DHW baseline of the full fit of the survey's province model (site effect
+  if the site was fitted on >= 3 years, else the ecoregion-mean site effect; + ecoregion x month effect + mean year effect +
+  f(0)); the survey year's own year effect is kept (year-specific signal, and removing it would leak the outcome).
+  `impact.heat_driven_obs`, used by 41 (k tuned to these events, also the forecast k product), 47 (`y`, `obs_adj`) and 75.
+  Exploratory comparison with total bleaching and leave-one-year-out baselines: 80.
 - Main score: SEDI (warning decision; ROC also ranks by climatological heat). Rules: 50% agreement and k tuned per region
   and lead to frequency bias 1 (probabilities themselves are not recalibrated: BSS not significant, user decision).
 - Significance markers only where the test can be calibrated (memory): no markers for per-region bleaching timing or

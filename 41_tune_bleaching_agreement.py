@@ -67,7 +67,12 @@ Fm=Fm.loc[S.survey]
 nmem=25
 DHW={l:Fm[l].values for l in leads}
 DHW[0]=S.obs_cell.values[:,None]
-y=(S.Percent_Bleached>=thr).values
+#v2 specs: observed heat-driven bleaching (user 2026-11-03; zero-DHW baseline of the province model removed, impact.py)
+if SPEC:
+	from impact import heat_driven_obs
+	y=heat_driven_obs(S,SPEC)>=thr
+else:
+	y=(S.Percent_Bleached>=thr).values
 t=pd.PeriodIndex.from_fields(year=S.Date_Year,month=S.Date_Month,freq="M")
 windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
 elnino=np.any([(t>=pd.Period(a,"M"))&(t<=pd.Period(b,"M")) for a,b in windows],axis=0)

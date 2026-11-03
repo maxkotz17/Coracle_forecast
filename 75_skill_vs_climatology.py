@@ -12,6 +12,8 @@ from impact import Impact,threshold_arg
 #month in each other year 1986-2025 (own survey year left out), each run through the 1000 realisations of 47 (impact
 #parameter draws around the leave-one-year-out parameters of the survey's own year), so p_clim = fraction of
 #(year x draw) realisations >= threshold and the continuous score = mean predicted heat-driven bleaching.
+#Target (user 2026-11-03): observed heat-driven bleaching of 47 (survey_prob: y, obs_adj; zero-DHW baseline of the
+#province model removed), also for the timing and within-site tests.
 #Three tests, each forecast (leads 1-7) and observed DHW (lead 0) against the climatology:
 # 1 pooled: ROC area (continuous score), Brier skill score (p vs p_clim) and SEDI of the 50% rule (P1) and of the
 #   regionally tuned k (P2; forecast: 41's LOYO k; climatology: k tuned the same way on p_clim), strata all / El Nino /
@@ -297,7 +299,7 @@ if __name__=="__main__":
 	#### 2: timing, region-season anomaly correlation of % bleached (threshold-free: default threshold run only) ####
 	if TSUB=="":
 		cols=["s_" + str(l) for l in L]
-		D=pd.DataFrame({"region":reg,"season":season,"site":site,"obs":S.Percent_Bleached.values,"clim":s_clim,
+		D=pd.DataFrame({"region":reg,"season":season,"site":site,"obs":P.obs_adj.values,"clim":s_clim,
 			**{c:P[c].values for c in cols}})
 		while True:
 			nrs=D.groupby(["region","season"]).obs.transform("size")
@@ -377,7 +379,7 @@ if __name__=="__main__":
 	#one random reordering of the seasons per region applied to the forecasts of all its sites (the order of each
 	#site's seasons follows the region's permuted order), pooled: independent per region. drop1_min/max: range of the
 	#score with one season left out (robustness).
-	Dw=pd.DataFrame({"region":reg,"season":season,"site":site,"obs":S.Percent_Bleached.values,"clim_all":s_clim_all,**{"s_" + str(l):P["s_" + str(l)].values for l in L}})
+	Dw=pd.DataFrame({"region":reg,"season":season,"site":site,"obs":P.obs_adj.values,"clim_all":s_clim_all,**{"s_" + str(l):P["s_" + str(l)].values for l in L}})
 	SW=Dw.groupby(["region","site","season"]).mean().reset_index().sort_values(["site","season"])
 	SW["y"]=SW.obs>=THR
 	def mixed_sites(D_):
