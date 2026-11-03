@@ -21,7 +21,7 @@ from skillplots import yesno_metrics
 #frequency bias 1 on the other years, as 41 for bleaching; climatology k tuned the same way); sedi_within = SEDI within
 #region-months (in every region x target month the observed number of cells with DHW >= 4 is called yes from the top of
 #the probability, ties sharing the remaining calls: only WHICH cells is scored; contingency pooled over region-months with
-#both outcomes). Strata all / El Nino / non-El Nino and each region (all months); max_year_share = largest share of a
+#both outcomes); sedi_within_month = the same within target months over all provinces (2026-11-03). Strata all / El Nino / non-El Nino and each region (all months); max_year_share = largest share of a
 #single year in the events (calibration check of the per-region tests). Hit rate, false alarm rate / ratio and frequency
 #bias of both rules (metric_P1: 50%, _P2: tuned k; forecast and climatology, no test) for the SI figure 78.
 #Usage: python 76_dhw_vs_climatology.py [nosite] (nosite: skip the within-cell timing test, ~30 min)
@@ -111,6 +111,12 @@ for l in range(7):
 	#counts (hits, false alarms): the obs axis is (non-event, event), so reversed
 	CNT[l]=dict(sedi_k=(tuned_counts(hf)[...,::-1],tuned_counts(hc)[...,::-1],PN,np.ones(PN.shape[:3],bool)),
 		sedi_within=(within_counts(hf)[...,::-1],within_counts(hc)[...,::-1],PN,(PN[...,0]>0)&(PN[...,1]>0)))
+	#Within target months over all provinces (user 2026-11-03: which cells anywhere, including which provinces): one group
+	#per month, stored in province slot 0 (zeros elsewhere), evaluated for the all / El Nino / non-El Nino strata only
+	pad=lambda a:np.concatenate([a,np.zeros(a.shape[:2]+(R_-1,)+a.shape[3:],a.dtype)],2)
+	PNm=pad(PN.sum(2,keepdims=True))
+	CNT[l]["sedi_within_month"]=(pad(within_counts(hf.sum(2,keepdims=True))[...,::-1]),pad(within_counts(hc.sum(2,keepdims=True))[...,::-1]),
+		PNm,(PNm[...,0]>0)&(PNm[...,1]>0))
 	print("lead",l+1,"histograms",flush=True)
 pb=np.arange(NB)/1000
 def scores(h):
@@ -162,6 +168,8 @@ cstrata={**{s:(m,np.ones(R_,bool)) for s,m in strata.items()},**{r:(np.ones((Ny,
 for l in range(7):
 	for metric,(cf,cc,PN,mix) in CNT[l].items():
 		for s,(m,rm) in cstrata.items():
+			if metric=="sedi_within_month" and s not in strata:
+				continue
 			w=(m[:,:,None]&rm[None,None,:]&mix).astype(float)          #(year, month, region)
 			yf=np.einsum("ymr,ymro->yo",w,cf)                         #per year: hits, false alarms
 			yc=np.einsum("ymr,ymro->yo",w,cc)

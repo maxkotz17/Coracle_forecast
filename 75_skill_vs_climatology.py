@@ -203,13 +203,14 @@ def group_U(score,m):
 	npos=np.bincount(g,weights=yy,minlength=len(ng))
 	U=np.bincount(g,weights=rw*yy,minlength=len(ng))-npos*(npos+1)/2
 	return U,npos*(ng-npos)
-def group_hits(score,m):
+def group_hits(score,m,codes=None):
 	"""Per-group hits and false alarms when, in every group, the n_pos highest-scored surveys are called yes (frequency
-	bias 1 within each region-season: the observed number of bleached surveys is given, the score picks WHICH surveys;
-	ties at the cut share the remaining yes calls)."""
-	g=grp_codes[m]
+	bias 1 within each group: the observed number of bleached surveys is given, the score picks WHICH surveys; ties at
+	the cut share the remaining yes calls). Groups: province-seasons (default) or codes (e.g. seasons)."""
+	codes=grp_codes if codes is None else codes
+	g=codes[m]
 	yy=y[m]
-	ng=np.bincount(g,minlength=grp_codes.max()+1)
+	ng=np.bincount(g,minlength=codes.max()+1)
 	start=np.cumsum(ng)-ng
 	key=g*1000.0+(100-score[m])     #descending score within group
 	above=rankdata(key,method="min")-1-start[g]
@@ -220,30 +221,35 @@ def group_hits(score,m):
 def sedi_hits(h,fa,npos,nneg):
 	return float(yesno_metrics(h,npos-h,fa,nneg-fa)["sedi"])
 grp_season=pd.Series(season_idx).groupby(grp_codes).first().reindex(np.arange(grp_codes.max()+1)).values
+#SEDI groupings (user 2026-11-03): within province-seasons ("sedi_within_season") and within seasons over all provinces
+#("sedi_within_season_global": which reefs anywhere, including which provinces, given the season's number of bleached
+#surveys); groups lie within one season, so the season swap is linear in group counts
+GROUPINGS=[("sedi_within_season",None,grp_season),("sedi_within_season_global",season_idx,np.arange(len(useasons)))]
 def within_lead(l):
 	rows=[]
 	sf=sF[l]
 	for s_,m in strata.items():
-		#SEDI within region-seasons (groups with bleached and unbleached surveys), pooled contingency over groups
-		Hf,FAf,npos,nneg=group_hits(sf,m)
-		Hc,FAc,_,_=group_hits(s_clim,m)
-		mix=(npos>0)&(nneg>0)
-		if mix.any():
-			Hf,FAf,Hc,FAc,npos,nneg=[a*mix for a in (Hf,FAf,Hc,FAc,npos,nneg)]
-			vf,vc=sedi_hits(Hf.sum(),FAf.sum(),npos.sum(),nneg.sum()),sedi_hits(Hc.sum(),FAc.sum(),npos.sum(),nneg.sum())
-			SW=sflips[:,grp_season].astype(float)     #groups lie within one season: swapping is linear in group counts
-			NP,NN=npos.sum(),nneg.sum()
-			nd=np.array([sedi_hits(*a,NP,NN)-sedi_hits(*b,NP,NN) for a,b in zip(
-				zip(Hf.sum()+SW@(Hc-Hf),FAf.sum()+SW@(FAc-FAf)),zip(Hc.sum()+SW@(Hf-Hc),FAc.sum()+SW@(FAf-FAc)))])
-			W=sboots[:,grp_season].astype(float)
-			bf=np.array([sedi_hits(*a) for a in zip(W@Hf,W@FAf,W@npos,W@nneg)])
-			bc=np.array([sedi_hits(*a) for a in zip(W@Hc,W@FAc,W@npos,W@nneg)])
-			q=np.nanquantile(nd,QQ)
-			rows.append(dict(stratum=s_,lead=l,metric="sedi_within_season",value=vf,clim=vc,diff=vf-vc,
-				diff_lo=np.nanquantile(bf-bc,0.025),diff_hi=np.nanquantile(bf-bc,0.975),lo=np.nanquantile(bf,0.025),
-				hi=np.nanquantile(bf,0.975),clim_lo=np.nanquantile(bc,0.025),clim_hi=np.nanquantile(bc,0.975),
-				n_groups=int(mix.sum()),null_median=np.nanmedian(nd),null_q=q,
-				p_value=(np.sum(nd>=vf-vc)+1)/(np.isfinite(nd).sum()+1),significant=bool(vf-vc>q)))
+		for metric,codes,gseason in GROUPINGS:
+			#SEDI within groups with bleached and unbleached surveys, pooled contingency over groups
+			Hf,FAf,npos,nneg=group_hits(sf,m,codes)
+			Hc,FAc,_,_=group_hits(s_clim,m,codes)
+			mix=(npos>0)&(nneg>0)
+			if mix.any():
+				Hf,FAf,Hc,FAc,npos,nneg=[a*mix for a in (Hf,FAf,Hc,FAc,npos,nneg)]
+				vf,vc=sedi_hits(Hf.sum(),FAf.sum(),npos.sum(),nneg.sum()),sedi_hits(Hc.sum(),FAc.sum(),npos.sum(),nneg.sum())
+				SW=sflips[:,gseason].astype(float)     #groups lie within one season: swapping is linear in group counts
+				NP,NN=npos.sum(),nneg.sum()
+				nd=np.array([sedi_hits(*a,NP,NN)-sedi_hits(*b,NP,NN) for a,b in zip(
+					zip(Hf.sum()+SW@(Hc-Hf),FAf.sum()+SW@(FAc-FAf)),zip(Hc.sum()+SW@(Hf-Hc),FAc.sum()+SW@(FAf-FAc)))])
+				W=sboots[:,gseason].astype(float)
+				bf=np.array([sedi_hits(*a) for a in zip(W@Hf,W@FAf,W@npos,W@nneg)])
+				bc=np.array([sedi_hits(*a) for a in zip(W@Hc,W@FAc,W@npos,W@nneg)])
+				q=np.nanquantile(nd,QQ)
+				rows.append(dict(stratum=s_,lead=l,metric=metric,value=vf,clim=vc,diff=vf-vc,
+					diff_lo=np.nanquantile(bf-bc,0.025),diff_hi=np.nanquantile(bf-bc,0.975),lo=np.nanquantile(bf,0.025),
+					hi=np.nanquantile(bf,0.975),clim_lo=np.nanquantile(bc,0.025),clim_hi=np.nanquantile(bc,0.975),
+					n_groups=int(mix.sum()),null_median=np.nanmedian(nd),null_q=q,
+					p_value=(np.sum(nd>=vf-vc)+1)/(np.isfinite(nd).sum()+1),significant=bool(vf-vc>q)))
 		Uf,pairs=group_U(sf,m)
 		Uc,_=group_U(s_clim,m)
 		if pairs.sum()==0:
