@@ -15,7 +15,7 @@ rlab={"Caribbean":"Tropical Atlantic","Western_Indian_Ocean":"Western Indian Oce
 	"Coral_Triangle_NE":"N. & E. Coral Triangle","GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific & E Indo-Pacific",
 	"NW_Pacific":"NW Pacific","Red_Sea":"Red Sea & Arabia"}
 rcol={"GBR":"#e87ba4","Caribbean":"#2a78d6","NW_Pacific":"#8c6d31","Coral_Triangle_S":"#c4501c","Coral_Triangle_NE":"#f2a46b",
-	"SW_Pacific":"#6250d6","Western_Indian_Ocean":"#1baf7a","Red_Sea":"#c0392b"}
+	"SW_Pacific":"#6250d6","Western_Indian_Ocean":"#1baf7a","Red_Sea":"#d4a017"}
 #Coral reef provinces with a bleaching model (all except the Tropical Eastern Pacific; Red Sea & Arabia and SW Pacific &
 #E Indo-Pacific included again 2026-11-03, impact.NO_BLEACHING)
 bleach_regions=["GBR","Caribbean","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea"]
