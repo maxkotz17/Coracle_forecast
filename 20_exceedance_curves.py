@@ -21,7 +21,7 @@ nums=[int(a) for a in sys.argv[2:] if a.isdigit()]
 l0=nums[0] if len(nums)>0 else 2
 l1=nums[1] if len(nums)>1 else 7
 region_of=pd.read_csv("data/pixel_map.csv").set_index("coord_id").region
-regions=["Global","Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea","Tropical_Eastern_Pacific"]
+regions=["Global"]+FORECAST_PROVINCES     #user 2026-11-03: forecast provinces only (coracle_utils)
 #v2 sigmoid models reach up to ~70% bleaching
 levels={"DHW":np.arange(0,30.01,0.5),"Bleaching":np.arange(0,(100 if SPEC else 60)+0.01,1.0)}
 
@@ -38,7 +38,8 @@ counts={}
 nloc={}
 for p in range(1,9):
 	D=xr.open_dataset(OUT_DIR + "DHW_pixels" + str(p) + "_" + tag + ".nc").sel(lead_month=slice(l0,l1))
-	#Region from the current location table (regions may be redefined after 05 ran)
+	#Region from the current location table (regions may be redefined after 05 ran); forecast provinces only (user 2026-11-03)
+	D=D.isel(Site_ID=np.flatnonzero(np.isin(region_of.loc[D.Site_ID.values].values,FORECAST_PROVINCES)))
 	region=region_of.loc[D.Site_ID.values].values
 	slope=g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:]
 	f_mem=D.DHW_fact.max("lead_month").values

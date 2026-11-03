@@ -36,8 +36,8 @@ def run_both_rules():
 		for r in ["k","p50"]:
 			subprocess.run([sys.executable,sys.argv[0]]+sys.argv[1:]+["rule=" + r],check=True)
 		sys.exit(0)
-regions=["Global","Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea",
-	"Tropical_Eastern_Pacific"]
+from coracle_utils import FORECAST_PROVINCES
+regions=["Global"]+FORECAST_PROVINCES     #user 2026-11-03
 col_scen={"fact":"#d62728","cf":"black"}
 lab_scen={"fact":"Forecast","cf":"Counterfactual forecast"}
 col_thr={0:"#2a78d6",1:"#eb6834"}

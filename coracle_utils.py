@@ -16,6 +16,12 @@ SLOPES_BOOT_FILE=OUT_DIR + "slopes_boot_N100_seed0.nc"
 #Hindcast / forecast split (design decision): the 2026/27 El Nino starts in May 2026. All hindcast verification uses
 #target months up to HINDCAST_END only; forecasts are initialized from 2026-05 onwards
 HINDCAST_END=pd.Period("2026-04","M")
+#Coral reef provinces of the forecast products and their validation (user 2026-11-03: one consistent product with skill for
+#both DHW and bleaching): all provinces with a bleaching model whose hindcast skill supports it. Red Sea & Arabia (bleaching
+#model predicts ~0), SW Pacific & E Indo-Pacific (bleaching skill no better than the climatology at seasonal leads) and the
+#Tropical Eastern Pacific (no bleaching model) are dropped from the DHW forecasts too, so DHW and bleaching share one set of
+#locations. Names = region column of data/pixel_map.csv / data/location_regions.csv.
+FORECAST_PROVINCES=["Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean"]
 def hindcast_only(df,col="target"):
 	"""Rows whose target month is up to HINDCAST_END."""
 	return df[pd.DatetimeIndex(df[col]).to_period("M")<=HINDCAST_END]

@@ -27,9 +27,9 @@ SPEC,SUF,FIGDIR=P.spec_args(sys.argv[2:])
 E=pd.read_csv("data/exceedance_curves_pixels_" + tag + SUF + ".csv")
 M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + SUF + ".csv")
 
-#Coral reef provinces (70); Red Sea & Arabia, SW Pacific & E Indo-Pacific and Tropical Eastern Pacific have no bleaching model
-regions=["Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea",
-	"Tropical_Eastern_Pacific"]
+#Forecast coral reef provinces (coracle_utils.FORECAST_PROVINCES, user 2026-11-03)
+from coracle_utils import FORECAST_PROVINCES
+regions=list(FORECAST_PROVINCES)
 rlab={"Caribbean":"Tropical Atlantic","GBR":"Great Barrier Reef","NW_Pacific":"NW Pacific",
 	"Coral_Triangle_S":"Southern Coral Triangle","Coral_Triangle_NE":"Northern & Eastern Coral Triangle",
 	"Western_Indian_Ocean":"Western Indian Ocean","SW_Pacific":"SW Pacific & E Indo-Pacific","Red_Sea":"Red Sea & Arabia",

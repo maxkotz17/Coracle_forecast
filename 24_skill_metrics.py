@@ -27,6 +27,9 @@ eco_region=pd.read_csv("data/pixel_map.csv").drop_duplicates("ECOREGION").set_in
 codes["region"]=codes.ECOREGION.map(eco_region)
 C=C.merge(codes,on="eco")
 M=M.merge(codes,on="eco")
+#Forecast coral reef provinces only (user 2026-11-03; Global = their sum)
+C=C[C.region.isin(FORECAST_PROVINCES)]
+M=M[M.region.isin(FORECAST_PROVINCES)]
 
 #Figure 1a (moved from the removed 32_dhw_roc.py, 2026-11-03): global % of cells with forecast "yes" (>= 50% of the 25
 #members, 23's fc_yes) and with observed exceedance, per initialization and lead -> skill/global_pct_by_init.csv

@@ -10,15 +10,14 @@ xo=-0.6
 #Regions with enough surveys for per-region bleaching ROC (31_bleaching_roc_pooled.py)
 #Forecast regions = coral reef provinces (63, 70; user 2026-10-30), Tropical Eastern Pacific (no bleaching model) not shown;
 #colours as 68_plot_binned_linear_sigmoid.py
-regions=["GBR","Caribbean","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","SW_Pacific","Western_Indian_Ocean","Red_Sea"]
+#Coral reef provinces of the forecasts and validation (coracle_utils.FORECAST_PROVINCES, user 2026-11-03), figure order
+regions=["GBR","Caribbean","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean"]
 rlab={"Caribbean":"Tropical Atlantic","Western_Indian_Ocean":"Western Indian Ocean","Coral_Triangle_S":"S. Coral Triangle",
 	"Coral_Triangle_NE":"N. & E. Coral Triangle","GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific & E Indo-Pacific",
 	"NW_Pacific":"NW Pacific","Red_Sea":"Red Sea & Arabia"}
 rcol={"GBR":"#e87ba4","Caribbean":"#2a78d6","NW_Pacific":"#8c6d31","Coral_Triangle_S":"#c4501c","Coral_Triangle_NE":"#f2a46b",
 	"SW_Pacific":"#6250d6","Western_Indian_Ocean":"#1baf7a","Red_Sea":"#d4a017"}
-#Coral reef provinces with a bleaching model (all except the Tropical Eastern Pacific; Red Sea & Arabia and SW Pacific &
-#E Indo-Pacific included again 2026-11-03, impact.NO_BLEACHING)
-bleach_regions=["GBR","Caribbean","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea"]
+bleach_regions=regions
 
 def roc_panel(ax,series,ylabel,with_obs=True,ref=0.5):
 	"""series: list of (label, colour, clim AUC, obs (auc,lo,hi) or None, leads DataFrame with auc/lo/hi).

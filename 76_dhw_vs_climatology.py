@@ -36,6 +36,7 @@ O=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".nc"
 ids=O.coord_id.values
 PM=pd.read_csv("data/pixel_map.csv",usecols=["coord_id","region"]).drop_duplicates("coord_id").set_index("coord_id").region
 rnames,rcode=np.unique(PM.reindex(ids).fillna("none").values,return_inverse=True)
+inprov=np.isin(rnames[rcode],FORECAST_PROVINCES)     #forecast coral reef provinces only (user 2026-11-03)
 R_=len(rnames)
 months=pd.DatetimeIndex(O.month.values).to_period("M")
 years=np.arange(1985,HINDCAST_END.year+1)
@@ -44,7 +45,7 @@ ob=np.full((Ny,12,nc),-1,np.int8)
 for i,m in enumerate(months):
 	if m.year in years and m<=HINDCAST_END:
 		v=O.obs.isel(month=i).values
-		ob[m.year-years[0],m.month-1]=np.where(np.isfinite(v),(v>=4).astype(np.int8),-1)
+		ob[m.year-years[0],m.month-1]=np.where(np.isfinite(v)&inprov,(v>=4).astype(np.int8),-1)
 #LOYO climatological probability per (year, calendar month, cell), binned to 1/1000
 ev=(ob==1).sum(0)
 nv=(ob>=0).sum(0)

@@ -42,7 +42,7 @@ l0=nums[0] if len(nums)>0 else 2
 l1=nums[1] if len(nums)>1 else 7
 parts=range(1,9)
 region_of=pd.read_csv("data/pixel_map.csv").set_index("coord_id").region
-regions=["Global","Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea","Tropical_Eastern_Pacific"]
+regions=["Global"]+FORECAST_PROVINCES     #user 2026-11-03: forecast provinces only (coracle_utils)
 thresholds=[("DHW",4),("DHW",8),("Bleaching",10),("Bleaching",40 if SPEC else 20)]
 
 #Global impact model coefficient draws, one per realisation
@@ -88,7 +88,8 @@ for p in parts:
 		attrs=D.attrs
 		months=pd.DatetimeIndex(D.month.values)
 		nlead=D.sizes["lead_month"]
-	#Region from the current location table (regions may be redefined after 05 ran)
+	#Region from the current location table (regions may be redefined after 05 ran); forecast provinces only (user 2026-11-03)
+	D=D.isel(Site_ID=np.flatnonzero(np.isin(region_of.loc[D.Site_ID.values].values,FORECAST_PROVINCES)))
 	region=region_of.loc[D.Site_ID.values].values
 	slope=xr.DataArray(g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:],dims=("real","Site_ID"))
 	f_mem=D.DHW_fact

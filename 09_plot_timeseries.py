@@ -56,8 +56,7 @@ else:
 	unit="Sites"
 
 if pixels:
-	regions=(["Global","Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific",
-		"Red_Sea","Tropical_Eastern_Pacific"] if SPEC else ["Global","Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific"])
+	regions=(["Global"]+FORECAST_PROVINCES if SPEC else ["Global","Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific"])
 else:
 	regions=["Global","Caribbean","East_Africa","Coral_Triangle","GBR","SW_Pacific"]
 from skillplots import rlab
