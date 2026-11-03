@@ -39,7 +39,8 @@ nloc={}
 for p in range(1,9):
 	D=xr.open_dataset(OUT_DIR + "DHW_pixels" + str(p) + "_" + tag + ".nc").sel(lead_month=slice(l0,l1))
 	#Region from the current location table (regions may be redefined after 05 ran); forecast provinces only (user 2026-11-03)
-	D=D.isel(Site_ID=np.flatnonzero(np.isin(region_of.loc[D.Site_ID.values].values,FORECAST_PROVINCES)))
+	#loaded first: fancy indexing of the lazily opened file re-reads it on every access (GPFS, very slow)
+	D=D.load().isel(Site_ID=np.flatnonzero(np.isin(region_of.loc[D.Site_ID.values].values,FORECAST_PROVINCES)))
 	region=region_of.loc[D.Site_ID.values].values
 	slope=g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:]
 	f_mem=D.DHW_fact.max("lead_month").values

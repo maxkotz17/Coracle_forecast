@@ -58,7 +58,7 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 16_pixel_map.py | HPC | Location table for all 74,338 forecast locations → `data/pixel_map.csv` |
 | 17_extract_hotspot_pixels.py | HPC | Daily CoralTemp hotspots 1985–2024 at all locations, one file per year |
 | 18_bootstrap_slopes_pixels.py | HPC | Central + bootstrap slopes per parquet part (shared seed across parts) |
-| 19_pixels_aggregate.py `<tag> [l0 l1] [spec]` | HPC | Combine 8 parts: per-location metrics, regional time series, stats, FAFR curves; `v2_mixed` / `v2_linear`: bleaching via impact.py (models of 53, needs `model_outputs/<spec>/params.csv`, `vcov_*.csv` and `data/impact_regions.csv` copied to the HPC), outputs `*_<spec>.csv` (submit with `run_py_part.sh 19_pixels_aggregate.py <tag> v2_mixed`, 8 CPUs, ~10 min). Spec runs: coral reef provinces, bleaching thresholds 10% / 40% both as % of ALL locations with a bleaching model (user 2026-11-03; every province except the Tropical Eastern Pacific; nested), exposure (k product) = at any lead month of the window the fraction of members / realisations >= threshold reaches k(region, lead) tuned on all years (bleaching: 41 `bleaching_agreement_k_regional_allyears.csv` tuned at 10%, also used for 40% (user 2026-11-03); DHW: 79 `dhw_k_regional_allyears.csv`; both copied to the HPC); 50% rule kept as `exposed_*_50` (used by the maps 12) |
+| 19_pixels_aggregate.py `<tag> [l0 l1] [spec]` | HPC | Combine 8 parts: per-location metrics, regional time series, stats, FAFR curves; `v2_mixed` / `v2_linear`: bleaching via impact.py (models of 53, needs `model_outputs/<spec>/params.csv`, `vcov_*.csv` and `data/impact_regions.csv` copied to the HPC), outputs `*_<spec>.csv` (submit with `run_py_part.sh 19_pixels_aggregate.py <tag> v2_mixed`, 8 CPUs, ~10 min). Spec runs: forecast coral reef provinces only (`coracle_utils.FORECAST_PROVINCES`, user 2026-11-03), bleaching thresholds 10% / 40% both as % of all these locations (nested), exposure (k product) = at any lead month of the window the fraction of members / realisations >= threshold reaches k(region, lead) tuned on all years (bleaching: 41 `bleaching_agreement_k_regional_allyears.csv` tuned at 10%, also used for 40% (user 2026-11-03); DHW: 79 `dhw_k_regional_allyears.csv`; both copied to the HPC); 50% rule kept as `exposed_*_50` (used by the maps 12) |
 | 20_exceedance_curves.py `<tag> [l0 l1] [spec]` → 21_plot_exceedance_FAFR.py / 35 `<tag_leads> [spec]` | HPC → local | Global figure (21; per-region figures dropped 2026-11-02, regions in 35): exceedance curves (Coracle ED Fig 6 style) + FAFR curves; `v2_mixed`: bleaching via impact.py (draws as 19, levels to 100%), `*_<spec>.csv` → `figs/Nino_forecast/<spec>/` |
 | 22_obs_dhw_pixels.py | HPC | Verification: observed monthly DHW, persistence baseline, climatology per part |
 | 23_hindcast_counts.py | HPC | Verification counts per year (provided forecast DHW vs obs) per ecoregion/lead, m25 + m51 |
@@ -145,9 +145,12 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   k = bleaching where the fraction of realisations reaches the k tuned per coral reef province and lead on all hindcast years
   (41 allyears k for bleaching, 79 allyears k for DHW since 2026-11-02; expected frequency; shading = range of the LOYO k). The old
   realisation-count time series (rule "realisations") is biased low for bleaching (pooled-member frequency bias 0.45-0.8)
-  and is kept in the csv only. Bleaching thresholds 10% / 40%, both over all locations with a bleaching model and with the k tuned at 10% (user 2026-11-03);
-  only the Tropical Eastern Pacific (no model) has DHW and attribution only (Red Sea & Arabia and SW Pacific & E Indo-Pacific
-  included again 2026-11-03: low predicted bleaching is informative).
+  and is kept in the csv only. Bleaching thresholds 10% / 40%, both over all forecast locations and with the k tuned at 10% (user 2026-11-03).
+  Forecast provinces (user 2026-11-03, `coracle_utils.FORECAST_PROVINCES`, used by 19/20/09/21/35/62/24/76 and via
+  `impact.NO_BLEACHING` by the bleaching validation): GBR, Tropical Atlantic, NW Pacific, S. and N. & E. Coral Triangle,
+  Western Indian Ocean. Dropped from DHW AND bleaching forecasts and validation, so both share one set of locations: Tropical
+  Eastern Pacific (no bleaching model), Red Sea & Arabia (bleaching model predicts ~0) and SW Pacific & E Indo-Pacific
+  (bleaching skill no better than the climatology at seasonal leads).
   Rerun 2026-10-30 after the additions review (driver `submission_scripts/run_v2_validation_forecast.sh`, ~30 min).
   Open (next week): global bleaching panel label shows all locations (denominators: locations with a model, 58,587 for
   10%, 40,745 for 40%; the 10% / 40% global lines are not nested); counterfactual bleaching in the k product where the

@@ -89,7 +89,8 @@ for p in parts:
 		months=pd.DatetimeIndex(D.month.values)
 		nlead=D.sizes["lead_month"]
 	#Region from the current location table (regions may be redefined after 05 ran); forecast provinces only (user 2026-11-03)
-	D=D.isel(Site_ID=np.flatnonzero(np.isin(region_of.loc[D.Site_ID.values].values,FORECAST_PROVINCES)))
+	#loaded first: fancy indexing of the lazily opened file re-reads it on every access (GPFS, very slow)
+	D=D.load().isel(Site_ID=np.flatnonzero(np.isin(region_of.loc[D.Site_ID.values].values,FORECAST_PROVINCES)))
 	region=region_of.loc[D.Site_ID.values].values
 	slope=xr.DataArray(g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:],dims=("real","Site_ID"))
 	f_mem=D.DHW_fact
