@@ -17,7 +17,8 @@ from skillplots import yesno_metrics
 #for that year and carries common heat signal); the mean year effect only fixes the level (the fixed effects are identified
 #up to constants that cancel in this sum). Variants: "site" (as above; sites without a fixed effect in that fit, e.g. only
 #surveyed in the target year: mean site effect of their ecoregion, else of the province) and "ecoregion" (ecoregion-mean
-#site effect for all surveys: less noisy, no site detail). Event: target >= 10 (heat-driven bleaching >= 10%).
+#site effect for all surveys: less noisy, no site detail); both also from the full fit with all years ("_full", user
+#2026-11-03; includes the survey's own year). Event: target >= 10 (heat-driven bleaching >= 10%).
 #Scores (forecast leads 0 = observed DHW to 7, and the LOYO climatology of 75), each against total observations (y >= 10)
 #and against both adjusted targets on the same surveys: frequency-matched SEDI (in every group the observed number of
 #events is called yes from the top of the predicted mean bleaching s; ties share the remaining calls; contingency pooled
@@ -45,13 +46,36 @@ obs=S.Percent_Bleached.values
 
 #Zero-DHW baseline from the leave-one-year-out fit of the survey's province model
 site_eco=S.assign(k=site).groupby("k").Ecoregion_Name.first()
-B={"site":np.full(n,np.nan),"ecoregion":np.full(n,np.nan)}
+B={k:np.full(n,np.nan) for k in ["site","ecoregion","site_full","ecoregion_full","site_full3"]}
+#Years per site in the fitting sample: a site fixed effect from a single year equals that survey's residual, so with the
+#full fit its adjusted target is the model's own fitted response (leak); "site_full3" uses the own site effect only for
+#sites fitted on >= 3 years (else the ecoregion mean)
+nyears=pd.read_csv("data/benchmark_bleaching_panel_v2.csv",low_memory=False,usecols=["Site_ID","Date_Year"]).groupby("Site_ID").Date_Year.nunique()
+nyears.index=pd.Index(nyears.index).astype("Int64").astype(str)
+ny_site=pd.Series(site).map(nyears).fillna(0).values
+print("Surveys at sites fitted on >= 3 years:",round(float((ny_site>=3).mean()),3),flush=True)
 fill={"site_own":0,"site_eco":0,"site_prov":0,"ecomonth_missing":0}
+def baseline(f,idx,th,m):
+	"""Site / ecoregion-mean-site baselines (zero DHW) of surveys idx from the fixed effects f and parameters th of one fit."""
+	fs=f[f.fe=="Site_ID"].set_index("level").value
+	fe=f[f.fe=="Ecoregion_Name^Date_Month"].set_index("level").value
+	fy=f[f.fe=="Date_Year"].value.mean()
+	eco_mean=fs.groupby(site_eco.reindex(fs.index).values).mean()
+	own=pd.Series(site[idx]).map(fs).values
+	em=pd.Series(eco[idx]).map(eco_mean).values
+	s_eco=np.where(np.isfinite(em),em,fs.mean())
+	e=pd.Series(ecomonth[idx]).map(fe).values
+	e=np.where(np.isfinite(e),e,fe.mean())
+	f0=0.0 if IM.form[m]=="linear" else float(logistic(0,np.clip(th[0],0,100),th[1],max(th[2],0.1)))
+	return np.where(np.isfinite(own),own,s_eco)+e+fy+f0,s_eco+e+fy+f0
 for (m,Y),idx in pd.Series(np.arange(n)).groupby([models,yr]):
 	idx=idx.values
 	f=F[(F.model==m)&(F.held_out==str(Y))]
 	if len(f)==0:
 		continue
+	#full-fit variant (user 2026-11-03): fixed effects and parameters of the fit with all years (incl. the survey's year)
+	B["site_full"][idx],B["ecoregion_full"][idx]=baseline(F[(F.model==m)&(F.held_out=="full")],idx,IM.full[m],m)
+	B["site_full3"][idx]=np.where(ny_site[idx]>=3,B["site_full"][idx],B["ecoregion_full"][idx])
 	fs=f[f.fe=="Site_ID"].set_index("level").value
 	fe=f[f.fe=="Ecoregion_Name^Date_Month"].set_index("level").value
 	fy=f[f.fe=="Date_Year"].value.mean()
@@ -72,8 +96,10 @@ for (m,Y),idx in pd.Series(np.arange(n)).groupby([models,yr]):
 	B["ecoregion"][idx]=s_eco+e+fy+f0
 print("Baseline site effects:",fill,flush=True)
 ok=np.isfinite(B["site"])&np.isfinite(obs)
-targets={"total":obs>=THR,"adj_site":(obs-B["site"])>=THR,"adj_ecoregion":(obs-B["ecoregion"])>=THR}
-pd.DataFrame({"survey":P.survey.values,"model":models,"obs":obs,"B_site":B["site"],"B_ecoregion":B["ecoregion"]}).to_csv(OUT + "baseline_adjusted_targets.csv",index=False)
+targets={"total":obs>=THR,"adj_site":(obs-B["site"])>=THR,"adj_ecoregion":(obs-B["ecoregion"])>=THR,
+	"adj_site_full":(obs-B["site_full"])>=THR,"adj_ecoregion_full":(obs-B["ecoregion_full"])>=THR,
+	"adj_site_full3":(obs-B["site_full3"])>=THR}
+pd.DataFrame({"survey":P.survey.values,"model":models,"obs":obs,**{"B_" + k:v for k,v in B.items()}}).to_csv(OUT + "baseline_adjusted_targets.csv",index=False)
 
 #Scores on the same surveys (with a baseline)
 lat=S.Latitude_Degrees.values
@@ -142,7 +168,9 @@ A.to_csv(OUT + "baseline_adjusted_allocation.csv",index=False)
 print(A.pivot_table(index="province",columns="target",values=["event_rate","calls_per_event"]).round(2).to_string())
 
 #Table: leads 0, 1, 4, 7 and the climatology, per level and target
-lab={"total":"Total bleaching","adj_site":"Adjusted (site baseline)","adj_ecoregion":"Adjusted (ecoregion baseline)"}
+lab={"total":"Total bleaching","adj_site":"Adjusted (site, LOYO fit)","adj_ecoregion":"Adjusted (ecoregion, LOYO fit)",
+	"adj_site_full":"Adjusted (site, full fit)","adj_ecoregion_full":"Adjusted (ecoregion, full fit)",
+	"adj_site_full3":"Adjusted (site if $\\geq$ 3 years, full fit)"}
 fmt=lambda v:"" if pd.isna(v) else format(v,".2f").replace("-","$-$")
 body=[]
 for lev,met in [("aggregate","roc"),("aggregate","sedi"),("within site","sedi"),("within season","sedi"),("within province-season","sedi")]:
