@@ -145,10 +145,11 @@ lax=fig.add_subplot(gs[2,:])
 lax.axis("off")
 h=[Line2D([],[],color="k",lw=1.6)]+[Line2D([],[],color=rcol[r],lw=1.2) for r in regions]
 lax.legend(h,["Global"]+[rlab[r] for r in regions],frameon=False,loc="center",ncol=5,fontsize=6,handlelength=1.4,columnspacing=1.2)
-axb.legend(frameon=False,loc="lower left",fontsize=6)
-axb.legend_.set_bbox_to_anchor((0,0.05))
-axe.legend(frameon=False,loc="upper right",fontsize=6)
 clim=[Line2D([],[],color="0.3",ls="--",lw=0.7)]
+for ax,loc in [(axb,"lower left"),(axe,"upper right")]:
+	h_,l_=ax.get_legend_handles_labels()
+	ax.legend(h_+clim,l_+["Climatology"],frameon=False,loc=loc,fontsize=6)
+axb.legend_.set_bbox_to_anchor((0,0.05))
 for ax in [axd,axg]:
 	h_,l_=ax.get_legend_handles_labels()
 	ax.legend(h_+clim,l_+["Climatology"],frameon=False,loc="lower left",fontsize=6)
