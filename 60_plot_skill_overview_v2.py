@@ -101,7 +101,9 @@ cb=fig.colorbar(sm,ax=axa,fraction=0.02,pad=0.01,ticks=leads,aspect=15)
 cb.set_label("Forecast lead month")
 
 #### b-d: DHW >= 4 ####
-panel(axb,DS,"stratum",list(scol),"sedi_k",obs=False)
+#"All" drawn last (on top): the aggregate picture is the main message (user 2026-11-03); legend keeps the order All first
+panel(axb,DS,"stratum",["El Nino","non-El Nino"],"sedi_k",obs=False)
+panel(axb,DS,"stratum",["All"],"sedi_k",obs=False)
 axb.set_ylabel("Aggregate hindcast skill\n(SEDI of DHW ≥ 4)")
 if SITE:
 	DT=pd.read_csv(D + "dhw_within_site_sedi.csv")
@@ -125,7 +127,8 @@ panel(axd,DS,"stratum",["All"],"sedi_within",obs=False,col={"All":SCALE2},lab={"
 axd.set_ylabel("Spatial hindcast skill\n(within-month SEDI of DHW ≥ 4)")
 
 #### e-g: bleaching >= 10% ####
-panel(axe,BB,"stratum",list(scol),"sedi_P2")
+panel(axe,BB,"stratum",["El Nino","non-El Nino"],"sedi_P2")
+panel(axe,BB,"stratum",["All"],"sedi_P2")
 axe.set_ylabel("Aggregate hindcast skill\n(SEDI of bleaching ≥ 10%)")
 if SITE:
 	from skillplots import bleach_regions
@@ -151,6 +154,7 @@ lax.legend(h,["Global"]+[rlab[r] for r in regions],frameon=False,loc="center",nc
 clim=[Line2D([],[],color="0.3",ls="--",lw=0.7)]
 for ax,loc in [(axb,"lower left"),(axe,"upper right")]:
 	h_,l_=ax.get_legend_handles_labels()
+	h_,l_=h_[-1:]+h_[:-1],l_[-1:]+l_[:-1]
 	ax.legend(h_+clim,l_+["Climatology"],frameon=False,loc=loc,fontsize=6)
 axb.legend_.set_bbox_to_anchor((0,-0.03))
 for ax in [axd,axg]:
