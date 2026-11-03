@@ -97,19 +97,27 @@ pd.DataFrame(dict(survey=P.survey.values,p_clim=p_clim,s_clim=s_clim,n_years=nyr
 print("LOYO climatology: years per survey",int(nyr.min()),"-",int(nyr.max()),"; mean p_clim",round(float(p_clim.mean()),3),flush=True)
 
 #### Yes/no rules: 50% (P1) and regionally tuned k (P2), LOYO per region and held-out year (as 41) ####
-K=pd.read_csv(OUT + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
+#k tuned at 10% for every threshold (user 2026-11-03: one consistent rule for the 10% and 40% products, nested by
+#construction); the climatology's k is tuned the same way on its own 10% probabilities
+OUT10="model_outputs/" + SPEC + "/"
+K=pd.read_csv(OUT10 + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
 kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
-def tune_k(p):
+def tune_k(p,yy):
 	k=np.full(n,0.5)
 	for g in np.unique(reg):
 		gi=reg==g
 		for Y in np.unique(yr[gi]):
 			tr=gi&(yr!=Y)
-			if y[tr].sum()>0:
-				fb=np.array([(p[tr]>=kk).sum() for kk in kgrid])/y[tr].sum()
+			if yy[tr].sum()>0:
+				fb=np.array([(p[tr]>=kk).sum() for kk in kgrid])/yy[tr].sum()
 				k[gi&(yr==Y)]=kgrid[np.argmin(np.abs(fb-1))]
 	return k
-k_clim=tune_k(p_clim)
+if TSUB:
+	P10=pd.read_parquet(OUT10 + "survey_prob.parquet").set_index("survey").loc[P.survey]
+	C10=pd.read_parquet(OUT10 + "clim_loyo_survey.parquet").set_index("survey").loc[P.survey]
+	k_clim=tune_k(C10.p_clim.values,P10.y.values.astype(bool))
+else:
+	k_clim=tune_k(p_clim,y)
 pF={l:P["p_" + str(l)].values for l in L}
 sF={l:P["s_" + str(l)].values for l in L}
 yes1F={l:pF[l]>=0.5 for l in L}

@@ -27,11 +27,8 @@ windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("202
 
 D="data/bleach_validation/"
 S=drop_excluded(pd.read_csv(D + "surveys_v2.csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw_v2.csv"),on="survey"))
-if THR!=10:
-	#Higher thresholds: only regions whose fitted response reaches the threshold within the observed heat range
-	keep_m=regions_reaching(SPEC,THR)
-	print("Threshold",THR,"% evaluated for models:",sorted(keep_m),flush=True)
-	S=S[np.isin(Impact(SPEC).model_of(S.coord_id.values),list(keep_m))]
+#All thresholds on all surveys of provinces with a bleaching model (user 2026-11-03; before, higher thresholds only where the
+#fitted response reaches them)
 F=pd.read_parquet(D + "survey_forecast_dhw_v2.parquet")
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")
 S=S[S.survey.isin(Fm.dropna().index)&S.obs_cell.notna()&S.clim_dhw.notna()].reset_index(drop=True)

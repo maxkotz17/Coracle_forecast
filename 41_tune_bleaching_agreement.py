@@ -53,12 +53,8 @@ S=pd.read_csv(D + "surveys_" + VTAG + ".csv",low_memory=False).merge(pd.read_csv
 if SPEC:
 	from impact import drop_excluded
 	S=drop_excluded(S)  #targeted exclusions of 65 (v2 sample only)
-	if T20:
-		#Higher thresholds: only regions whose fitted response reaches the threshold within the observed heat range
-		from impact import regions_reaching,Impact
-		keep_m=regions_reaching(SPEC,THR_ARG)
-		print("Threshold",THR_ARG,"% evaluated for models:",sorted(keep_m),flush=True)
-		S=S[np.isin(Impact(SPEC).model_of(S.coord_id.values),list(keep_m))]
+	#All thresholds on all surveys of provinces with a bleaching model (user 2026-11-03). The forecast products use the k
+	#tuned at 10% for every threshold (19, 75), so the k of higher thresholds written here are for reference only
 F=pd.read_parquet(D + "survey_forecast_dhw_" + VTAG + ".parquet")
 #Member DHW per survey and lead: surveys x leads x 25 members (sample of 31: all leads available)
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")
