@@ -1,6 +1,6 @@
 # Atlantic_external
 
-Additions to the v2 impact-model panel for the Caribbean (Tropical Atlantic) impact region from the NOAA Coral Reef Watch
+Additions to the v2 impact-model panel for the Caribbean (Tropical Atlantic) coral reef province from the NOAA Coral Reef Watch
 Global Coral Bleaching Database (Spady et al.; `Global_Coral_Bleaching_Database.csv` and its description docx, provided by
 the user 2026-10-30; 1963-2020; gitignored). The database merges CRW's own compilation, Donner et al. (2017) and the
 2014-2017 GCBE3 effort (so its Pacific rows largely duplicate nwpacific_external / hawaii_external sources).

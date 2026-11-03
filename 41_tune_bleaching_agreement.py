@@ -137,7 +137,7 @@ ksum=tuned.groupby("lead").k.agg(["mean","min","max"]).reset_index().merge(kall,
 print("Tuned k (LOYO folds) and k from all years")
 print(ksum.round(3).to_string(index=False))
 
-#Regionally tuned k (spec runs): k tuned as above but separately within each impact region with a bleaching model (user
+#Regionally tuned k (spec runs): k tuned as above but separately within each coral reef province with a bleaching model (user
 #2026-10-30; skillplots.bleach_regions; before: GBR, Caribbean, Coral Triangle, other regions pooled)
 if SPEC:
 	reg=S.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region)

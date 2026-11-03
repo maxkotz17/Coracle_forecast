@@ -11,7 +11,7 @@ from coracle_utils import *
 #realisation before quantiles are taken. Global impact model, coefficient draws as 19.
 #Usage: python 20_exceedance_curves.py <tag> [first lead, default 2] [last lead, default 7] [spec]
 #spec (v2_mixed / v2_linear): bleaching of the impact models of 53 via impact.py, parameter draws as 19 <tag> <spec>;
-#output with suffix _<spec>. Regions = impact regions (70); bleaching curves only over locations with a bleaching model
+#output with suffix _<spec>. Regions = coral reef provinces (70); bleaching curves only over locations with a bleaching model
 #(no-model regions: DHW curves only).
 
 tag=sys.argv[1]

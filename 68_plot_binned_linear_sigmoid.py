@@ -9,7 +9,7 @@ from matplotlib.patches import Patch
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 apply_figstyle()
 
-#Figure and table of 67 (v2 baseline, fixed effects as 53): per impact region, binned fixed-effects coefficients
+#Figure and table of 67 (v2 baseline, fixed effects as 53): per coral reef province, binned fixed-effects coefficients
 #(relative to the lowest bin, at the bin's mean DHW, 95% CI; bar = bin extent), the linear and the sigmoid fit on the
 #same surveys (relative to the reference bin's mean DHW, 95% bands), with the number of surveys, the within R2 of both fits and
 #Delta BIC = BIC(sigmoid) - BIC(linear) under the region name (negative favours the sigmoid). Below each panel:
@@ -23,7 +23,7 @@ B=pd.read_csv("model_outputs/shape/binned.csv")
 F=pd.read_csv("model_outputs/shape/fits.csv").set_index("group")
 C=pd.read_csv("model_outputs/shape/curves.csv")
 H=pd.read_csv("model_outputs/shape/dhw.csv")
-#Global model first, then the impact regions in order of decreasing number of surveys (user 2026-10-30)
+#Global model first, then the coral reef provinces in order of decreasing number of surveys (user 2026-10-30)
 order=["Global"] + list(F.loc[["Caribbean","CT_S","CT_NE","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]].n.sort_values(ascending=False).index)
 labels={"Global":"Global","Caribbean":"Tropical Atlantic","Coral_Triangle":"Coral Triangle","Western_Indian_Ocean":"Western Indian Ocean",
 	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific & E Indo-Pacific","Red_Sea":"Red Sea & Arabia","NW_Pacific":"NW Pacific",
@@ -105,13 +105,13 @@ for g in order + ["Coral_Triangle"]:
 		sig=fm(f.A,1) + " (--) & " + fm(f.x0,1) + " (--) & " + fm(f.s,2) + " (--)"
 	body.append(" & ".join([labels[g].replace("&","\\&"),format(int(f.n),","),str(int(f.sites)),str(int(f.years)),str(int(f.n_dhw4)),str(int(f.n_dhw8)),
 		fm(f.b) + " (" + fm(f.b_se) + ")",sig,fm(f.dBIC,1)]) + " \\\\")
-caption=("Shape of the DHW--bleaching relationship per impact region (v2 baseline: Coracle population surveys and GBR "
+caption=("Shape of the DHW--bleaching relationship per coral reef province (v2 baseline: Coracle population surveys and GBR "
 	"transect, RHIS and aerial surveys, targeted exclusions; fixed effects site + year + ecoregion $\\times$ month). "
 	"Linear: $b\\,$DHW; sigmoid: $A/(1+\\exp(-(\\mathrm{DHW}-x_0)/s))$, $0 \\leq A \\leq 100$. Standard errors in brackets "
 	"(Conley 200 km; Great Barrier Reef clustered by year; year clusters where the Conley matrix is not positive definite); "
 	"-- = sigmoid not identified (flat relationship). $\\Delta$BIC = BIC(sigmoid) $-$ BIC(linear) from the residual sums "
 	"of squares (negative favours the sigmoid; Gaussian iid likelihood, so it ignores the spatial and within-year "
-	"correlation of the residuals). Regions: groups of MEOW provinces; the Coral Triangle is also fitted in its southern "
+	"correlation of the residuals). Coral reef provinces: groups of MEOW provinces; the Coral Triangle is also fitted in its southern "
 	"and northern \\& eastern parts.")
 tex=r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}

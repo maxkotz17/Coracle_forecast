@@ -17,11 +17,12 @@ apply_figstyle()
 # a: global % of reef cells with DHW >= 4, observed vs each initialization's 7-month trajectory (as 33)
 # b: SEDI of forecast DHW >= 4, cell level, rule p >= k with k tuned per region and lead (76), all / El Nino / non-El Nino
 # c: SEDI within cell-months (timing at individual cells; see SITE below), globally and per region
-# d: SEDI within region-months (observed number of cells with DHW >= 4 called yes from the top of p; 76), all / El Nino /
-#    non-El Nino (user 2026-11-01: regions differ little; matches g)
+# d: spatial skill, SEDI within target months over all provinces and within province-months (observed number of cells with
+#    DHW >= 4 called yes from the top of p; 76), all months (user 2026-11-03; El Nino strata in the SI, 77/78)
 # e: SEDI of the regionally tuned bleaching (>= 10%) rule (75), all / El Nino / non-El Nino surveys
 # f: SEDI within sites (timing at individual reefs), pooled and per region
-# g: SEDI within region-seasons (observed number of bleached surveys called yes from the top of the score; 75)
+# g: as d for bleaching: SEDI within seasons and within province-seasons (75)
+#Y-axis labels (user 2026-11-03): aggregate / temporal / spatial hindcast skill
 #Bleaching: leave-one-year-out regional impact models of <spec>; lead 0 = observed DHW.
 #Filled markers: significantly better than the flat leave-one-year-out climatology (paired year-swap permutation, one-sided
 #95th percentile; 75/76) or, for c and f, than zero (years / seasons permuted within region; anomcorr c: year-shuffled
@@ -72,7 +73,7 @@ def panel(ax,T,key,groups,metric=None,obs=True,clim=True,test=True,lw=1.2,col=No
 
 fig=plt.figure(figsize=(WIDTH,6.9))
 #Row 3 (thin, empty): region legend of c
-gs=gridspec.GridSpec(4,3,figure=fig,height_ratios=[1.05,1,0.01,1],hspace=0.45,wspace=0.42,left=0.07,right=0.95,top=0.97,bottom=0.065)
+gs=gridspec.GridSpec(4,3,figure=fig,height_ratios=[1.05,1,0.01,1],hspace=0.45,wspace=0.55,left=0.085,right=0.97,top=0.97,bottom=0.065)
 axa=fig.add_subplot(gs[0,:])
 axb,axc,axd=[fig.add_subplot(gs[1,k]) for k in range(3)]
 axe,axf,axg=[fig.add_subplot(gs[3,k]) for k in range(3)]
@@ -101,12 +102,12 @@ cb.set_label("Forecast lead month")
 
 #### b-d: DHW >= 4 ####
 panel(axb,DS,"stratum",list(scol),"sedi_k",obs=False)
-axb.set_ylabel("SEDI (DHW ≥ 4)")
+axb.set_ylabel("Aggregate hindcast skill\n(SEDI of DHW ≥ 4)")
 if SITE:
 	DT=pd.read_csv(D + "dhw_within_site_sedi.csv")
 	panel(axc,DT,"region",[r for r in regions if (DT.region==r).any()],obs=False,clim=False,lw=1.1)
 	panel(axc,DT,"region",["All"],obs=False,clim=False,lw=1.8)
-	axc.set_ylabel("SEDI within cell-months")
+	axc.set_ylabel("Temporal hindcast skill\n(within-cell SEDI of DHW ≥ 4)")
 for k in ([] if SITE else ["Global"]+regions):
 	d=A[A.region==k].sort_values("lead_month")
 	sig=np.array([bool(AS.significant.get((k,l),False)) for l in d.lead_month])
@@ -115,26 +116,31 @@ for k in ([] if SITE else ["Global"]+regions):
 axc.set_xticks(leads)
 axc.set_xlabel("Forecast lead month")
 if not SITE:
-	axc.set_ylabel("Anomaly corr. (% cells DHW ≥ 4)")
-panel(axd,DS,"stratum",list(scol),"sedi_within",obs=False)
-axd.set_ylabel("SEDI within region-months")
+	axc.set_ylabel("Temporal hindcast skill\n(anomaly corr. of % cells DHW ≥ 4)")
+#d, g (user 2026-11-03): spatial skill at two scales, all months / surveys: within months / seasons over all provinces
+#(which reefs anywhere, incl. which provinces; black) and within province-months / -seasons (which reefs within a province)
+SCALE2="#8e5cc2"
+panel(axd,DS,"stratum",["All"],"sedi_within_month",obs=False,lab={"All":"Within month"})
+panel(axd,DS,"stratum",["All"],"sedi_within",obs=False,col={"All":SCALE2},lab={"All":"Within province-month"})
+axd.set_ylabel("Spatial hindcast skill\n(within-month SEDI of DHW ≥ 4)")
 
 #### e-g: bleaching >= 10% ####
 panel(axe,BB,"stratum",list(scol),"sedi_P2")
-axe.set_ylabel("SEDI (bleaching ≥ 10%)")
+axe.set_ylabel("Aggregate hindcast skill\n(SEDI of bleaching ≥ 10%)")
 if SITE:
 	from skillplots import bleach_regions
 	BT=pd.read_csv(OUT + "within_site_sedi.csv")
 	panel(axf,BT,"region",[r for r in bleach_regions if (BT.region==r).any()],clim=False,test=False,lw=1.1)
 	panel(axf,BT,"region",["All"],clim=False,lw=1.8)
-	axf.set_ylabel("SEDI within sites")
+	axf.set_ylabel("Temporal hindcast skill\n(within-site SEDI of bleaching ≥ 10%)")
 else:
 	panel(axf,TT,"region",["All"],clim=False,lw=1.8)
-	axf.set_ylabel("Anomaly corr. (% bleached)")
-panel(axg,WW,"stratum",list(scol),"sedi_within_season")
-axg.set_ylabel("SEDI within region-seasons")
+	axf.set_ylabel("Temporal hindcast skill\n(anomaly corr. of % bleached)")
+panel(axg,WW,"stratum",["All"],"sedi_within_season_global",lab={"All":"Within season"})
+panel(axg,WW,"stratum",["All"],"sedi_within_season",col={"All":SCALE2},lab={"All":"Within province-season"})
+axg.set_ylabel("Spatial hindcast skill\n(within-season SEDI of bleaching ≥ 10%)")
 
-#Region legend of c (Global + all regions), between the rows
+#Province legend of c (Global + all coral reef provinces), between the rows
 lax=fig.add_subplot(gs[2,:])
 lax.axis("off")
 h=[Line2D([],[],color="k",lw=1.6)]+[Line2D([],[],color=rcol[r],lw=1.2) for r in regions]
@@ -143,7 +149,9 @@ axb.legend(frameon=False,loc="lower left",fontsize=6)
 axb.legend_.set_bbox_to_anchor((0,0.05))
 axe.legend(frameon=False,loc="upper right",fontsize=6)
 clim=[Line2D([],[],color="0.3",ls="--",lw=0.7)]
-axg.legend(clim,["Climatology"],frameon=False,loc="lower left",fontsize=6)
+for ax in [axd,axg]:
+	h_,l_=ax.get_legend_handles_labels()
+	ax.legend(h_+clim,l_+["Climatology"],frameon=False,loc="lower left",fontsize=6)
 #Common skill scale: no skill to perfect (0-1)
 for ax in [axb,axc,axd,axe,axf,axg]:
 	ax.set_ylim(0,1.02)

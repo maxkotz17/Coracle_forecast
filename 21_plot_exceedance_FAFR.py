@@ -22,7 +22,7 @@ import os
 #The panel functions are also used by 35_plot_exceedance_FAFR_regions.py.
 
 far_thresholds=np.round(np.arange(0,1.0001,0.01),2)
-#Regions = impact regions (70) and bleaching thresholds 10% / 40% for the v2 specs (19 <tag> <spec>; no-model regions: DHW
+#Regions = coral reef provinces (70) and bleaching thresholds 10% / 40% for the v2 specs (19 <tag> <spec>; no-model regions: DHW
 #panels only); the coracle_v1 products keep 10% / 20%
 _V2=any(a in ("v2_mixed","v2_linear") for a in sys.argv[1:])
 #Forecast product for the exposure that conditions the FAFR panels (19; user 2026-10-30): rule=k (bleaching exposure with

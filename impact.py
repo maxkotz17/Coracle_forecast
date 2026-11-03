@@ -5,14 +5,14 @@ import pandas as pd
 # coracle_v1: global linear model with latitude interaction (07; LOYO refits of 37): f = (b + b_lat |lat|) DHW
 # v2_mixed / v2_linear: regional models of 53 (model_outputs/<spec>/params.csv, vcov_<model>.csv):
 #   linear f = b DHW; sigmoid f = A / (1 + exp(-(DHW - x0) / s)); heat-driven bleaching (zero-DHW baseline) f(DHW) - f(0)
-#Model per forecast location (coord_id): its impact region (data/impact_regions.csv, 63: one region definition for fitting
-#in 53 and application here; groups of MEOW provinces, user 2026-10-30); impact region No_model (Tropical Eastern
-#Pacific) -> "None": no bleaching (NaN); impact regions without a fitted model (params of older runs) -> Global. Forecast regions (pixel_map) are only used to group products and evaluation.
+#Model per forecast location (coord_id): its coral reef province (data/impact_regions.csv, 63: one region definition for fitting
+#in 53 and application here; groups of MEOW provinces, user 2026-10-30); coral reef province No_model (Tropical Eastern
+#Pacific) -> "None": no bleaching (NaN); coral reef provinces without a fitted model (params of older runs) -> Global. Forecast regions (pixel_map) are only used to group products and evaluation.
 #Leave-one-year-out: held_out = survey year; a year absent from a model's data uses that model's full fit.
 #Uncertainty: draws(n) gives parameter perturbations from the full-fit covariance (added to the central or LOYO values,
 #as 41), one row per realisation; A clipped to [0, 100] and s to >= 0.1 after perturbation.
 
-#Impact regions without a bleaching forecast or validation (user 2026-10-30): Tropical Eastern Pacific (no model), Red Sea &
+#Coral reef provinces without a bleaching forecast or validation (user 2026-10-30): Tropical Eastern Pacific (no model), Red Sea &
 #Arabia and SW Pacific & E Indo-Pacific (fitted in 53/67 for reference; flat responses, no evidence of a bleaching effect
 #in the data): DHW forecast and attribution only
 NO_BLEACHING={"No_model","Red_Sea","SW_Pacific"}

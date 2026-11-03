@@ -5,7 +5,7 @@ import pandas as pd
 from scipy.spatial import cKDTree
 
 #NOAA Coral Reef Watch Global Coral Bleaching Database (Spady et al.; ../Atlantic_external/Global_Coral_Bleaching_Database.csv)
-#for the impact regions other than the Caribbean (Atlantic_external) and the GBR (gbr_external), user 2026-10-30. Rules as
+#for the coral reef provinces other than the Caribbean (Atlantic_external) and the GBR (gbr_external), user 2026-10-30. Rules as
 #Atlantic_external/02 (numeric % = extent with a month, within MAX_KM of a forecast location, non-survey records and exact
 #duplicates removed, literal copies of Coracle surveys removed, programmes mostly in Coracle dropped), plus:
 # - literal copies (same year-month, within 5 km, % within 0.5) of the additions already prepared are removed: HCBC and

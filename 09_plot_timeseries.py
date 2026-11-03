@@ -21,7 +21,7 @@ from coracle_utils import *
 #(conservative: % of locations where >= 50% of members / realisations reach the threshold; no shading)
 #-> timeseries_pixels_<tag>_p50.png, rule=k (expected extent: fraction of members / realisations >= the k tuned per region
 #and lead to frequency bias 1, DHW 79 and bleaching 41; shading = range of the leave-one-year-out k)
-#-> timeseries_pixels_<tag>_k.png. Without rule= both are made. Regions = impact regions (63/70), labels as Figure 1
+#-> timeseries_pixels_<tag>_k.png. Without rule= both are made. Regions = coral reef provinces (63/70), labels as Figure 1
 #(skillplots.rlab); bleaching panels only for regions with an impact model, n = locations with a model.
 #spec (v2_mixed / v2_linear; pixels only): bleaching of the impact models of 53 (19 <tag> <spec>) -> figs/Nino_forecast/<spec>/
 

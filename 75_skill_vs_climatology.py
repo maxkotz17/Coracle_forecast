@@ -15,7 +15,7 @@ from impact import Impact,threshold_arg
 #Three tests, each forecast (leads 1-7) and observed DHW (lead 0) against the climatology:
 # 1 pooled: ROC area (continuous score), Brier skill score (p vs p_clim) and SEDI of the 50% rule (P1) and of the
 #   regionally tuned k (P2; forecast: 41's LOYO k; climatology: k tuned the same way on p_clim), strata all / El Nino /
-#   non-El Nino / impact region / region x El Nino -> skill_vs_clim.csv; also hit rate, false alarm rate / ratio and
+#   non-El Nino / coral reef province / region x El Nino -> skill_vs_clim.csv; also hit rate, false alarm rate / ratio and
 #   frequency bias of both rules (metric_P1 / _P2, forecast and climatology, no test; SI figure 78)
 # 2 timing (default threshold only; threshold-free): anomaly correlation of region-season mean % bleached, observed vs
 #   predicted, over the SAME surveys (survey-matched, so changes in which sites are surveyed affect both); surveys

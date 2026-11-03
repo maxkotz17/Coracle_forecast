@@ -4,7 +4,7 @@ import pandas as pd
 
 #Table of the data sources of the benchmark bleaching dataset (data/benchmark_bleaching_panel_v2.csv of 53 = the v2
 #impact-model sample): per source, the number of sites and surveys (site-months), years, DHW and % bleached (range and
-#mean) and the impact regions covered, with a link to each source. Sources within the addition folders are told apart
+#mean) and the coral reef provinces covered, with a link to each source. Sources within the addition folders are told apart
 #from their own files (gbr_external survey type and source, Hawaii metric, NW Pacific dataset, Atlantic programme).
 #Output: tables/benchmark_sources_table.{tex,pdf,jpg}. Run locally after 53.
 
@@ -82,7 +82,7 @@ programme and depth band (GBR aerial surveys: reefs). DHW: observed CoralTemp de
 ($^\circ$C-weeks); bleaching: \% of colonies or of coral cover bleached; range (mean). Additions: only sites with at least two
 site-months; literal copies of records in any other source, post-peak surveys (DHW below half of the 6-month peak of at
 least 4) and documented post-peak rounds excluded. The Fiji top-up surveys are at existing Coracle sites (sites counted once in the
-total). Impact regions: TA Tropical Atlantic, GBR Great Barrier Reef, NWP NW
+total). Coral reef provinces: TA Tropical Atlantic, GBR Great Barrier Reef, NWP NW
 Pacific, SWP SW Pacific \& E Indo-Pacific, SCT Southern Coral Triangle, NECT Northern \& Eastern Coral Triangle, WIO
 Western Indian Ocean, RSA Red Sea \& Arabia, TEP Tropical Eastern Pacific.}
 \centering

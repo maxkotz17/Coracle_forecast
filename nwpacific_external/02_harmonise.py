@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 
-#NW Pacific bleaching observations in one table (impact region NW_Pacific of 63: South China Sea, South Kuroshio, Tropical
+#NW Pacific bleaching observations in one table (coral reef province NW_Pacific of 63: South China Sea, South Kuroshio, Tropical
 #NW Pacific, Warm Temperate NW Pacific), as hawaii_external/02 (user decisions 2026-10-30), from two sources:
 #A. GCBE3 database (01), 2014-2017
 #B. Japan Ministry of the Environment Monitoring Sites 1000 coral reef survey (data/raw/SAN01-1.zip, downloaded by the
@@ -18,7 +18,7 @@ from scipy.spatial import cKDTree
 #Both sources:
 # - % bleached: numeric PERCENT_BLEACHED only (% of coral area or of colonies, incl. paling); range / category values
 #   ("1-10", ">60", "Medium_(10-50)", ...) are dropped, as the binned Hawaii data
-# - region: impact region of the nearest forecast location (data/location_regions.csv, data/impact_regions.csv)
+# - region: coral reef province of the nearest forecast location (data/location_regions.csv, data/impact_regions.csv)
 # - programme: data source (SOURCE), shortened
 # - overlap with Coracle: literal copies of Coracle Population surveys (same year-month, within 5 km, identical %)
 #   are flagged in_coracle and not used (gbr_external overlap policy); other nearby surveys are separate observations
@@ -84,7 +84,7 @@ R=R[R.pct_bleached.notna()&R.date.notna()].merge(S[["key","lat","lon","depth_m"]
 km,i=cKDTree(xy(L.lat.values,L.lon.values)).query(xy(R.lat.values,R.lon.values))
 R["meow_ecoregion"]=L.ECOREGION.values[i]
 R["impact_region"]=R.meow_ecoregion.map(ir.impact_region)
-print("Monitoring Sites 1000 by impact region:",R.impact_region.value_counts().to_dict())
+print("Monitoring Sites 1000 by coral reef province:",R.impact_region.value_counts().to_dict())
 R=R[R.impact_region=="NW_Pacific"]
 M=pd.DataFrame(dict(source_id="moni1000_" + R.key + "_" + R.date.dt.strftime("%Y%m%d"),year=R.date.dt.year,month=R.date.dt.month,
 	day=R.date.dt.day,lat=R.lat,lon=R.lon,depth_m=R.depth_m,country="Japan",location=R["サイト名"],site_name=R["調査地名"],

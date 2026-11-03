@@ -230,7 +230,7 @@ fitting and application use one definition; rerun Stage 3.
 **CHANGED 2026-10-30 (user, after 67/68 `figs/hindcast_validation/binned_linear_sigmoid.png`):** sigmoid only for GBR and
 global (other regions: Delta BIC negative only for East Africa and Coral Triangle, where the sigmoid is not credible: East
 Africa plateau from 31 surveys at >= 8 DHW, A = 46 +- 24; Coral Triangle A at the bound 100, x0 = 9.5 beyond the data). Other
-reefs (impact regions Other + Eastern Indo-Pacific) get their own linear model (0.55 +- 0.48 %/DHW) instead of the global
+reefs (coral reef provinces Other + Eastern Indo-Pacific) get their own linear model (0.55 +- 0.48 %/DHW) instead of the global
 fallback (GBR-dominated, 4.77). SW Pacific and Red Sea keep their own (flat) models. Stage 3 and 4 rerun.
 
 **CHANGED again 2026-10-30 (user): regions = groups of MEOW provinces (63)**, replacing 07's ecoregion lists and the
@@ -245,9 +245,9 @@ rerun.
 **STATUS 2026-10-30 (end of day) and open items for next week:**
 - Done: benchmark panel (`data/benchmark_bleaching_panel_v2.csv`, 24,821 surveys: Coracle + gbr_external + hawaii_external,
   nwpacific_external, Atlantic_external (incl. FRRP 2005-2024), noaa_crw_external, mermaid_topup); regions = MEOW province
-  groups (63, 70: forecast regions = impact regions); v2_mixed forms by Delta BIC (sigmoid: GBR, NW Pacific, WIO, both CT
+  groups (63, 70: forecast regions = coral reef provinces); v2_mixed forms by Delta BIC (sigmoid: GBR, NW Pacific, WIO, both CT
   parts; linear: Tropical Atlantic); no bleaching for Red Sea & Arabia, SW Pacific & E Indo-Pacific, Tropical E Pacific;
-  hindcast validation rerun (26 v2 with additions, 41/47/56, k per impact region, thresholds 10% and 40%, ROC on the
+  hindcast validation rerun (26 v2 with additions, 41/47/56, k per coral reef province, thresholds 10% and 40%, ROC on the
   continuous score for forecasts and climatology); significance tests: year shuffle (56), random-year exposure and full
   system (71/72), climatology permutation (73); user's choice for the main figure: `skill_overview_sig-full_allyears.png`.
 - Open: (1) spatial cross-validation (leave-one-ecoregion-out; ~3-16 surveyed ecoregions per region; NW Pacific 82% South

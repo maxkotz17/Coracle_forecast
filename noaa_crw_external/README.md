@@ -1,6 +1,6 @@
 # noaa_crw_external
 
-NOAA Coral Reef Watch Global Coral Bleaching Database (Spady et al.; file in ../Atlantic_external/) for the impact regions
+NOAA Coral Reef Watch Global Coral Bleaching Database (Spady et al.; file in ../Atlantic_external/) for the coral reef provinces
 other than the Caribbean (Atlantic_external) and the GBR (gbr_external). Same rules as Atlantic_external (extent only,
 numeric % with a month, <= 10 km from a forecast location, non-survey records removed, literal copies of Coracle surveys
 and programmes mostly in Coracle (Reef Check) dropped, sites with >= 2 site-months, post-peak surveys excluded (DHW < half of the 6-month peak >= 4; additions_utils.py)), and

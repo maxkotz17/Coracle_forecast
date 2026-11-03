@@ -8,7 +8,7 @@ leads=np.arange(1,8)
 xo=-0.6
 
 #Regions with enough surveys for per-region bleaching ROC (31_bleaching_roc_pooled.py)
-#Forecast regions = impact regions (63, 70; user 2026-10-30), Tropical Eastern Pacific (no bleaching model) not shown;
+#Forecast regions = coral reef provinces (63, 70; user 2026-10-30), Tropical Eastern Pacific (no bleaching model) not shown;
 #colours as 68_plot_binned_linear_sigmoid.py
 regions=["GBR","Caribbean","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","SW_Pacific","Western_Indian_Ocean","Red_Sea"]
 rlab={"Caribbean":"Tropical Atlantic","Western_Indian_Ocean":"Western Indian Ocean","Coral_Triangle_S":"S. Coral Triangle",

@@ -1,6 +1,6 @@
 # nwpacific_external
 
-Additions to the v2 impact-model panel for the NW Pacific impact region (63: South China Sea, South Kuroshio, Tropical NW
+Additions to the v2 impact-model panel for the NW Pacific coral reef province (63: South China Sea, South Kuroshio, Tropical NW
 Pacific, Warm Temperate NW Pacific). The Coracle panel's NW Pacific heat-stressed surveys are mostly Hong Kong Reef Check
 (GCBD 2002-2019, slope ~0) and miss the region's documented mass-bleaching events. Data in `data/` (gitignored).
 

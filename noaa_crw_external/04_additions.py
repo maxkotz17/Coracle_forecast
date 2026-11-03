@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),".."))
 from additions_utils import DHW_LAGS,peak6,post_peak
 
-#NOAA CRW Global Coral Bleaching Database observations for the non-Atlantic, non-GBR impact regions (02, DHW of 03) as additions to the v2
+#NOAA CRW Global Coral Bleaching Database observations for the non-Atlantic, non-GBR coral reef provinces (02, DHW of 03) as additions to the v2
 #impact-model panel, as hawaii_external/04 (user decisions 2026-10-30). Literal copies of Coracle surveys (02 in_coracle)
 #and cross-programme literal copies (02 xprog_copy) are not used. Observations more than MAX_KM from the nearest forecast location are dropped (temperate Japanese coral
 #communities 100-300 km from any reef location of the forecast: their DHW would come from a distant cell, and no

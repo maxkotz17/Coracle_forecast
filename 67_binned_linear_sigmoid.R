@@ -1,5 +1,5 @@
 ### 67_binned_linear_sigmoid.R
-### Shape of the DHW-bleaching relationship per impact region for the v2 baseline (53's sample: Coracle Population
+### Shape of the DHW-bleaching relationship per coral reef province for the v2 baseline (53's sample: Coracle Population
 ### surveys + GBR transects/RHIS/aerial, targeted exclusions of 65, regions of 63), with 53's fixed effects
 ### (Site_ID + Date_Year + Ecoregion_Name^Date_Month), three models on the same surveys:
 ###   binned: DHW bin dummies; one rule for all panels (user 2026-10-30): candidate edges 1 DHW wide to 8, 2 DHW wide to
@@ -10,7 +10,7 @@
 ### Delta BIC = BIC(sigmoid) - BIC(linear) from the residual sums of squares with the same fixed effects
 ### (n log(RSS_sig / RSS_lin) + 2 log n; negative favours the sigmoid). Gaussian iid likelihood, so it ignores the
 ### spatial / within-year correlation of the residuals (as any BIC here; the effective n is smaller).
-### Panels: global and the impact regions of 63 (groups of MEOW provinces, user 2026-10-30; Coral Triangle in its southern
+### Panels: global and the coral reef provinces of 63 (groups of MEOW provinces, user 2026-10-30; Coral Triangle in its southern
 ### and northern & eastern parts, CT_S / CT_NE) and the pooled Coral Triangle for comparison. Sample incl. the Hawaii
 ### HCBC additions (hawaii_external/04).
 ### Curve bands: 95% of 2000 parameter draws from the full-fit covariance (Conley 200 km; GBR clustered by year; year

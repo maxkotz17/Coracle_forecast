@@ -12,12 +12,12 @@ apply_figstyle()
 # a-c DHW >= 4, cell level (76): ROC area, SEDI (>= 50% of members), Brier skill score; all / El Nino / non-El Nino
 # d-f bleaching >= 10%, all surveys pooled (75): ROC area, SEDI (regionally tuned k), Brier skill score; lead 0 = observed DHW
 # g timing: anomaly correlation of region-season mean % bleached, observed vs predicted on the same surveys
-#   (within-site anomalies), per impact region and pooled over regions (75)
+#   (within-site anomalies), per coral reef province and pooled over regions (75)
 #   (per-region lines without significance markers: two or three events dominate a region's series)
 # h, i site level within a season: ROC area over pairs of surveys in the same region-season, all / El Nino / non-El
 #   Nino (h) and per region (i; no significance markers: too few independent seasons per region)
 # l timing at individual sites: SEDI within sites against zero, pooled and per region
-# j, k as h, i for the SEDI within region-seasons (observed number of bleached surveys called yes from the top of the score)
+# j, k as h, i for the SEDI within province-seasons (observed number of bleached surveys called yes from the top of the score)
 #Filled markers: forecast significantly better than the climatology (paired year-swap permutation, one-sided, 95th percentile);
 #dashed: climatology (BSS: 0 by definition; timing: the climatology's own anomaly correlation, ~0).
 #Usage: python 77_plot_skill_vs_climatology.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_vs_climatology.png
@@ -71,20 +71,20 @@ axs[1,2].set_ylabel("Brier skill score (bleaching ≥ 10%)")
 treg=[r for r in bleach_regions if (TT.region==r).any()]
 panel(axs[2,0],TT,"region",treg,clim=False,test=False)
 panel(axs[2,0],TT,"region",["All"],clim=False)
-axs[2,0].set_ylabel("Anomaly correlation (region-season % bleached)")
+axs[2,0].set_ylabel("Anomaly correlation (province-season % bleached)")
 axs[2,0].set_ylim(-0.75,1.02)
 panel(axs[2,1],WW,"stratum",S3,"roc_within_season")
-axs[2,1].set_ylabel("ROC area within region-seasons")
+axs[2,1].set_ylabel("ROC area within province-seasons")
 #No significance per region (user 2026-11-01): two or three seasons hold most of a region's pairs (GBR 2016: 36%,
 #WIO 2016: 52%), so the swap test cannot be calibrated; all markers filled, caption explains
 wreg=[r for r in bleach_regions if (WW.stratum==r).any()]
 panel(axs[2,2],WW,"stratum",wreg,"roc_within_season",test=False)
-axs[2,2].set_ylabel("ROC area within region-seasons")
-#Row 4: SEDI within region-seasons
+axs[2,2].set_ylabel("ROC area within province-seasons")
+#Row 4: SEDI within province-seasons
 panel(axs[3,0],WW,"stratum",S3,"sedi_within_season")
 panel(axs[3,1],WW,"stratum",wreg,"sedi_within_season",test=False)
-axs[3,0].set_ylabel("SEDI within region-seasons")
-axs[3,1].set_ylabel("SEDI within region-seasons")
+axs[3,0].set_ylabel("SEDI within province-seasons")
+axs[3,1].set_ylabel("SEDI within province-seasons")
 #l: timing at individual sites, SEDI within sites against zero (75), pooled (test) and per region (no markers)
 ST=pd.read_csv(OUT + "within_site_sedi.csv")
 panel(axs[3,2],ST,"region",[r for r in bleach_regions if (ST.region==r).any()],clim=False,test=False)

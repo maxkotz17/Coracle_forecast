@@ -57,7 +57,7 @@ base$region <- ir$impact_region[match(loc$ECOREGION[match(base$coord_id, loc$coo
 stopifnot(!any(is.na(base$region)))
 cat("New baseline:", nrow(base), "surveys\n"); print(table(base$region))
 # Benchmark bleaching dataset (user 2026-10-30): the exact sample of the v2 impact models, one row per survey (site-month),
-# with its source (dataset), forecast location and impact region -> data/benchmark_bleaching_panel_v2.csv
+# with its source (dataset), forecast location and coral reef province -> data/benchmark_bleaching_panel_v2.csv
 # Check (review_external_additions.txt): no literal copies (same year-month, within 5 km, % within 0.5) between an
 # addition and any other source in the panel
 src <- ifelse(grepl("^Coracle_", base$dataset), "Coracle", ifelse(grepl("^gbr_external", base$dataset), "gbr_external", base$dataset))

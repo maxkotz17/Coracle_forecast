@@ -14,11 +14,11 @@ from coracle_utils import *
 #Bleaching: global impact model, one coefficient draw per realisation (same draws for all parts),
 #zero-DHW baseline. Usage: python 19_pixels_aggregate.py <tag> [first lead, default 2] [last lead, default 7] [spec]
 #spec (v2_mixed / v2_linear, PLAN_aerial_baseline.md Stage 4): impact models of 53 via impact.py instead (regional model
-#per location from its impact region, f(DHW) - f(0) clipped to 0-100, central full-fit parameters + one covariance draw
+#per location from its coral reef province, f(DHW) - f(0) clipped to 0-100, central full-fit parameters + one covariance draw
 #per realisation); outputs with suffix _<spec>. Bleaching thresholds 10% and 40% (user 2026-10-30), each only at locations
 #whose impact model reaches it (impact.regions_reaching; no-model regions Red Sea & Arabia, SW Pacific & E Indo-Pacific,
 #Tropical Eastern Pacific: NaN), so bleaching percentages are of the locations with a model reaching the threshold.
-#Regions = impact regions (70, data/pixel_map.csv).
+#Regions = coral reef provinces (70, data/pixel_map.csv).
 #Bleaching exposure (spec runs; user 2026-10-30, as the validated yes/no product): a location is exposed if at any lead month
 #l of the window the fraction of realisations with bleaching >= threshold reaches k(region, l), the k tuned per impact
 #region and lead to frequency bias 1 over all hindcast years (41 <spec> [t40]: bleaching_agreement_k_regional_allyears.csv,

@@ -8,7 +8,7 @@ apply_figstyle()
 
 #EXPLORATORY diagnostic of the East Africa impact model (v2, 53): why the regional slope turns negative once the MERMAID
 #Madagascar surveys (Ecoregion_Name "North and north-east Madagascar" / "West Madagascar", ~30 repeat sites around Nosy Be)
-#are assigned to East Africa (63). Population surveys, CoralTemp DHW, East Africa = impact region of 63.
+#are assigned to East Africa (63). Population surveys, CoralTemp DHW, East Africa = coral reef province of 63.
 #a: Madagascar MERMAID sites in 2019 and 2024, lines join the same site; within-year OLS lines (no fixed effects).
 #b, c: 2016 and 2024, Madagascar MERMAID vs the rest of East Africa (year fixed effects are shared across the region,
 #so these within-year contrasts enter the fixed-effects slope).

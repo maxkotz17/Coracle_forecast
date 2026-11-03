@@ -27,7 +27,7 @@ SPEC,SUF,FIGDIR=P.spec_args(sys.argv[2:])
 E=pd.read_csv("data/exceedance_curves_pixels_" + tag + SUF + ".csv")
 M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + SUF + ".csv")
 
-#Impact regions (70); Red Sea & Arabia, SW Pacific & E Indo-Pacific and Tropical Eastern Pacific have no bleaching model
+#Coral reef provinces (70); Red Sea & Arabia, SW Pacific & E Indo-Pacific and Tropical Eastern Pacific have no bleaching model
 regions=["Caribbean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","SW_Pacific","Red_Sea",
 	"Tropical_Eastern_Pacific"]
 rlab={"Caribbean":"Tropical Atlantic","GBR":"Great Barrier Reef","NW_Pacific":"NW Pacific",

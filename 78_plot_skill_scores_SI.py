@@ -100,7 +100,7 @@ def table(var,T,leads_t,thr_lab):
 		body.append("\\hline")
 	what=("forecast DHW $\\geq$ 4 at all reef cells (target months to April 2026)" if var=="dhw" else
 		"bleaching $\\geq$ " + str(THR) + "\\% at the validation surveys (leave-one-year-out impact models " + SPEC.replace("_","\\_") + ")")
-	caption=("Hindcast skill of the two yes/no rules for " + what + ": 50\\% agreement and k tuned per region and lead to frequency "
+	caption=("Hindcast skill of the two yes/no rules for " + what + ": 50\\% agreement and k tuned per coral reef province and lead to frequency "
 		"bias 1 (leave-one-year-out). Values (climatology: flat leave-one-year-out climatology, same rule); $^*$ significantly better "
 		"than the climatology (paired year-swap permutation, one-sided 5\\%)." + (" Lead 0: observed DHW." if var=="bleaching" else ""))
 	hdr=" & ".join(["Rule","Metric"]+["Lead 0 (observed)" if l==0 else "Lead " + str(l) for l in leads_t])

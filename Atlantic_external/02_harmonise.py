@@ -5,7 +5,7 @@ import pandas as pd
 from scipy.spatial import cKDTree
 
 #NOAA Coral Reef Watch Global Coral Bleaching Database (Spady et al.; Global_Coral_Bleaching_Database.csv and description
-#docx, provided by the user 2026-10-30; 1963-2020): Tropical Atlantic observations (impact region Caribbean of 63) as
+#docx, provided by the user 2026-10-30; 1963-2020): Tropical Atlantic observations (coral reef province Caribbean of 63) as
 #candidate additions, as hawaii_external/02 and nwpacific_external/02:
 # - numeric PERCENT_BLEACHED with a survey month only (ranges such as "10-20" and categories dropped, as the binned Hawaii
 #   data); observations more than MAX_KM from a forecast location dropped (nwpacific_external rule)
