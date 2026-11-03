@@ -131,7 +131,10 @@ if SITE:
 	from skillplots import bleach_regions
 	BT=pd.read_csv(OUT + "within_site_sedi.csv")
 	panel(axf,BT,"region",[r for r in bleach_regions if (BT.region==r).any()],clim=False,test=False,lw=1.1)
-	panel(axf,BT,"region",["All"],clim=False,lw=1.8)
+	#dashed: all-years climatology of the global pool (user 2026-11-03; ranks a site's seasons only by the survey month); in c
+	#the within-cell climatology is zero by construction (one value per cell and calendar month), so no line
+	panel(axf,BT,"region",["All"],clim="clim" in BT,lw=1.8)
+	axf.legend([Line2D([],[],color="k",ls="--",lw=0.7)],["Climatology (global)"],frameon=False,loc="lower left",fontsize=6)
 	axf.set_ylabel("Temporal hindcast skill\n(within-site SEDI of bleaching ≥ 10%)")
 else:
 	panel(axf,TT,"region",["All"],clim=False,lw=1.8)
@@ -149,7 +152,7 @@ clim=[Line2D([],[],color="0.3",ls="--",lw=0.7)]
 for ax,loc in [(axb,"lower left"),(axe,"upper right")]:
 	h_,l_=ax.get_legend_handles_labels()
 	ax.legend(h_+clim,l_+["Climatology"],frameon=False,loc=loc,fontsize=6)
-axb.legend_.set_bbox_to_anchor((0,0.05))
+axb.legend_.set_bbox_to_anchor((0,-0.03))
 for ax in [axd,axg]:
 	h_,l_=ax.get_legend_handles_labels()
 	ax.legend(h_+clim,l_+["Climatology"],frameon=False,loc="lower left",fontsize=6)

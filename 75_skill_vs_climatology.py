@@ -70,6 +70,7 @@ years=Z["years"]
 pidx={(int(c),int(m)):i for i,(c,m) in enumerate(Z["pairs"])}
 pi=np.array([pidx[(int(c),int(m))] for c,m in zip(S.coord_id,S.Date_Month)])
 exc,tot,cnt,nyr=np.zeros(n),np.zeros(n),np.zeros(n),np.zeros(n)
+tot_own,cnt_own=np.zeros(n),np.zeros(n)     #own survey year: only for the all-years climatology of the within-site test
 for j,Y in enumerate(years):
 	dhw=Z["obs"][pi,j]
 	ok=np.isfinite(dhw)&(yr!=Y)
@@ -79,8 +80,17 @@ for j,Y in enumerate(years):
 	tot[ok]+=np.where(fin,B,0).sum(1)
 	cnt[ok]+=fin.sum(1)
 	nyr[ok]+=1
+	own=np.isfinite(dhw)&(yr==Y)
+	if own.any():
+		B=IM.bleach(np.broadcast_to(dhw[own][:,None],(own.sum(),N_REAL)),models[own],years=yr[own],eps=eps_m)
+		fin=np.isfinite(B)
+		tot_own[own]+=np.where(fin,B,0).sum(1)
+		cnt_own[own]+=fin.sum(1)
 p_clim=exc/cnt
 s_clim=tot/cnt
+#All-years climatology (incl. the survey's own year): one value per location and calendar month, the same in every year,
+#so it carries no information leak within a site; reference of the within-site test 4 (LOYO would rank event years last)
+s_clim_all=(tot+tot_own)/(cnt+cnt_own)
 pd.DataFrame(dict(survey=P.survey.values,p_clim=p_clim,s_clim=s_clim,n_years=nyr)).to_parquet(OUT + "clim_loyo_survey.parquet",index=False)
 print("LOYO climatology: years per survey",int(nyr.min()),"-",int(nyr.max()),"; mean p_clim",round(float(p_clim.mean()),3),flush=True)
 
@@ -361,12 +371,13 @@ if __name__=="__main__":
 	#### 4: timing at individual sites, SEDI within sites (user 2026-11-01) ####
 	#Site-season mean % bleached (sites with >= 2 seasons and both outcomes); in every site the observed number of
 	#bleached seasons (mean >= threshold) is called yes from the top of the predicted mean bleaching (ties share the
-	#remaining calls), so only WHICH seasons is scored; contingency pooled over sites, per region and pooled. No
-	#climatological reference (within a site it only reflects the survey months; user 2026-11-01): test against zero,
-	#null = one random reordering of the seasons per region applied to the forecasts of all its sites (the order of each
+	#remaining calls), so only WHICH seasons is scored; contingency pooled over sites, per region and pooled. Tested
+	#against zero, not the climatology (within a site it only reflects the survey months; user 2026-11-01); column clim =
+	#the all-years climatology, shown for comparison (user 2026-11-03; LOYO would rank a site's event years last). Null:
+	#one random reordering of the seasons per region applied to the forecasts of all its sites (the order of each
 	#site's seasons follows the region's permuted order), pooled: independent per region. drop1_min/max: range of the
 	#score with one season left out (robustness).
-	Dw=pd.DataFrame({"region":reg,"season":season,"site":site,"obs":S.Percent_Bleached.values,**{"s_" + str(l):P["s_" + str(l)].values for l in L}})
+	Dw=pd.DataFrame({"region":reg,"season":season,"site":site,"obs":S.Percent_Bleached.values,"clim_all":s_clim_all,**{"s_" + str(l):P["s_" + str(l)].values for l in L}})
 	SW=Dw.groupby(["region","site","season"]).mean().reset_index().sort_values(["site","season"])
 	SW["y"]=SW.obs>=THR
 	def mixed_sites(D_):
@@ -407,7 +418,7 @@ if __name__=="__main__":
 			nd=np.array([site_sedi(D_,fv[p_][m]) for p_ in perm_idx])
 			d1=[site_sedi(mixed_sites(D_[D_.season!=x]),mixed_sites(D_[D_.season!=x])["s_" + str(l)].values) for x in ev.index]
 			q=np.nanquantile(nd,QQ)
-			rows.append(dict(region=g,lead=l,metric="sedi_within_site",value=v,null_median=np.nanmedian(nd),null_q=q,
+			rows.append(dict(region=g,lead=l,metric="sedi_within_site",value=v,clim=site_sedi(D_,SW["clim_all"].values[m]),null_median=np.nanmedian(nd),null_q=q,
 				p_value=(np.sum(nd>=v)+1)/(np.isfinite(nd).sum()+1),significant=bool(v>q),drop1_min=np.nanmin(d1),
 				drop1_max=np.nanmax(d1),n_sites=D_.site.nunique(),n_site_seasons=len(D_),n_events=int(D_.y.sum()),
 				n_event_seasons=len(ev),max_season_share=ev.max()/ev.sum()))
