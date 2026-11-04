@@ -24,7 +24,8 @@ from skillplots import yesno_metrics
 #both outcomes); sedi_within_month = the same within target months over all provinces (2026-11-03). Strata all / El Nino / non-El Nino and each region (all months); max_year_share = largest share of a
 #single year in the events (calibration check of the per-region tests). Hit rate, false alarm rate / ratio and frequency
 #bias of both rules (metric_P1: 50%, _P2: tuned k; forecast and climatology, no test) for the SI figure 78.
-#Usage: python 76_dhw_vs_climatology.py [nosite] (nosite: skip the within-cell timing test, ~30 min)
+#Usage: python 76_dhw_vs_climatology.py [nosite|unitsonly] (nosite: skip the within-cell timing test, ~30 min; unitsonly:
+#only skill/dhw_unit_counts.npz for 82)
 #Inputs: 57's cell counts (OUT_DIR/skill/cell_counts/), 22's observed DHW. Output: OUT_DIR/skill/dhw_vs_clim.csv
 #(copy to data/skill/), skill/dhw_within_site_sedi.csv. HPC: 4 CPUs (memory), ~40 min.
 NPERM=1000
@@ -119,6 +120,19 @@ for l in range(7):
 	CNT[l]["sedi_within_month"]=(pad(within_counts(hf.sum(2,keepdims=True))[...,::-1]),pad(within_counts(hc.sum(2,keepdims=True))[...,::-1]),
 		PNm,(PNm[...,0]>0)&(PNm[...,1]>0))
 	print("lead",l+1,"histograms",flush=True)
+#Per (lead, year, province) counts of the tuned rule and the within-province-month rule (all target months) for the
+#swap-unit independence test of 82 (user 2026-11-04) -> skill/dhw_unit_counts.npz (copy to data/skill/)
+U={}
+for l in range(7):
+	for metric in ["sedi_k","sedi_within"]:
+		cf,cc,PN,mix=CNT[l][metric]
+		w=mix[...,None].astype(float)
+		U[metric + "_f" + str(l+1)]=(w*cf).sum(1)
+		U[metric + "_c" + str(l+1)]=(w*cc).sum(1)
+		U[metric + "_pn" + str(l+1)]=(w*PN).sum(1)
+np.savez(OUT_DIR + "skill/dhw_unit_counts.npz",rnames=rnames,years=years,**U)
+if "unitsonly" in sys.argv[1:]:
+	sys.exit()
 pb=np.arange(NB)/1000
 def scores(h):
 	"""h: (..., bins, 2) -> ROC area, Brier score, SEDI of p >= 0.5."""
