@@ -75,11 +75,11 @@ def panel(ax,T,key,groups,metric=None,obs=True,clim=True,test=True,lw=1.2,col=No
 		ax.set_xticklabels(["Obs."]+[str(l) for l in leads])
 	ax.set_xlabel("Forecast lead month")
 
-fig=plt.figure(figsize=(WIDTH,6.9))
+fig=plt.figure(figsize=(WIDTH,5.9 if FOUR else 6.9))     #four: lower rows shorter, panels closer to square (user 2026-11-04)
 #Row 3 (thin, empty): region legend of c
 NC=4 if FOUR else 3
-gs=gridspec.GridSpec(4,NC,figure=fig,height_ratios=[1.05,1,0.01,1],hspace=0.45,wspace=0.62 if FOUR else 0.55,
-	left=0.07 if FOUR else 0.085,right=0.955 if FOUR else 0.95,top=0.97,bottom=0.065)
+gs=gridspec.GridSpec(4,NC,figure=fig,height_ratios=[1.35,1,0.01,1] if FOUR else [1.05,1,0.01,1],hspace=0.5 if FOUR else 0.45,wspace=0.62 if FOUR else 0.55,
+	left=0.07 if FOUR else 0.085,right=0.955 if FOUR else 0.95,top=0.97,bottom=0.075 if FOUR else 0.065)
 axa=fig.add_subplot(gs[0,:])
 row1=[fig.add_subplot(gs[1,k]) for k in range(NC)]
 row2=[fig.add_subplot(gs[3,k]) for k in range(NC)]
@@ -165,8 +165,15 @@ clim=[Line2D([],[],color="0.3",ls="--",lw=0.7)]
 for ax,loc in [(axb,"lower left"),(axe,"upper right")]:
 	h_,l_=ax.get_legend_handles_labels()
 	h_,l_=h_[-1:]+h_[:-1],l_[-1:]+l_[:-1]
-	ax.legend(h_+clim,l_+["Climatology"],frameon=False,loc=loc,fontsize=6)
+	ax.legend(h_+clim,l_+["Climatology"],frameon=False,loc="lower left" if FOUR else loc,fontsize=5.5 if FOUR else 6,ncol=2 if FOUR else 1,
+		columnspacing=0.6,handlelength=1.0 if FOUR else 2,handletextpad=0.4 if FOUR else 0.8,borderaxespad=0.2)
 axb.legend_.set_bbox_to_anchor((0,-0.03))
+if FOUR:
+	axe.legend_.set_bbox_to_anchor((0,-0.03))
+	#h: label the dashed line directly (a legend sits on the line in the shorter panel)
+	axf.legend_.remove()
+	cl=BT[(BT.region=="All")&(BT.lead==1)]["clim"].iloc[0]
+	axf.text(0.02,cl+0.025,"Climatology (global)",transform=axf.get_yaxis_transform(),ha="left",va="bottom",fontsize=5.5)
 for ax in [axd,axg]:
 	h_,l_=ax.get_legend_handles_labels()
 	ax.legend(h_+clim,l_+["Climatology"],frameon=False,loc="lower left",fontsize=6)
@@ -174,11 +181,17 @@ for ax in [axd,axg]:
 AX=[axa]+row1+row2
 for ax in AX[1:]:
 	ax.set_ylim(0,1.02)
+	ax.set_yticks(np.arange(0,1.01,0.2))
 	ax.axhline(0,color="0.6",lw=0.5)
 for i,ax in enumerate(AX):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
 	ax.text(-0.02 if i>0 else -0.01,1.04,"abcdefghi"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+#four: shorter second lines of the y labels (narrower, shorter panels)
+if FOUR:
+	for ax,lab in zip(row1+row2,["(anomaly corr., DHW ≥ 4)","(SEDI, DHW ≥ 4)","(within-cell SEDI, DHW ≥ 4)","(within-month SEDI, DHW ≥ 4)",
+		"(anomaly corr., bleaching)","(SEDI, bleaching ≥ 10%)","(within-site SEDI, bleaching ≥ 10%)","(within-season SEDI, bleaching ≥ 10%)"]):
+		ax.set_ylabel(ax.get_ylabel().split("\n")[0] + "\n" + lab)
 import os
 os.makedirs("figs/hindcast_validation/" + SPEC,exist_ok=True)
 fn="figs/hindcast_validation/" + SPEC + "/skill_overview" + ("_four" if FOUR else "" if SITE else "_anomcorr") + ".png"
