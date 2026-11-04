@@ -184,6 +184,15 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
 - In-figure text is limited to axis, colourbar and legend labels and panel letters; explanations go
   in captions. Hollow markers on maps flag a caveat (observed carry-over / non-robust change).
 
+## Paper draft
+- Google Doc "Coracle_forecast" (https://docs.google.com/document/d/1KPMmRpiI_Id6upDWsQZbwXl0bAoudEvOANsgUZ50JUo/edit; tabs: main text,
+  SI, Bleaching_validation_exploratory, NEW DATA, To do). Methods from "Coral bleaching observations" onwards updated by Claude on
+  2026-11-04 as tracked suggestions (data collection as one continuous section, province impact models, validation, forecast products);
+  new citations are [Author Year] placeholders for Zotero, BibTeX of the data sources in `bib/bleaching_additions.bib`.
+- Editing the doc via the API: use suggestion mode; never insert text directly after a Zotero citation (inserted text inherits the
+  citation's link and Zotero then refreshes endlessly); formatting changes to suggested text become suggestions themselves.
+  Numbers for the text: tables 83 (forecast exposure) and 84 (Figure 1 pooled skill).
+
 ## Gotchas
 - Pointwise selection from compressed CoralTemp NetCDF on GPFS is extremely slow: load each daily
   field, then select sites in memory.
@@ -225,6 +234,8 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   Exploratory comparison with total bleaching and leave-one-year-out baselines: 80.
 - Main score: SEDI (warning decision; ROC also ranks by climatological heat). Rules: 50% agreement and k tuned per region
   and lead to frequency bias 1 (probabilities themselves are not recalibrated: BSS not significant, user decision).
+- Swap blocks (82, user 2026-11-04): whole years kept; Indo-Pacific provinces are correlated within years (2016/17), so
+  province-year or basin-year swaps would be anti-conservative and change significance little anyway (noted as an option).
 - Significance markers only where the test can be calibrated (memory): no markers for per-region bleaching timing or
   within-season scores (a few seasons hold most events).
 - Cleanup 2026-11-02: superseded skill scripts (25, 28-30, 32, 33, 38-40, 43-46, 54, 56, 58, 72, 73) removed (git
