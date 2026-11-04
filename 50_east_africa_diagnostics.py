@@ -7,7 +7,8 @@ import pyarrow.dataset as ds
 from coracle_utils import *
 
 #Diagnostics for the high counterfactual exposure in East Africa: the counterfactual hotspot over the forecast window
-#decomposes into climatological hotspot + forecast anomaly - attribution shift. Per region (data/pixel_map.csv, used
+#decomposes into climatological hotspot + forecast anomaly - attribution shift (East Africa = Western Indian Ocean coral
+#reef province since 2026-11-04). Per region (data/pixel_map.csv, used
 #locations; unweighted means over locations) and forecast month (initialization INIT, lead months 1-7):
 # - shift: attribution shift = GMT-regression slope (central, 18) x dGMT (data/dGMT.csv, end year 2025), monthly mean
 # - clim / clim_recent: observed CoralTemp monthly-mean hotspot (SST - MMM), mean 1985-2024 / 2015-2024 (48)
@@ -28,7 +29,9 @@ os.makedirs(OUT,exist_ok=True)
 P=pd.read_csv("data/pixel_map.csv")
 #Used locations = those with central slopes (73,064; locations with recurring CoralTemp gaps have none)
 S=xr.concat([xr.open_dataset(PIXEL_DIR + "slopes_central_part" + str(k) + ".nc").slope for k in range(1,9)],dim="coord_id")
-P=P[P.use&P.coord_id.isin(S.coord_id.values)].sort_values("coord_id").reset_index(drop=True)
+#Forecast coral reef provinces only (user 2026-11-04, as the forecasts: coracle_utils.FORECAST_PROVINCES; region = coral
+#reef province of data/pixel_map.csv, 70); "All" = these provinces
+P=P[P.use&P.coord_id.isin(S.coord_id.values)&P.region.isin(FORECAST_PROVINCES)].sort_values("coord_id").reset_index(drop=True)
 cid=P.coord_id.values
 dgmt=pd.read_csv("data/dGMT.csv").set_index("end_year").dGMT[2025]
 init=pd.Period(INIT,"M")

@@ -6,9 +6,10 @@ from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from skillplots import rlab,rcol
+from coracle_utils import FORECAST_PROVINCES
 apply_figstyle()
 
-#Why is counterfactual exposure high in East Africa? Counterfactual hotspot = climatological hotspot + forecast anomaly
+#Why is counterfactual exposure high in East Africa (Western Indian Ocean coral reef province since 2026-11-04)? Counterfactual hotspot = climatological hotspot + forecast anomaly
 #- attribution shift (50_east_africa_diagnostics.py, initialization 2026-10; inputs copied to data/ea_diagnostics/):
 # a attribution shift (GMT slope x dGMT) by forecast month and region; b its distribution over locations (Nov-Apr mean)
 # c climatological hotspot (SST - MMM, CoralTemp 1985-2024) by month; East Africa also minus the shift (dotted)
@@ -25,10 +26,10 @@ D="data/ea_diagnostics/"
 M=pd.read_csv(D + "monthly.csv")
 X=pd.read_csv(D + "pixels.csv")
 V=pd.read_csv(D + "sd.csv")
-regions=["Caribbean","East_Africa","Coral_Triangle_S","Coral_Triangle_NE","GBR","SW_Pacific","Eastern_Indo_Pacific","Red_Sea","Other"]
-lab=dict(rlab,Eastern_Indo_Pacific="E. Indo-Pacific",Red_Sea="Red Sea",Other="Other reefs")
-col=dict(rcol,Eastern_Indo_Pacific="#8c6d4f",Red_Sea="#c0392b",Other="0.55")
-EA="East_Africa"
+#Forecast coral reef provinces (user 2026-11-04; labels and colours as Figure 1); East Africa = Western Indian Ocean
+regions=list(FORECAST_PROVINCES)
+lab,col=rlab,rcol
+EA="Western_Indian_Ocean"
 win=[2,3,4,5,6,7]
 leads=np.arange(1,8)
 tl=M[M.region=="All"].drop_duplicates("lead_month").sort_values("lead_month").target.str[5:7].astype(int)
@@ -68,7 +69,7 @@ ax.set_ylabel("Attribution shift, Nov-Apr (°C)")
 ax=axs[0,2]
 for r in regions:
 	line(ax,q(r,"clim"),r)
-ax.plot(leads,q(EA,"clim")-q(EA,"shift"),color=col[EA],lw=1.2,ls=":",label="East Africa − shift")
+ax.plot(leads,q(EA,"clim")-q(EA,"shift"),color=col[EA],lw=1.2,ls=":",label="W. Indian Ocean − shift")
 ax.axhline(1,color="k",lw=0.7,ls="--")
 month_axis(ax)
 ax.set_ylabel("Climatological hotspot (°C)")
@@ -142,7 +143,7 @@ for l,c in [(1,"#2a78d6"),(4,"#eda100"),(7,"#e87ba4")]:
 ax.set_xticks(range(1,13))
 ax.set_xticklabels(list("JFMAMJJASOND"))
 ax.set_xlabel("Target month")
-ax.set_ylabel("Interannual SD, East Africa (°C)")
+ax.set_ylabel("Interannual SD,\nW. Indian Ocean (°C)")
 ax.legend(frameon=False,fontsize=5.5)
 for i,ax in enumerate(axs.ravel()):
 	ax.spines[["top","right"]].set_visible(False)
