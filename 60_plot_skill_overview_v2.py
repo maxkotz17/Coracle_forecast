@@ -173,7 +173,7 @@ if FOUR:
 	#h: label the dashed line directly (a legend sits on the line in the shorter panel)
 	axf.legend_.remove()
 	cl=BT[(BT.region=="All")&(BT.lead==1)]["clim"].iloc[0]
-	axf.text(0.02,cl+0.025,"Climatology (global)",transform=axf.get_yaxis_transform(),ha="left",va="bottom",fontsize=5.5)
+	axf.text(0.98,cl-0.02,"Climatology (global)",transform=axf.get_yaxis_transform(),ha="right",va="top",fontsize=5.5)
 for ax in [axd,axg]:
 	h_,l_=ax.get_legend_handles_labels()
 	ax.legend(h_+clim,l_+["Climatology"],frameon=False,loc="lower left",fontsize=6)
