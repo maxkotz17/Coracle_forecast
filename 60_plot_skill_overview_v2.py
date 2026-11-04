@@ -29,13 +29,16 @@ apply_figstyle()
 #forecasts, 59); SEDI also > 0. Dashed: the climatology (b, d, e, g). Y axes from no skill to perfect.
 #Usage: python 60_plot_skill_overview_v2.py [spec, default v2_mixed] [anomcorr] -> figs/hindcast_validation/<spec>/skill_overview.png
 
-SPEC=next((a for a in sys.argv[1:] if a!="anomcorr"),"v2_mixed")
+SPEC=next((a for a in sys.argv[1:] if a not in ("anomcorr","four")),"v2_mixed")
+#"four" (user 2026-11-04, trial): four columns in the DHW and bleaching rows: anomaly correlation (59 / 75 pooled), aggregate
+#SEDI, within-cell / within-site SEDI, within-month / within-season SEDI -> skill_overview_four.png
+FOUR="four" in sys.argv[1:]
 #c, f (main, user 2026-11-01): timing at individual sites, SEDI within cell x calendar month over years (76) / within
 #sites over seasons (75; one value per site-season, so the seasonal cycle is mostly removed, but part of the skill may
 #reflect the survey month) against zero, pooled (with test) and per region (DHW with tests: 40 years x 12 months, no
 #year > 23% of events; bleaching without: a few seasons hold most events). "anomcorr": anomaly correlations instead
 #(c: regional % of cells, 59; f: region-season mean % bleached, 75) -> skill_overview_anomcorr.png
-SITE="anomcorr" not in sys.argv[1:]
+SITE="anomcorr" not in sys.argv[1:] or FOUR
 OUT="model_outputs/" + SPEC + "/"
 D="data/skill/"
 G=hindcast_only(pd.read_csv(D + "global_pct_by_init.csv",parse_dates=["init","target"]))
@@ -51,6 +54,7 @@ WW=pd.read_csv(OUT + "within_season_roc.csv")
 scol={"All":"k","El Nino":"#eb6834","non-El Nino":"#1baf7a"}
 slab={"All":"All","El Nino":"El Niño","non-El Nino":"Non-El Niño"}
 X=np.arange(0,8)
+XO=-0.6 if FOUR else 0     #x position of the observed-DHW point (separated from lead 1 in the narrower four-column panels)
 
 def line(ax,x,v,sig,c,lab,lw=1.2,zorder=2):
 	ax.plot(x,v,color=c,lw=lw,label=lab,zorder=zorder)
@@ -63,20 +67,25 @@ def panel(ax,T,key,groups,metric=None,obs=True,clim=True,test=True,lw=1.2,col=No
 		sig=d.significant.fillna(False).values.astype(bool) if test else np.ones(len(d),bool)
 		if metric and metric.startswith("sedi"):
 			sig&=(d.value>0).values
-		line(ax,d.index,d.value.values,sig,c,(lab or {}).get(g,slab.get(g,rlab.get(g,g))),lw=lw,zorder=3 if lw>1.2 else 2)
+		line(ax,np.where(d.index==0,XO,d.index),d.value.values,sig,c,(lab or {}).get(g,slab.get(g,rlab.get(g,g))),lw=lw,zorder=3 if lw>1.2 else 2)
 		if clim:
 			ax.axhline(d.clim.get(1,np.nan),color=c,ls="--",lw=0.7,zorder=0)
-	ax.set_xticks(X if obs else leads)
+	ax.set_xticks(np.r_[XO,leads] if obs else leads)
 	if obs:
 		ax.set_xticklabels(["Obs."]+[str(l) for l in leads])
 	ax.set_xlabel("Forecast lead month")
 
 fig=plt.figure(figsize=(WIDTH,6.9))
 #Row 3 (thin, empty): region legend of c
-gs=gridspec.GridSpec(4,3,figure=fig,height_ratios=[1.05,1,0.01,1],hspace=0.45,wspace=0.55,left=0.085,right=0.95,top=0.97,bottom=0.065)
+NC=4 if FOUR else 3
+gs=gridspec.GridSpec(4,NC,figure=fig,height_ratios=[1.05,1,0.01,1],hspace=0.45,wspace=0.62 if FOUR else 0.55,
+	left=0.07 if FOUR else 0.085,right=0.955 if FOUR else 0.95,top=0.97,bottom=0.065)
 axa=fig.add_subplot(gs[0,:])
-axb,axc,axd=[fig.add_subplot(gs[1,k]) for k in range(3)]
-axe,axf,axg=[fig.add_subplot(gs[3,k]) for k in range(3)]
+row1=[fig.add_subplot(gs[1,k]) for k in range(NC)]
+row2=[fig.add_subplot(gs[3,k]) for k in range(NC)]
+axb,axc,axd=row1[-3:]
+axe,axf,axg=row2[-3:]
+axcA,axfA=(row1[0],row2[0]) if FOUR else (axc,axf)     #anomaly-correlation panels
 
 #### a: time series (as 33) ####
 t0,t1=pd.Timestamp("2005-01-01"),pd.Timestamp("2025-12-01")
@@ -110,15 +119,16 @@ if SITE:
 	panel(axc,DT,"region",[r for r in regions if (DT.region==r).any()],obs=False,clim=False,lw=1.1)
 	panel(axc,DT,"region",["All"],obs=False,clim=False,lw=1.8)
 	axc.set_ylabel("Temporal hindcast skill\n(within-cell SEDI of DHW ≥ 4)")
-for k in ([] if SITE else ["Global"]+regions):
+for k in (["Global"]+regions if (FOUR or not SITE) else []):
 	d=A[A.region==k].sort_values("lead_month")
 	sig=np.array([bool(AS.significant.get((k,l),False)) for l in d.lead_month])
-	line(axc,d.lead_month,d.anom_corr,sig,"k" if k=="Global" else rcol[k],"Global" if k=="Global" else rlab[k],
+	line(axcA,d.lead_month,d.anom_corr,sig,"k" if k=="Global" else rcol[k],"Global" if k=="Global" else rlab[k],
 		lw=1.8 if k=="Global" else 1.1,zorder=3 if k=="Global" else 2)
-axc.set_xticks(leads)
-axc.set_xlabel("Forecast lead month")
-if not SITE:
-	axc.set_ylabel("Temporal hindcast skill\n(anomaly corr. of % cells DHW ≥ 4)")
+for ax in {axc,axcA}:
+	ax.set_xticks(leads)
+	ax.set_xlabel("Forecast lead month")
+if FOUR or not SITE:
+	axcA.set_ylabel(("Regional" if FOUR else "Temporal") + " hindcast skill\n(anomaly corr. of % cells DHW ≥ 4)")
 #d, g (user 2026-11-03): spatial skill at two scales, all months / surveys: within months / seasons over all provinces
 #(which reefs anywhere, incl. which provinces; black) and within province-months / -seasons (which reefs within a province)
 SCALE2="#8e5cc2"
@@ -139,9 +149,9 @@ if SITE:
 	panel(axf,BT,"region",["All"],clim="clim" in BT,lw=1.8)
 	axf.legend([Line2D([],[],color="k",ls="--",lw=0.7)],["Climatology (global)"],frameon=False,loc="lower left",fontsize=6)
 	axf.set_ylabel("Temporal hindcast skill\n(within-site SEDI of bleaching ≥ 10%)")
-else:
-	panel(axf,TT,"region",["All"],clim=False,lw=1.8)
-	axf.set_ylabel("Temporal hindcast skill\n(anomaly corr. of % bleached)")
+if FOUR or not SITE:
+	panel(axfA,TT,"region",["All"],clim=False,lw=1.8)
+	axfA.set_ylabel(("Regional" if FOUR else "Temporal") + " hindcast skill\n(anomaly corr. of % bleached)")
 panel(axg,WW,"stratum",["All"],"sedi_within_season_global",lab={"All":"Within season"})
 panel(axg,WW,"stratum",["All"],"sedi_within_season",col={"All":SCALE2},lab={"All":"Within province-season"})
 axg.set_ylabel("Spatial hindcast skill\n(within-season SEDI of bleaching ≥ 10%)")
@@ -161,15 +171,16 @@ for ax in [axd,axg]:
 	h_,l_=ax.get_legend_handles_labels()
 	ax.legend(h_+clim,l_+["Climatology"],frameon=False,loc="lower left",fontsize=6)
 #Common skill scale: no skill to perfect (0-1)
-for ax in [axb,axc,axd,axe,axf,axg]:
+AX=[axa]+row1+row2
+for ax in AX[1:]:
 	ax.set_ylim(0,1.02)
 	ax.axhline(0,color="0.6",lw=0.5)
-for i,ax in enumerate([axa,axb,axc,axd,axe,axf,axg]):
+for i,ax in enumerate(AX):
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.92",lw=0.5)
-	ax.text(-0.02 if i>0 else -0.01,1.04,"abcdefg"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	ax.text(-0.02 if i>0 else -0.01,1.04,"abcdefghi"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 import os
 os.makedirs("figs/hindcast_validation/" + SPEC,exist_ok=True)
-fn="figs/hindcast_validation/" + SPEC + "/skill_overview" + ("" if SITE else "_anomcorr") + ".png"
+fn="figs/hindcast_validation/" + SPEC + "/skill_overview" + ("_four" if FOUR else "" if SITE else "_anomcorr") + ".png"
 fig.savefig(fn,dpi=300)
 print("Saved",fn)

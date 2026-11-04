@@ -59,9 +59,9 @@ def analyse(name,lead,hF,fF,hC,fC,npos,nneg):
 		blk=np.stack([d[:,code==b].sum(1) for b in range(nb)],1)
 		rows.append(dict(data=name,lead=lead,blocks=g,n_blocks=int(used.sum()),diff=obs,null_q=np.nanquantile(null,QQ),
 			null_sd=np.nanstd(null),p_value=(np.sum(null>=obs)+1)/(np.isfinite(null).sum()+1),significant=bool(obs>np.nanquantile(null,QQ)),
-			cross_share=1-(d**2).sum()/(blk**2).sum() if g=="province" else 1-(blk**2).sum()/(d.sum(1)**2).sum()))
-	#cross_share: for "province" = share of the YEAR-swap null variance from cross-province terms; for the basin groupings =
-	#share of the year-swap variance from cross-basin terms (what is lost when splitting into these blocks)
+			cross_share=1-(blk**2).sum()/(d.sum(1)**2).sum()))
+	#cross_share = share of the year-swap null variance from cross terms between these blocks (what the smaller blocks
+	#leave out; ~0 if the blocks are independent, negative where they offset each other)
 	prs=[]
 	for i in range(len(PROV)):
 		for j in range(i+1,len(PROV)):
@@ -77,13 +77,15 @@ def analyse(name,lead,hF,fF,hC,fC,npos,nneg):
 				share_top2_years=np.abs(a*b)[top].sum()/max(np.abs(a*b).sum(),1e-300)))
 	return rows,prs,d
 
-rows,prs,D={},[],{}
-rows=[]
+rows,prs,D=[],[],{}
 #### DHW (76 unitsonly) ####
-Z=np.load("data/skill/dhw_unit_counts.npz",allow_pickle=True)
-rn=list(Z["rnames"])
-ci=[rn.index(p) for p in PROV]
-for metric in ["sedi_k","sedi_within"]:
+import os
+HAVE_DHW=os.path.exists("data/skill/dhw_unit_counts.npz")
+if HAVE_DHW:
+	Z=np.load("data/skill/dhw_unit_counts.npz",allow_pickle=True)
+	rn=list(Z["rnames"])
+	ci=[rn.index(p) for p in PROV]
+for metric in (["sedi_k","sedi_within"] if HAVE_DHW else []):
 	for l in range(1,8):
 		cf,cc,pn=(Z[metric + s + str(l)][:,ci] for s in ["_f","_c","_pn"])
 		r_,p_,d=analyse("DHW " + metric,l,cf[...,0],cf[...,1],cc[...,0],cc[...,1],pn[...,1],pn[...,0])
@@ -131,7 +133,7 @@ for dname in R.data.unique():
 	print("\n====",dname,"  diff by lead:",X[X.blocks=="year"].set_index("lead")["diff"].round(3).to_dict())
 	print("p-value"); print(X.pivot(index="blocks",columns="lead",values="p_value").loc[list(GROUPINGS)].round(3).to_string())
 	print("null 95th percentile"); print(X.pivot(index="blocks",columns="lead",values="null_q").loc[list(GROUPINGS)].round(3).to_string())
-	print("cross-term share of the year-swap null variance (province row: all cross-province terms; basin rows: cross-basin)")
+	print("cross-term share of the year-swap null variance between the blocks")
 	print(X.pivot(index="blocks",columns="lead",values="cross_share").loc[["basin3","basin4","province"]].round(2).to_string())
 	Y_=Q[Q.data==dname]
 	ab=Y_.a.map(rlab).str[:14] + " | " + Y_.b.map(rlab).str[:14]
@@ -139,6 +141,6 @@ for dname in R.data.unique():
 	print(Y_.assign(pair=ab).pivot(index="pair",columns="lead",values="r").round(2).to_string())
 	print(Y_.assign(pair=ab).pivot(index="pair",columns="lead",values="p_value").round(3).to_string())
 #Largest year contributions at lead 3 (which years carry the advantage, per province)
-for k in [("DHW sedi_k",3),("Bleaching sedi_k",3)]:
+for k in [k_ for k_ in [("DHW sedi_k",3),("Bleaching sedi_k",3)] if k_ in D]:
 	d=D[k]
 	print("\n",k,"largest swap effects (x1000) by year");print((d.loc[d.abs().sum(1).sort_values(ascending=False).index[:8]]*1000).round(1).to_string())
