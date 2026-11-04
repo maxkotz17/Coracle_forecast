@@ -99,6 +99,7 @@ ax.set_xticks(range(len(regions)))
 ax.set_xticklabels([lab[r] for r in regions],rotation=55,ha="right",fontsize=5.5)
 ax.set_ylabel("SST anomaly, Nov-Apr (°C)")
 ax.set_ylim(top=ax.get_ylim()[1]+0.45)
+ax.set_ylim(None,ax.get_ylim()[1]+0.5)     #room for the legend above the bars
 ax.legend(frameon=False,fontsize=5,loc="upper right",ncol=2,title="Observed El Niño",title_fontsize=5,handletextpad=0.2,columnspacing=0.8)
 #f
 ax=axs[1,2]
@@ -121,7 +122,7 @@ ax.set_ylabel("Hotspot, 3 warmest months (°C)")
 ax.plot([],[],"o",color="k",ms=3,label="Forecast")
 ax.plot([],[],"o",color="k",ms=3,mfc="white",label="Counterfactual")
 
-ax.legend(frameon=False,fontsize=5.5,loc="lower center",bbox_to_anchor=(0.45,0.0))
+ax.legend(frameon=False,fontsize=5.5,loc="lower right",bbox_to_anchor=(1.0,0.02))
 #g, i
 for ax,sel,title in [(axs[2,0],V.init_month==10,"October starts"),(axs[2,2],np.ones(len(V),bool),"All start months")]:
 	for r in regions:
@@ -137,7 +138,7 @@ ax=axs[2,1]
 e=V[V.region==EA]
 o=e.groupby("target_month").sd_obs.median()
 ax.plot(o.index,o.values,color="k",lw=1.8,label="CoralTemp")
-for l,c in [(1,"#2a78d6"),(4,"#eda100"),(7,"#e87ba4")]:
+for l,c in [(1,"#7fd4b8"),(4,"#2fa883"),(7,"#0b5e45")]:     #shades of the Western Indian Ocean colour (no province colours)
 	m=e[e.lead_month==l].groupby("target_month").sd_model.median()
 	ax.plot(m.index,m.values,color=c,lw=1,label="Lead " + str(l))
 ax.set_xticks(range(1,13))
