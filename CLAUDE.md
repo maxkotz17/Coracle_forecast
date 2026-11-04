@@ -50,7 +50,7 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 06_attribution_metrics.py | HPC | Per-site and regional exposure/attribution metrics |
 | 07_regional_impact_models.R | local | Global + regional impact models, CV → `model_outputs/` |
 | 08_forecast_bleaching.py | HPC | Factual/counterfactual/attributable bleaching (global + regional models) |
-| 09_plot_timeseries.py `<tag> pixels <spec> [rule=k\|p50]` | HPC or local | Regional time series of % locations exceeding DHW 4/8 and bleaching 10/40%, forecast vs counterfactual, one figure per product (`_p50` conservative 50% rule, `_k` tuned k for DHW and bleaching, shading = LOYO k range); coral reef provinces, labels as Figure 1, bleaching panels only for regions with a model → `figs/Nino_forecast/<spec>/timeseries_pixels_<tag>_{p50,k}.png` (GIFs: 52) |
+| 09_plot_timeseries.py `<tag> pixels <spec> [rule=k\|p50]` | HPC or local | Regional time series of % locations exceeding DHW 4/8 and bleaching 10/40%, forecast vs counterfactual, one figure per product (`_p50` conservative 50% rule, `_k` tuned k for DHW and bleaching; no shading since 2026-11-04: the LOYO k range was small next to the realisation spread and misleading); coral reef provinces, labels as Figure 1, bleaching panels only for regions with a model → `figs/Nino_forecast/<spec>/timeseries_pixels_<tag>_{p50,k}.png` (GIFs: 52) |
 | 10_plot_impact_curves.py | local | Regional vs global impact curves (Coracle Fig 1b style) |
 | 11_map_data.py → 12_plot_maps.py | HPC → local | Forecast and attribution maps |
 | 13_forecast_stats.py → 14_plot_FAFR_curves.py | HPC → local | Summary table, FAFR curves |
@@ -147,7 +147,7 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   Two forecast products (user 2026-10-30), separate figures / GIFs with suffix `_p50` / `_k` (09, 21, 35, 52; 19 `rule` column):
   p50 = location counts where >= 50% of members / realisations reach the threshold (conservative, fewer false positives);
   k = bleaching where the fraction of realisations reaches the k tuned per coral reef province and lead on all hindcast years
-  (41 allyears k for bleaching, 79 allyears k for DHW since 2026-11-02; expected frequency; shading = range of the LOYO k). The old
+  (41 allyears k for bleaching, 79 allyears k for DHW since 2026-11-02; expected frequency; no uncertainty shading). The old
   realisation-count time series (rule "realisations") is biased low for bleaching (pooled-member frequency bias 0.45-0.8)
   and is kept in the csv only. Bleaching thresholds 10% / 40%, both over all forecast locations and with the k tuned at 10% (user 2026-11-03).
   Forecast provinces (user 2026-11-03, `coracle_utils.FORECAST_PROVINCES`, used by 19/20/09/21/35/62/24/76 and via

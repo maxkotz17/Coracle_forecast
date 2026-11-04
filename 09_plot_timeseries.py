@@ -20,7 +20,9 @@ from coracle_utils import *
 #Two forecast products for the v2 specs (19 rule column; user 2026-10-30, DHW k 2026-11-02), one figure each: rule=p50
 #(conservative: % of locations where >= 50% of members / realisations reach the threshold; no shading)
 #-> timeseries_pixels_<tag>_p50.png, rule=k (expected extent: fraction of members / realisations >= the k tuned per region
-#and lead to frequency bias 1, DHW 79 and bleaching 41; shading = range of the leave-one-year-out k)
+#and lead to frequency bias 1, DHW 79 and bleaching 41; no shading (user 2026-11-04: the range of the leave-one-year-out k
+#is small next to the realisation uncertainty and gave a false sense of confidence; 19 still writes it as p05 / p95); no
+#shading in any time-series figure (user 2026-11-04)
 #-> timeseries_pixels_<tag>_k.png. Without rule= both are made. Regions = coral reef provinces (63/70), labels as Figure 1
 #(skillplots.rlab); bleaching panels only for regions with an impact model, n = locations with a model.
 #spec (v2_mixed / v2_linear; pixels only): bleaching of the impact models of 53 (19 <tag> <spec>) -> figs/Nino_forecast/<spec>/
@@ -78,8 +80,6 @@ def plot_series(ax,var,reg):
 		for d,ls,shade in series:
 			d=d.sort_values("month")
 			ax.plot(d.month,d["median"],color=col[scen],ls=ls,lw=1.2)
-			if shade:
-				ax.fill_between(d.month,d.p05,d.p95,color=col[scen],alpha=0.15,lw=0)
 	ax.set_ylim(-3,103)
 	ax.spines[["top","right"]].set_visible(False)
 	ax.grid(axis="y",color="0.9",lw=0.5)
