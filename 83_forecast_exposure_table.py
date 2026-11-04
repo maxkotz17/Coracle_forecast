@@ -1,0 +1,88 @@
+import os
+import sys
+import subprocess
+import numpy as np
+import pandas as pd
+from coracle_utils import FORECAST_PROVINCES
+from skillplots import rlab
+
+#Forecast exposure table (user 2026-11-04): % of forecast reef locations where DHW >= 4 / >= 8 and heat-driven bleaching
+#>= 10% / >= 40% is reached at any time in the forecast window (peak over lead months 2-7, the stats window of 19), in the
+#forecast (factual) and the counterfactual without current warming, globally and per coral reef province; both forecast
+#products: tuned k (exposed_*) and 50% rule (exposed_*_50). Denominator: all forecast locations of the province (bleaching
+#thresholds nested). Input: 19's data/pixel_metrics_<tag>_<spec>.csv and forecast_stats (window label).
+#Output: tables/forecast_exposure_<init>_<spec>.{tex,pdf,jpg}, model_outputs/<spec>/forecast_exposure_<init>.csv.
+#Usage: python 83_forecast_exposure_table.py [init, default 2026-10] [spec, default v2_mixed]
+
+INIT=sys.argv[1] if len(sys.argv)>1 else "2026-10"
+SPEC=sys.argv[2] if len(sys.argv)>2 else "v2_mixed"
+tag=INIT + "_dGMT2025_coraltemp"
+M=pd.read_csv("data/pixel_metrics_" + tag + "_" + SPEC + ".csv")
+window=pd.read_csv("data/forecast_stats_pixels_" + tag + "_leads2-7_" + SPEC + ".csv").window.iloc[0]
+METRICS=[("DHW4","DHW $\\geq$ 4"),("DHW8","DHW $\\geq$ 8"),("Bleaching10","Bleaching $\\geq$ 10\\%"),("Bleaching40","Bleaching $\\geq$ 40\\%")]
+PRODUCTS=[("k",""),("p50","_50")]
+groups=[(r,M.region==r) for r in FORECAST_PROVINCES]+[("Global",np.ones(len(M),bool))]
+rows=[]
+for prod,sx in PRODUCTS:
+	for g,m in groups:
+		d=dict(product=prod,region=g,n=int(m.sum()))
+		for k,_ in METRICS:
+			for s in ["fact","cf"]:
+				d[k + "_" + s]=100*M.loc[m,"exposed_" + k + "_" + s + sx].astype(float).mean()
+		rows.append(d)
+T=pd.DataFrame(rows)
+os.makedirs("model_outputs/" + SPEC,exist_ok=True)
+T.to_csv("model_outputs/" + SPEC + "/forecast_exposure_" + INIT + ".csv",index=False)
+pd.set_option("display.width",250)
+print(T.round(1).to_string(index=False))
+
+f=lambda v:"$<$1" if 0<v<0.5 else format(v,".0f")
+lab=lambda g:("Global" if g=="Global" else rlab.get(g,g)).replace("&","\\&")
+body=[]
+for prod,title in [("k","Tuned forecast rule (fraction of realisations $\\geq$ k, frequency bias 1)"),
+		("p50","Conservative rule ($\\geq$ 50\\% of realisations)")]:
+	body.append("\\multicolumn{9}{l}{\\textit{" + title + "}} \\\\")
+	X=T[T["product"]==prod]
+	for _,t in X.iterrows():
+		if t.region=="Global":
+			body.append("\\hline")
+		cells=[lab(t.region) + " (" + format(t.n,",") + ")"]+[f(t[k + "_" + s]) for k,_ in METRICS for s in ["fact","cf"]]
+		body.append(" & ".join(cells) + " \\\\")
+	body.append("\\hline")
+caption=("Forecast and counterfactual exposure of coral reef locations to heat stress and heat-driven bleaching, " + window.replace("-","--") +
+	" (forecast initialised " + pd.Period(INIT,"M").strftime("%B %Y") + "): percentage of forecast locations (number in brackets) where the "
+	"threshold is reached at any time in this period, in the forecast (F) and in the counterfactual forecast without current "
+	"warming (CF). Bleaching is the modelled heat-driven bleaching (zero-DHW baseline) of the coral reef province's impact model; "
+	"both bleaching thresholds are percentages of all locations. Exposure: the fraction of the 1000 realisations (forecast "
+	"member $\\times$ warming-slope sample $\\times$ impact-parameter draw; for DHW the forecast members) reaching the threshold "
+	"is at least k, tuned per coral reef province and lead month to an unbiased frequency over the hindcasts (upper block), or at least 50\\% (lower block).")
+tex=(r"""\documentclass[border=12pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{caption}
+\usepackage{array}
+\newcolumntype{R}{>{\raggedright\arraybackslash}p{0.95cm}}
+\newcolumntype{N}{>{\raggedleft\arraybackslash}p{0.75cm}}
+\captionsetup{font=small,labelfont=bf}
+\begin{document}
+\begin{minipage}{17.5cm}
+\captionof{table}{""" + caption + r"""}
+\centering
+\footnotesize
+\begin{tabular}{lNNNNNNNN}
+\hline
+ & \multicolumn{2}{c}{""" + METRICS[0][1] + r"""} & \multicolumn{2}{c}{""" + METRICS[1][1] + r"""} & \multicolumn{2}{c}{""" + METRICS[2][1] + r"""} & \multicolumn{2}{c}{""" + METRICS[3][1] + r"""} \\
+Coral reef province (locations) & F & CF & F & CF & F & CF & F & CF \\
+\hline
+""" + "\n".join(body) + r"""
+\end{tabular}
+\end{minipage}
+\end{document}
+""")
+os.makedirs("tables",exist_ok=True)
+name="tables/forecast_exposure_" + INIT + "_" + SPEC
+open(name + ".tex","w").write(tex)
+subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
+subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)
+for ext in ["aux","log"]:
+	os.remove(name + "." + ext)
+print("Saved " + name + ".{tex,pdf,jpg}")
