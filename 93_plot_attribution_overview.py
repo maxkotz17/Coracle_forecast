@@ -19,15 +19,15 @@ apply_figstyle()
 #   P_f >= 0.1, grey where P_f < 0.1), 0.25 deg medians, Reds as the FAFR map of 12
 # b % of reef locations whose peak heat-driven bleaching exceeds each level, forecast vs counterfactual forecast (20; 21's
 #   exceedance_panel: median, 95% range, counterfactual 99th percentile)
-# c of the locations exposed (19; product rule k (default) or p50), the % with FAFR at or above each threshold, bleaching
+# c of the locations with a forecast risk of at least 10% (P_f >= 0.1 over the realisations, the locations where FAFR is defined and
+#   coloured in a; user 2026-11-05: a fixed share independent of the k / p50 products), the % with FAFR at or above each threshold, bleaching
 #   >= 10% and >= 30% (21's fafr_panel; values at FAFR 0.5 and 0.8, dashed)
-#Usage: python 93_plot_attribution_overview.py [tag, default 2026-10_dGMT2025_coraltemp] [spec, default v2_mixed] [rule=k|p50]
-#-> figs/Nino_forecast/<spec>/attribution_overview_<tag>_<rule>.png
+#Usage: python 93_plot_attribution_overview.py [tag, default 2026-10_dGMT2025_coraltemp] [spec, default v2_mixed]
+#-> figs/Nino_forecast/<spec>/attribution_overview_<tag>.png
 
 tag=next((a for a in sys.argv[1:] if a.startswith("20")),"2026-10_dGMT2025_coraltemp")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
-RULE=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("rule=")),"k")
-sys.argv=[sys.argv[0],SPEC,"rule=" + RULE]     #read by 21 at import (bleaching thresholds 10 / 30, exposure rule)
+sys.argv=[sys.argv[0],SPEC,"rule=k"]     #read by 21 at import (bleaching thresholds 10 / 30); its exposure columns are replaced below
 P21=importlib.import_module("21_plot_exceedance_FAFR")
 M=pd.read_csv("data/pixel_metrics_" + tag + "_" + SPEC + ".csv")
 E=pd.read_csv("data/exceedance_curves_pixels_" + tag + "_leads2-7_" + SPEC + ".csv")
@@ -77,15 +77,19 @@ axb.set_xlabel("Peak heat-driven bleaching (% of colonies)")
 axb.set_ylabel("Reef locations exceeding level (%)")
 axb.legend(*[x[::-1] for x in axb.get_legend_handles_labels()],frameon=False,loc="upper right")
 axc=fig.add_subplot(gs[1,1])
-P21.fafr_panel(axc,M,"Global","Bleaching",[10,30],lw=1.5,fontsize=6.5,marks=(0.5,0.8))     #0.8: "vast majority" (user 2026-11-05)
+#Locations at risk: P_f >= 0.1 (passed to fafr_panel as its exposure column)
+Mr=M.copy()
+for t in (10,30):
+	Mr["exposed_Bleaching" + str(t) + "_fact"]=Mr["P_Bleaching" + str(t) + "_fact"]>=0.1
+P21.fafr_panel(axc,Mr,"Global","Bleaching",[10,30],lw=1.5,fontsize=6.5,marks=(0.5,0.8))     #0.8: "vast majority" (user 2026-11-05)
 axc.set_xlabel("Fraction of attributable forecast risk threshold")
-axc.set_ylabel("Exposed locations exceeding level (%)")
+axc.set_ylabel("Locations at risk exceeding level (%)")
 axc.legend(frameon=False,loc="lower left")
 for a_,l_ in [(axb,"b"),(axc,"c")]:
 	a_.set_ylim(0,100)
 	a_.grid(axis="y",color="0.92",lw=0.5)
 	a_.spines[["top","right"]].set_visible(False)
 	a_.text(-0.02,1.04,l_,transform=a_.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-fn="figs/Nino_forecast/" + SPEC + "/attribution_overview_" + tag + "_" + RULE + ".png"
+fn="figs/Nino_forecast/" + SPEC + "/attribution_overview_" + tag + ".png"
 fig.savefig(fn,dpi=300)
 print("Saved",fn)
