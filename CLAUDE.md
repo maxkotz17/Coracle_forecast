@@ -162,6 +162,16 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   and for DHW. Validation at 30% (leave-one-year-out): frequency bias ~1 at all leads (k at 10%: 0.89 -> 0.48, p50: 0.68 -> 0.09
   from lead 1 to 7), SEDI 0.70 / 0.53 / 0.47 at leads 1 / 4 / 7 (k at 10%: 0.72 / 0.55 / 0.41); nesting binds for <= 3% of yes calls.
   Also removes the observed-DHW NW Pacific inflation of the k product (lead-0 k).
+  Over-forecasting in big events (diagnosed 2026-11-05 from 90's event series and 75's survey bias; open, decision later):
+  GBR = rule-driven: DHW >= 4 near observed (hindcast/obs 0.9-1.3 in the Jan-May 2016 / 2024 peaks), DHW >= 8 under at long leads,
+  but bleaching >= 10% with k 1.3-1.85 in 2016 (low GBR k 0.08-0.17 at leads 3-7, tuned to bias 1 over mostly quiet years ->
+  over-calls in event years, under-calls otherwise; surveys: GBR|El Nino k bias 1.2-1.4 at leads 4-6, 0.63-0.76 at leads 0-2;
+  p50 the reverse). S. Coral Triangle = DHW-driven in 2023/24 only: DHW >= 4 hindcast/obs 1.3-1.9 at leads >= 3 under both rules
+  (DHW >= 8 up to 2.8; no DHW bias in 2016; surveys CT_S|El Nino ~unbiased), amplified by its step-like sigmoid (s = 0.29 at
+  ~5 DHW); worth passing to the forecast colleague (per-event bias adjustment). Implication: k likely overstates the strongest
+  provinces in 2026/27 (GBR ~100%, S. CT ~80% at >= 10% by early 2027), p50 is a lower bound. Option discussed, NOT adopted (user
+  2026-11-05: too few events, cf. per-province El Nino skill tests): k tuned separately for El Nino target months, which would need
+  leave-one-event-out scoring.
   Forecast provinces (user 2026-11-03, `coracle_utils.FORECAST_PROVINCES`, used by 19/20/09/21/35/62/24/76 and via
   `impact.NO_BLEACHING` by the bleaching validation): GBR, Tropical Atlantic, NW Pacific, S. and N. & E. Coral Triangle,
   Western Indian Ocean. Dropped from DHW AND bleaching forecasts and validation, so both share one set of locations: Tropical
