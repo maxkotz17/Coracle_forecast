@@ -14,19 +14,20 @@ apply_figstyle()
 
 #Forecast of the 2026/27 El Nino against the observed development of earlier events (user 2026-11-05): the forecasts of all
 #initialisations from May 2026 (19's regional time series, as 85, forecast only: counterfactuals dropped for readability)
-#overlaid on one May - April axis with the observed series of past El Nino onsets (default 2015/16, 2023/24 and 2024/25: the 2023/24 event persisted through 2024) and the
-#observed months of 2026 so far. Observed: % of forecast locations with observed monthly DHW (CoralTemp, 88) >= 4 (8), and
+#overlaid on one May - April axis with the observed series of past El Nino onsets (default 2015/16 and 2023/24, the El Nino build-ups; user 2026-11-05: 2024/25 dropped) and the
+#observed months of 2026 so far. Style (user 2026-11-05): all forecasts one red (initialisations told apart by their
+#position, dot = first month), all observed series dashed. Observed: % of forecast locations with observed monthly DHW (CoralTemp, 88) >= 4 (8), and
 #with heat-driven bleaching >= 10% (40%) predicted from the observed DHW by the province impact models (impact.py, full
 #fit; 1000 parameter draws as 19, rng 42; a location counts when the fraction of draws reaching the threshold is >= the k
 #tuned per province on observed DHW (41 allyears, lead 0) for rule k, or >= 0.5 for rule p50). Same locations and
 #denominators as 19 (forecast coral reef provinces; bleaching: locations with a model).
-#Usage: python 89_plot_nino_comparison.py [spec, default v2_mixed] [rule=k|p50] [high] [years=2015,2023,2024]
+#Usage: python 89_plot_nino_comparison.py [spec, default v2_mixed] [rule=k|p50] [high] [years=2015,2023]
 #-> figs/Nino_forecast/<spec>/nino_comparison_<rule>[_high].png, data/obs_nino_region_timeseries_<spec>.csv
 
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
 RULE=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("rule=")),"k")
 HIGH="high" in sys.argv[1:]
-YEARS=[int(y) for y in next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("years=")),"2015,2023,2024").split(",")]
+YEARS=[int(y) for y in next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("years=")),"2015,2023").split(",")]
 TD,TB=(8,40) if HIGH else (4,10)
 N_REAL=1000
 
@@ -76,8 +77,9 @@ def to_axis(m,start):
 	return m+pd.DateOffset(years=2026-start)
 
 cmap=plt.get_cmap("plasma")
-icol={i:cmap(0.08+0.8*k/max(len(inits)-1,1)) for k,i in enumerate(inits)}
-OCOL={1997:"#8c6d31",2009:"#7f7f7f",2015:"#1a9850",2023:"#2a78d6",2024:"#a6611a",2026:"black"}
+FCOL="#d62728"
+icol={i:FCOL for i in inits}
+OCOL={1997:"#8c6d31",2009:"#7f7f7f",2015:"#1a9850",2023:"#2a78d6",2024:"#a6611a",2026:"0.15"}
 regions=["Global"]+list(FORECAST_PROVINCES)
 lab=dict(rlab,Global="Global")
 obs_years=YEARS+[2026]
@@ -86,13 +88,13 @@ def panel(ax,var,thr,reg):
 	d=T[(T.variable==var)&(T.threshold==thr)&(T.region==reg)]
 	for i in inits:
 		x=d[d.init==i].sort_values("month")
-		ax.plot(x.month,x["median"],color=icol[i],lw=0.9,alpha=0.9)
+		ax.plot(x.month,x["median"],color=icol[i],lw=1.0,alpha=0.85)
 		x=x[x.lead_month==1]
 		ax.plot(x.month,x["median"],"o",color=icol[i],ms=2,mew=0)
 	o=O[(O.variable==var)&(O.region==reg)]
 	for y in obs_years:
 		x=o[o.start==y].sort_values("month")
-		ax.plot(to_axis(x.month,y),x.pct,color=OCOL[y],lw=1.6 if y!=2026 else 1.3,ls="-" if y!=2026 else (0,(1,1)),zorder=4)
+		ax.plot(to_axis(x.month,y),x.pct,color=OCOL[y],lw=1.5,ls=(0,(3,1.5)) if y!=2026 else (0,(1,1)),zorder=4)
 	ax.set_xlim(pd.Timestamp("2026-04-15"),pd.Timestamp("2027-04-20"))
 	ax.set_xticks(pd.date_range("2026-05-01","2027-04-01",freq="3MS"))
 	ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b"))
@@ -128,13 +130,10 @@ for h,(var,thr,ylab) in enumerate([("DHW",TD,"Locations with DHW ≥ " + str(TD)
 order=[("DHW","Global"),("Bleaching","Global")]+[("DHW",r) for r in regions[1:]]+[("Bleaching",r) for r in regions[1:]]
 for key in order:
 	axes[key].text(-0.02,1.03,next(letters),transform=axes[key].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-h=[Line2D([],[],color=icol[i],lw=1.2,marker="o",ms=2.5,label=i.strftime("%b %Y")) for i in inits]
-fig.legend(handles=h,loc="lower center",ncol=6,frameon=False,bbox_to_anchor=(0.5,0.005),title="Forecast, initialisation",
-	title_fontsize=6.5,handlelength=1.6,columnspacing=0.9)
-h=[Line2D([],[],color=OCOL[y],lw=1.6 if y!=2026 else 1.3,ls="-" if y!=2026 else (0,(1,1)),
-	label=str(y) + "/" + str(y+1)[2:] + ("" if y!=2026 else " so far")) for y in obs_years]
-fig.legend(handles=h,loc="lower center",ncol=len(h),frameon=False,bbox_to_anchor=(0.5,-0.06),title="Observed (May–April)",
-	title_fontsize=6.5,handlelength=2.0,columnspacing=1.0)
+h=[Line2D([],[],color=FCOL,lw=1.0,marker="o",ms=2.5,label="Forecast 2026/27 (initialisations " + inits[0].strftime("%b") + "–" + inits[-1].strftime("%b %Y") + ")")]
+h+=[Line2D([],[],color=OCOL[y],lw=1.5,ls=(0,(3,1.5)) if y!=2026 else (0,(1,1)),
+	label="Observed " + str(y) + "/" + str(y+1)[2:] + ("" if y!=2026 else " so far")) for y in obs_years]
+fig.legend(handles=h,loc="lower center",ncol=len(h),frameon=False,bbox_to_anchor=(0.5,0.0),handlelength=2.4,columnspacing=1.2)
 fn="figs/Nino_forecast/" + SPEC + "/nino_comparison_" + RULE + ("_high" if HIGH else "") + ".png"
 fig.savefig(fn,dpi=300,bbox_inches="tight")
 print("Saved",fn)
