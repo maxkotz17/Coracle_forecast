@@ -24,10 +24,13 @@ from skillplots import yesno_metrics
 #both outcomes); sedi_within_month = the same within target months over all provinces (2026-11-03). Strata all / El Nino / non-El Nino and each region (all months); max_year_share = largest share of a
 #single year in the events (calibration check of the per-region tests). Hit rate, false alarm rate / ratio and frequency
 #bias of both rules (metric_P1: 50%, _P2: tuned k; forecast and climatology, no test) for the SI figure 78.
-#Usage: python 76_dhw_vs_climatology.py [nosite|unitsonly] (nosite: skip the within-cell timing test, ~30 min; unitsonly:
+#Usage: python 76_dhw_vs_climatology.py [nosite|unitsonly] [t8] (nosite: skip the within-cell timing test, ~30 min; unitsonly:
 #only skill/dhw_unit_counts.npz for 82)
 #Inputs: 57's cell counts (OUT_DIR/skill/cell_counts/), 22's observed DHW. Output: OUT_DIR/skill/dhw_vs_clim.csv
 #(copy to data/skill/), skill/dhw_within_site_sedi.csv. HPC: 4 CPUs (memory), ~40 min.
+#Threshold (user 2026-11-05, SI figure 94): DHW >= 4 by default; argument t8 -> DHW >= 8 (57's cell_counts8), outputs with suffix _t8
+THR=8 if "t8" in sys.argv[1:] else 4
+TSX="" if THR==4 else "_t" + str(THR)
 NPERM=1000
 QQ=0.95     #one-sided test at 5% (user 2026-11-01; was the 97.5th percentile)
 NBOOT=500
@@ -46,7 +49,7 @@ ob=np.full((Ny,12,nc),-1,np.int8)
 for i,m in enumerate(months):
 	if m.year in years and m<=HINDCAST_END:
 		v=O.obs.isel(month=i).values
-		ob[m.year-years[0],m.month-1]=np.where(np.isfinite(v)&inprov,(v>=4).astype(np.int8),-1)
+		ob[m.year-years[0],m.month-1]=np.where(np.isfinite(v)&inprov,(v>=THR).astype(np.int8),-1)
 #LOYO climatological probability per (year, calendar month, cell), binned to 1/1000
 ev=(ob==1).sum(0)
 nv=(ob>=0).sum(0)
@@ -55,7 +58,7 @@ with np.errstate(invalid="ignore",divide="ignore"):
 ckey=np.where(np.isfinite(pc),np.rint(pc*1000),-1).astype(np.int16)
 del pc
 C=np.full((7,Ny,12,nc),255,np.uint8)
-for f in sorted(glob.glob(OUT_DIR + "skill/cell_counts/cell_counts4_*.npz")):
+for f in sorted(glob.glob(OUT_DIR + "skill/cell_counts/cell_counts" + str(THR) + "_*.npz")):
 	z=np.load(f)
 	assert (z["coord_id"]==ids).all()
 	for init,c in zip(z["inits"],z["counts"]):
@@ -130,7 +133,7 @@ for l in range(7):
 		U[metric + "_f" + str(l+1)]=(w*cf).sum(1)
 		U[metric + "_c" + str(l+1)]=(w*cc).sum(1)
 		U[metric + "_pn" + str(l+1)]=(w*PN).sum(1)
-np.savez(OUT_DIR + "skill/dhw_unit_counts.npz",rnames=rnames,years=years,**U)
+np.savez(OUT_DIR + "skill/dhw_unit_counts" + TSX + ".npz",rnames=rnames,years=years,**U)
 if "unitsonly" in sys.argv[1:]:
 	sys.exit()
 pb=np.arange(NB)/1000
@@ -211,7 +214,7 @@ for l in range(7):
 				for k in EXTRA:
 					rows.append(dict(stratum=s,lead=l+1,metric=k + "_P2",value=float(ef[k]),clim=float(ec[k])))
 R=pd.DataFrame(rows)
-R.to_csv(OUT_DIR + "skill/dhw_vs_clim.csv",index=False)
+R.to_csv(OUT_DIR + "skill/dhw_vs_clim" + TSX + ".csv",index=False)
 pd.set_option("display.width",250)
 print(R.pivot_table(index=["metric","stratum"],columns="lead",values=["value","clim","significant","max_year_share"]).round(3).to_string())
 
@@ -263,5 +266,5 @@ for l in ([] if "nosite" in sys.argv[1:] else range(7)):
 	print("within-site lead",l+1,flush=True)
 SR=pd.DataFrame(srows)
 if len(SR):
-	SR.to_csv(OUT_DIR + "skill/dhw_within_site_sedi.csv",index=False)
+	SR.to_csv(OUT_DIR + "skill/dhw_within_site_sedi" + TSX + ".csv",index=False)
 	print(SR.pivot_table(index="region",columns="lead",values=["value","significant","max_year_share"]).round(3).to_string())
