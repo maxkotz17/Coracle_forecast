@@ -47,7 +47,7 @@ if pixels:
 		ts=ts[ts.rule==RULE]
 	dhw=ts[ts.variable=="DHW"]
 	bl=ts[ts.variable=="Bleaching"].assign(model=lambda d: np.where(d.threshold==10,"global","b20"))
-	#second bleaching threshold: 20% (coracle_v1) or 40% (v2 specs; 19 <tag> <spec>)
+	#second bleaching threshold: 20% (coracle_v1) or 30% (v2 specs; 19 <tag> <spec>)
 	BL2=int(ts.loc[(ts.variable=="Bleaching")&(ts.threshold!=10),"threshold"].iloc[0])
 	bl_series=[("global","-"),("b20","--")]
 	unit="Reef locations"

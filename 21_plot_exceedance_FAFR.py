@@ -22,7 +22,7 @@ import os
 #The panel functions are also used by 35_plot_exceedance_FAFR_regions.py.
 
 far_thresholds=np.round(np.arange(0,1.0001,0.01),2)
-#Regions = coral reef provinces (70) and bleaching thresholds 10% / 40% for the v2 specs (19 <tag> <spec>; no-model regions: DHW
+#Regions = coral reef provinces (70) and bleaching thresholds 10% / 30% for the v2 specs (19 <tag> <spec>; no-model regions: DHW
 #panels only); the coracle_v1 products keep 10% / 20%
 _V2=any(a in ("v2_mixed","v2_linear") for a in sys.argv[1:])
 #Forecast product for the exposure that conditions the FAFR panels (19; user 2026-10-30): rule=k (bleaching exposure with
@@ -41,7 +41,7 @@ regions=["Global"]+FORECAST_PROVINCES     #user 2026-11-03
 col_scen={"fact":"#d62728","cf":"black"}
 lab_scen={"fact":"Forecast","cf":"Counterfactual forecast"}
 col_thr={0:"#2a78d6",1:"#eb6834"}
-variables=[("DHW","Peak DHW (°C-weeks)",[4,8]),("Bleaching","Peak heat-driven bleaching (% of colonies)",[10,40] if _V2 else [10,20])]
+variables=[("DHW","Peak DHW (°C-weeks)",[4,8]),("Bleaching","Peak heat-driven bleaching (% of colonies)",[10,30] if _V2 else [10,20])]
 
 def exceedance_panel(ax,E,reg,var,lw=2):
 	"""% of locations exceeding each level: forecast and counterfactual median, 95% range and the

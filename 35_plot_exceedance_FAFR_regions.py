@@ -13,7 +13,7 @@ apply_figstyle()
 # exceedance_regions_*: per region, % of reef locations whose peak DHW (left) / heat-driven bleaching (right)
 #    exceeds each level, forecast vs counterfactual forecast
 # FAFR_regions_*: per region, % of exposed locations with a fraction of attributable forecast risk at or above
-#    each threshold, DHW >= 4/8 (left) and bleaching >= 10/20% (right; v2 specs: 10/40%); thresholds with < 10 exposed
+#    each threshold, DHW >= 4/8 (left) and bleaching >= 10/20% (right; v2 specs: 10/30%); thresholds with < 10 exposed
 #    locations are not drawn
 #Two regions per row (DHW | bleaching pairs), one panel letter per region.
 #Run locally on 20_exceedance_curves.py and 19_pixels_aggregate.py output.

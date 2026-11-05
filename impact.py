@@ -35,7 +35,7 @@ def drop_excluded(S):
 	return S[keep.values&~nomodel]
 
 def threshold_arg(argv,default=10):
-	"""Bleaching threshold from a "t<N>" argument (e.g. t40 -> 40) and its output subfolder ("t40/"; "" for the default)."""
+	"""Bleaching threshold from a "t<N>" argument (e.g. t30 -> 30) and its output subfolder ("t30/"; "" for the default)."""
 	t=next((a for a in argv if len(a)>1 and a[0]=="t" and a[1:].isdigit()),None)
 	return (int(t[1:]),t + "/") if t else (default,"")
 

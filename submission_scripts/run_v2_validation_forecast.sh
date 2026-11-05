@@ -3,7 +3,7 @@
 # models (53), run locally (user 2026-10-30: rerun after the review of the external additions). HPC jobs 26 v2, 71 and 20
 # (per init) must have been submitted; 19 is submitted here after 41. Waits for the HPC jobs by name, copies outputs, runs:
 #  validation (LOYO impact models of 53, k tuned per impact region and lead in 41): 31 loyo -> 41 -> 47 (per-survey
-#    realisations) -> 75 (skill vs the leave-one-year-out climatology), for bleaching >= 10% and >= 40%; figures 60
+#    realisations) -> 75 (skill vs the leave-one-year-out climatology), for bleaching >= 10% and >= 30%; figures 60
 #    (Figure 1, and its anomcorr variant), 77, 78 (SI skill scores)
 #  forecast: 09, 12, 21, 35, 62 per init, GIFs 52 and 62
 # Usage: nohup bash submission_scripts/run_v2_validation_forecast.sh > logs_v2/driver.log 2>&1 &
@@ -28,14 +28,14 @@ done
 # 2. Validation chain; k per impact region and lead (41) first: its all-years k is the bleaching rule of the forecasts (19)
 run $PY 31_bleaching_roc_pooled.py loyo $SPEC
 run $PY 41_tune_bleaching_agreement.py $SPEC
-run $PY 41_tune_bleaching_agreement.py $SPEC t40
-ssh nord4 "mkdir -p ~/Coracle_forecast/model_outputs/$SPEC/t40"
+run $PY 41_tune_bleaching_agreement.py $SPEC t30
+ssh nord4 "mkdir -p ~/Coracle_forecast/model_outputs/$SPEC/t30"
 scp -q model_outputs/$SPEC/bleaching_agreement_k_regional_allyears.csv nord4:Coracle_forecast/model_outputs/$SPEC/ &&
-	scp -q model_outputs/$SPEC/t40/bleaching_agreement_k_regional_allyears.csv nord4:Coracle_forecast/model_outputs/$SPEC/t40/ || step "FAILED copy k"
+	scp -q model_outputs/$SPEC/t30/bleaching_agreement_k_regional_allyears.csv nord4:Coracle_forecast/model_outputs/$SPEC/t30/ || step "FAILED copy k"
 for m in $INITS; do
 	ssh nord4 "env -i HOME=\$HOME bash -lc 'cd ~/Coracle_forecast && sbatch -A bsc32 -q bsc_es -J agg$m -t 00:40:00 submission_scripts/run_py_part.sh 19_pixels_aggregate.py 2026-${m}_dGMT2025_coraltemp $SPEC'" 2>&1 | tail -1
 done
-for t in "" t40; do
+for t in "" t30; do
 	run $PY 47_probabilistic_skill.py $SPEC $t
 	run $PY 75_skill_vs_climatology.py $SPEC $t
 	run $PY 78_plot_skill_scores_SI.py $SPEC $t

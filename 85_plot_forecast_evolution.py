@@ -16,14 +16,14 @@ apply_figstyle()
 #the El Nino was first forecast) to the latest overlaid on one time axis (May 2026 - April 2027): per initialisation its
 #7-month trajectory of the % of forecast locations exposed (19's regional time series, product rule=k (default) or p50),
 #forecast solid and counterfactual dashed, coloured by initialisation month. Left: DHW >= 4 (or 8), right: heat-driven
-#bleaching >= 10% (or 40%); global on top, coral reef provinces below (layout as 09).
-#Usage: python 85_plot_forecast_evolution.py [spec, default v2_mixed] [rule=k|p50] [high]  (high: DHW >= 8 / bleaching >= 40%)
+#bleaching >= 10% (or 30%); global on top, coral reef provinces below (layout as 09).
+#Usage: python 85_plot_forecast_evolution.py [spec, default v2_mixed] [rule=k|p50] [high]  (high: DHW >= 8 / bleaching >= 30%)
 #-> figs/Nino_forecast/<spec>/forecast_evolution_<rule>[_high].png
 
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
 RULE=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("rule=")),"k")
 HIGH="high" in sys.argv[1:]
-TD,TB=(8,40) if HIGH else (4,10)
+TD,TB=(8,30) if HIGH else (4,10)
 inits=pd.period_range("2026-05","2026-10",freq="M")
 T=[]
 for i in inits:

@@ -7,7 +7,7 @@ from coracle_utils import FORECAST_PROVINCES
 from skillplots import rlab
 
 #Forecast exposure table (user 2026-11-04): % of forecast reef locations where DHW >= 4 / >= 8 and heat-driven bleaching
-#>= 10% / >= 40% is reached at any time in the forecast window (peak over lead months 2-7, the stats window of 19), in the
+#>= 10% / >= 30% is reached at any time in the forecast window (peak over lead months 2-7, the stats window of 19), in the
 #forecast (factual) and the counterfactual without current warming, globally and per coral reef province; both forecast
 #products: tuned k (exposed_*) and 50% rule (exposed_*_50). Denominator: all forecast locations of the province (bleaching
 #thresholds nested). Input: 19's data/pixel_metrics_<tag>_<spec>.csv and forecast_stats (window label).
@@ -19,7 +19,7 @@ SPEC=sys.argv[2] if len(sys.argv)>2 else "v2_mixed"
 tag=INIT + "_dGMT2025_coraltemp"
 M=pd.read_csv("data/pixel_metrics_" + tag + "_" + SPEC + ".csv")
 window=pd.read_csv("data/forecast_stats_pixels_" + tag + "_leads2-7_" + SPEC + ".csv").window.iloc[0]
-METRICS=[("DHW4","DHW $\\geq$ 4"),("DHW8","DHW $\\geq$ 8"),("Bleaching10","Bleaching $\\geq$ 10\\%"),("Bleaching40","Bleaching $\\geq$ 40\\%")]
+METRICS=[("DHW4","DHW $\\geq$ 4"),("DHW8","DHW $\\geq$ 8"),("Bleaching10","Bleaching $\\geq$ 10\\%"),("Bleaching30","Bleaching $\\geq$ 30\\%")]
 PRODUCTS=[("k",""),("p50","_50")]
 groups=[(r,M.region==r) for r in FORECAST_PROVINCES]+[("Global",np.ones(len(M),bool))]
 rows=[]

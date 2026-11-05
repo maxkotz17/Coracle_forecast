@@ -97,7 +97,7 @@ pd.DataFrame(dict(survey=P.survey.values,p_clim=p_clim,s_clim=s_clim,n_years=nyr
 print("LOYO climatology: years per survey",int(nyr.min()),"-",int(nyr.max()),"; mean p_clim",round(float(p_clim.mean()),3),flush=True)
 
 #### Yes/no rules: 50% (P1) and regionally tuned k (P2), LOYO per region and held-out year (as 41) ####
-#k tuned at 10% for every threshold (user 2026-11-03: one consistent rule for the 10% and 40% products, nested by
+#k tuned at 10% for every threshold (user 2026-11-03: one consistent rule for the 10% and 30% products, nested by
 #construction); the climatology's k is tuned the same way on its own 10% probabilities
 OUT10="model_outputs/" + SPEC + "/"
 K=pd.read_csv(OUT10 + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k

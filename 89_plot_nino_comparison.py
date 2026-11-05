@@ -17,7 +17,7 @@ apply_figstyle()
 #overlaid on one May - April axis with the observed series of past El Nino onsets (default 2015/16 and 2023/24, the El Nino build-ups; user 2026-11-05: 2024/25 dropped) and the
 #observed months of 2026 so far. Style (user 2026-11-05): all forecasts one red (initialisations told apart by their
 #position, dot = first month), all observed series dashed. Observed: % of forecast locations with observed monthly DHW (CoralTemp, 88) >= 4 (8), and
-#with heat-driven bleaching >= 10% (40%) predicted from the observed DHW by the province impact models (impact.py, full
+#with heat-driven bleaching >= 10% (30%) predicted from the observed DHW by the province impact models (impact.py, full
 #fit; 1000 parameter draws as 19, rng 42; a location counts when the fraction of draws reaching the threshold is >= the k
 #tuned per province on observed DHW (41 allyears, lead 0) for rule k, or >= 0.5 for rule p50). Same locations and
 #denominators as 19 (forecast coral reef provinces; bleaching: locations with a model).
@@ -28,7 +28,7 @@ SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
 RULE=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("rule=")),"k")
 HIGH="high" in sys.argv[1:]
 YEARS=[int(y) for y in next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("years=")),"2015,2023").split(",")]
-TD,TB=(8,40) if HIGH else (4,10)
+TD,TB=(8,30) if HIGH else (4,10)
 N_REAL=1000
 
 #### Forecasts (19), as 85 ####
