@@ -20,7 +20,7 @@ apply_figstyle()
 # b % of reef locations whose peak heat-driven bleaching exceeds each level, forecast vs counterfactual forecast (20; 21's
 #   exceedance_panel: median, 95% range, counterfactual 99th percentile)
 # c of the locations exposed (19; product rule k (default) or p50), the % with FAFR at or above each threshold, bleaching
-#   >= 10% and >= 30% (21's fafr_panel)
+#   >= 10% and >= 30% (21's fafr_panel; values at FAFR 0.5 and 0.8, dashed)
 #Usage: python 93_plot_attribution_overview.py [tag, default 2026-10_dGMT2025_coraltemp] [spec, default v2_mixed] [rule=k|p50]
 #-> figs/Nino_forecast/<spec>/attribution_overview_<tag>_<rule>.png
 
@@ -77,9 +77,9 @@ axb.set_xlabel("Peak heat-driven bleaching (% of colonies)")
 axb.set_ylabel("Reef locations exceeding level (%)")
 axb.legend(*[x[::-1] for x in axb.get_legend_handles_labels()],frameon=False,loc="upper right")
 axc=fig.add_subplot(gs[1,1])
-P21.fafr_panel(axc,M,"Global","Bleaching",[10,30],lw=1.5,fontsize=6.5)
+P21.fafr_panel(axc,M,"Global","Bleaching",[10,30],lw=1.5,fontsize=6.5,marks=(0.5,0.8))     #0.8: "vast majority" (user 2026-11-05)
 axc.set_xlabel("Fraction of attributable forecast risk threshold")
-axc.set_ylabel("Exposed locations ≥ threshold (%)")
+axc.set_ylabel("Exposed locations exceeding level (%)")
 axc.legend(frameon=False,loc="lower left")
 for a_,l_ in [(axb,"b"),(axc,"c")]:
 	a_.set_ylim(0,100)

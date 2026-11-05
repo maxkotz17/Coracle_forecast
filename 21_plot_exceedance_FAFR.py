@@ -58,10 +58,10 @@ def exceedance_panel(ax,E,reg,var,lw=2):
 		ax.plot(d.level,d["median"],color=col_scen[scen],lw=lw,label=lab_scen[scen])
 	ax.set_xlim(d.level.min(),d.level.max())
 
-def fafr_panel(ax,M,reg,var,thresholds,lw=2,fontsize=7,min_n=10):
-	"""% of exposed locations with FAFR at or above each threshold; value at FAFR 0.5 marked and labelled.
-	Thresholds with fewer than min_n exposed locations are listed in the legend but not drawn."""
-	ys=[]
+def fafr_panel(ax,M,reg,var,thresholds,lw=2,fontsize=7,min_n=10,marks=(0.5,)):
+	"""% of exposed locations with FAFR at or above each threshold; values at the FAFR marks (default 0.5; 93 adds 0.8,
+	dashed) marked and labelled. Thresholds with fewer than min_n exposed locations are listed in the legend but not drawn."""
+	ys={x:[] for x in marks}
 	for i,t in enumerate(thresholds):
 		k=var + str(t)
 		s=M if reg=="Global" else M[M.region==reg]
@@ -74,13 +74,15 @@ def fafr_panel(ax,M,reg,var,thresholds,lw=2,fontsize=7,min_n=10):
 			continue
 		pct=np.array([100*(fafr>=x).sum()/n for x in far_thresholds])
 		ax.plot(far_thresholds,pct,color=col_thr[i],lw=lw,label=label)
-		ys.append(pct[np.isclose(far_thresholds,0.5)][0])
-		ax.plot(0.5,ys[-1],"o",color=col_thr[i],ms=5 if lw>=2 else 3.5,mec="white",mew=1 if lw>=2 else 0.6)
-	#FAFR>0.5 values: label above the point for the higher curve, below for the lower
-	for i,y in enumerate(ys):
-		above=y>=max(ys) if i==0 else y>ys[0]
-		ax.annotate(str(round(y)) + "%",(0.5,y),xytext=(6,4 if above else -11) if fontsize>=7 else (4,3 if above else -8),textcoords="offset points",fontsize=fontsize,color="0.2")
-	ax.axvline(0.5,color="0.8",lw=0.6,ls=":",zorder=0)
+		for x in marks:
+			ys[x].append(pct[np.isclose(far_thresholds,x)][0])
+			ax.plot(x,ys[x][-1],"o",color=col_thr[i],ms=5 if lw>=2 else 3.5,mec="white",mew=1 if lw>=2 else 0.6)
+	#values at each mark: label above the point for the higher curve, below for the lower
+	for x in marks:
+		for i,y in enumerate(ys[x]):
+			above=y>=max(ys[x]) if i==0 else y>ys[x][0]
+			ax.annotate(str(round(y)) + "%",(x,y),xytext=(6,4 if above else -11) if fontsize>=7 else (4,3 if above else -8),textcoords="offset points",fontsize=fontsize,color="0.2")
+		ax.axvline(x,color="0.8" if x==0.5 else "0.55",lw=0.6,ls=":" if x==0.5 else "--",zorder=0)
 	ax.set_xlim(0,1)
 
 def spec_args(argv):
