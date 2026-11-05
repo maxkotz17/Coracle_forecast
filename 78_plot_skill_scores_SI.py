@@ -80,7 +80,7 @@ def figure(var,T,X,rowlab,thr_lab):
 				ax.set_ylabel(rowlab[st],fontsize=6)
 		axs[i,0].text(-0.5,1.04,"abc"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 	h=[Line2D([],[],color=rcol["roc"],marker="o",ms=3,lw=0.9)]+[Line2D([],[],color=rcol[r],marker="o",ms=3,lw=0.9) for r in rules]+[Line2D([],[],color="0.3",ls="--",lw=0.6)]
-	fig.legend(h,["Forecast probability (both rules)" if var=="dhw" else "Predicted bleaching (both rules)"]+list(rules.values())+["Climatology"],
+	fig.legend(h,["Forecast probability (" + ("all" if len(rules)>2 else "both") + " rules)" if var=="dhw" else "Predicted bleaching (" + ("all" if len(rules)>2 else "both") + " rules)"]+list(rules.values())+["Climatology"],
 		loc="upper center",ncol=len(rules)+2,frameon=False,fontsize=6.5)
 	fig.tight_layout(rect=(0,0,1,0.94),h_pad=0.5,w_pad=0.3)
 	fn=FIG + "skill_scores_" + var + ".png"
