@@ -17,8 +17,8 @@ apply_figstyle()
 #Main (skill_overview_main.png): a global % of reef cells with DHW >= 4, observed vs every initialisation's trajectory; below,
 # one row: b anomaly correlation of the regional % of cells with DHW >= 4 (59; Global and provinces) | c aggregate SEDI of DHW >= 4,
 # tuned-k rule (76; all / El Nino / non-El Nino, climatology dashed) | d anomaly correlation of region-season mean % bleached
-# (75, pooled) | e aggregate SEDI of bleaching >= 10%, tuned-k rule (75).
-#SI (skill_breakdown_SI.png): temporal (left: within-cell SEDI over years, 76 / within-site SEDI over seasons, 75; pooled and
+# (75, pooled) | e aggregate SEDI of bleaching >= 30%, nested k (75 t30 P3; user 2026-11-05).
+#SI (skill_breakdown_SI.png): aggregate SEDI (left; DHW tuned k, bleaching 10% tuned k, 30% nested k), temporal (middle: within-cell SEDI over years, 76 / within-site SEDI over seasons, 75; pooled and
 # per province) and spatial skill (right: SEDI within target months / seasons over all provinces, black, and within
 # province-months / -seasons, purple; climatology dashed) for DHW >= 4, DHW >= 8 (76 t8), bleaching >= 10% and >= 30% (75 t30;
 # frequency-matched: in every group the observed number of events is called from the top of the score (DHW: member
@@ -79,6 +79,7 @@ AS=pd.read_csv(D + "anomcorr_shuffle_significance.csv")
 AS=AS[AS.stratum=="all"].set_index(["region","lead_month"])
 DS=pd.read_csv(D + "dhw_vs_clim.csv")
 BB=pd.read_csv(OUT + "skill_vs_clim.csv")
+BB30=pd.read_csv(OUT + "t30/skill_vs_clim.csv")
 TT=pd.read_csv(OUT + "timing_anomcorr.csv")
 fig=plt.figure(figsize=(WIDTH,4.6))
 gs=gridspec.GridSpec(3,4,figure=fig,height_ratios=[1.25,1,0.16],hspace=0.55,wspace=0.55,left=0.09,right=0.95,top=0.96,bottom=0.04)
@@ -117,9 +118,10 @@ panel(axc,DS,"stratum",["All"],"sedi_k",obs=False)
 axc.set_ylabel("DHW ≥ 4\naggregate SEDI")
 panel(axd,TT,"region",["All"],clim=False,lw=1.8)
 axd.set_ylabel("Bleaching\nanomaly correlation")
-panel(axe,BB,"stratum",["El Nino","non-El Nino"],"sedi_P2")
-panel(axe,BB,"stratum",["All"],"sedi_P2")
-axe.set_ylabel("Bleaching ≥ 10%\naggregate SEDI")
+#e (user 2026-11-05): severe bleaching >= 30%, nested k (75 t30 P3; significant at every lead, 10% in the SI breakdown)
+panel(axe,BB30,"stratum",["El Nino","non-El Nino"],"sedi_P3")
+panel(axe,BB30,"stratum",["All"],"sedi_P3")
+axe.set_ylabel("Bleaching ≥ 30%\naggregate SEDI")
 for ax in (axb,axc,axd,axe):
 	skill_axis(ax)
 style([axa,axb,axc,axd,axe],"abcde")
@@ -135,35 +137,40 @@ print("Saved",fn)
 #### SI figure: temporal and spatial skill, two thresholds each ####
 if not os.path.exists(D + "dhw_vs_clim_t8.csv"):
 	sys.exit("SI figure: run 76 t8 first (data/skill/dhw_vs_clim_t8.csv, dhw_within_site_sedi_t8.csv)")
-rows=[("DHW ≥ 4",pd.read_csv(D + "dhw_within_site_sedi.csv"),pd.read_csv(D + "dhw_vs_clim.csv"),"dhw"),
-	("DHW ≥ 8",pd.read_csv(D + "dhw_within_site_sedi_t8.csv"),pd.read_csv(D + "dhw_vs_clim_t8.csv"),"dhw"),
-	("Bleaching ≥ 10%",pd.read_csv(OUT + "within_site_sedi.csv"),pd.read_csv(OUT + "within_season_roc.csv"),"bl"),
-	("Bleaching ≥ 30%",pd.read_csv(OUT + "t30/within_site_sedi.csv"),pd.read_csv(OUT + "t30/within_season_roc.csv"),"bl")]
-fig,axs=plt.subplots(4,2,figsize=(WIDTH*0.75,8.2))
-for i,(lab,T,S,kind) in enumerate(rows):
-	ax=axs[i,0]
+#Columns (user 2026-11-05): aggregate SEDI (DHW: tuned k, 76 sedi_k; bleaching 10%: k tuned at 10%, P2; 30%: nested k, P3) | temporal | spatial
+rows=[("DHW ≥ 4",pd.read_csv(D + "dhw_within_site_sedi.csv"),pd.read_csv(D + "dhw_vs_clim.csv"),"dhw",DS,"sedi_k"),
+	("DHW ≥ 8",pd.read_csv(D + "dhw_within_site_sedi_t8.csv"),pd.read_csv(D + "dhw_vs_clim_t8.csv"),"dhw",pd.read_csv(D + "dhw_vs_clim_t8.csv"),"sedi_k"),
+	("Bleaching ≥ 10%",pd.read_csv(OUT + "within_site_sedi.csv"),pd.read_csv(OUT + "within_season_roc.csv"),"bl",BB,"sedi_P2"),
+	("Bleaching ≥ 30%",pd.read_csv(OUT + "t30/within_site_sedi.csv"),pd.read_csv(OUT + "t30/within_season_roc.csv"),"bl",BB30,"sedi_P3")]
+fig,axs=plt.subplots(4,3,figsize=(WIDTH,8.2))
+for i,(lab,T,S,kind,AGG,met) in enumerate(rows):
+	panel(axs[i,0],AGG,"stratum",["El Nino","non-El Nino"],met,obs=kind=="bl")
+	panel(axs[i,0],AGG,"stratum",["All"],met,obs=kind=="bl")
+	axs[i,0].set_ylabel(lab + "\naggregate skill (SEDI" + {"sedi_k":", tuned k","sedi_P2":", tuned k","sedi_P3":", nested k"}[met] + ")")
+	ax=axs[i,1]
 	if kind=="dhw":
 		panel(ax,T,"region",[r for r in regions if (T.region==r).any()],obs=False,clim=False,lw=1.0)
 		panel(ax,T,"region",["All"],obs=False,clim=False,lw=1.8,lab={"All":"Pooled"})
 		ax.set_ylabel(lab + "\ntemporal skill (within-cell SEDI)")
-		panel(axs[i,1],S,"stratum",["All"],"sedi_within_month",obs=False,lab={"All":"Within month"})
-		panel(axs[i,1],S,"stratum",["All"],"sedi_within",obs=False,col={"All":SCALE2},lab={"All":"Within province-month"})
-		axs[i,1].set_ylabel(lab + "\nspatial skill (within-month SEDI)")
+		panel(axs[i,2],S,"stratum",["All"],"sedi_within_month",obs=False,lab={"All":"Within month"})
+		panel(axs[i,2],S,"stratum",["All"],"sedi_within",obs=False,col={"All":SCALE2},lab={"All":"Within province-month"})
+		axs[i,2].set_ylabel(lab + "\nspatial skill (within-month SEDI)")
 	else:
 		#30%: no N. & E. Coral Triangle line (user 2026-11-05: its model never approaches 30%, A = 14%, so its ranking is noise)
 		panel(ax,T,"region",[r for r in bleach_regions if (T.region==r).any() and not (lab.endswith("30%") and r=="Coral_Triangle_NE")],clim=False,test=False,lw=1.0)
 		panel(ax,T,"region",["All"],clim="clim" in T,lw=1.8,lab={"All":"Pooled"})
 		ax.set_ylabel(lab + "\ntemporal skill (within-site SEDI)")
-		panel(axs[i,1],S,"stratum",["All"],"sedi_within_season_global",lab={"All":"Within season"})
-		panel(axs[i,1],S,"stratum",["All"],"sedi_within_season",col={"All":SCALE2},lab={"All":"Within province-season"})
-		axs[i,1].set_ylabel(lab + "\nspatial skill (within-season SEDI)")
+		panel(axs[i,2],S,"stratum",["All"],"sedi_within_season_global",lab={"All":"Within season"})
+		panel(axs[i,2],S,"stratum",["All"],"sedi_within_season",col={"All":SCALE2},lab={"All":"Within province-season"})
+		axs[i,2].set_ylabel(lab + "\nspatial skill (within-season SEDI)")
 	for ax in axs[i]:
 		skill_axis(ax)
-	h_,l_=axs[i,1].get_legend_handles_labels()
-	axs[i,1].legend(h_+[clim_h],l_+["Climatology"],frameon=False,loc="lower left",fontsize=5.5)
-style(axs.ravel(),"abcdefgh")
-fig.legend([Line2D([],[],color="k",lw=1.6)]+[Line2D([],[],color=rcol[r],lw=1.0) for r in regions],["Pooled"]+[rlab[r] for r in regions],
-	frameon=False,loc="lower center",ncol=4,fontsize=6,handlelength=1.3,columnspacing=1.0)
+	h_,l_=axs[i,2].get_legend_handles_labels()
+	axs[i,2].legend(h_+[clim_h],l_+["Climatology"],frameon=False,loc="lower left",fontsize=5.5)
+style(axs.ravel(),"abcdefghijkl")
+fig.legend([Line2D([],[],color=scol[s_],lw=1.2,marker="o",ms=3) for s_ in scol]+[clim_h]+[Line2D([],[],color="k",lw=1.6)]+[Line2D([],[],color=rcol[r],lw=1.0) for r in regions],
+	[slab[s_] + (" (aggregate)" if s_=="All" else "") for s_ in scol]+["Climatology"]+["Pooled (temporal)"]+[rlab[r] for r in regions],
+	frameon=False,loc="lower center",ncol=6,fontsize=6,handlelength=1.3,columnspacing=1.0)
 fig.tight_layout(rect=(0,0.05,1,1),h_pad=0.8,w_pad=1.5)
 fn=FIG + "skill_breakdown_SI.png"
 fig.savefig(fn,dpi=300)
