@@ -156,6 +156,12 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   and is kept in the csv only. Bleaching thresholds 10% / 30%, both over all forecast locations and with the k tuned at 10% (user 2026-11-03). Severe
   threshold 30% since 2026-11-05 (was 40%; user: consistent with the wider literature, e.g. Hughes et al. on the GBR); validation
   of the severe threshold in `t30/` (`t40/` outputs are superseded).
+  Third product (user 2026-11-05, for comparison with k and p50): nested k, rule `kn` (19, 89, 90, 91, 09, 52, 85; 75/78 `P3`):
+  bleaching >= 30% where the fraction of realisations reaches the k tuned AT 30% (41 t30 allyears / LOYO, `model_outputs/<spec>/t30/`,
+  copied to the HPC) AND the location is exposed at 10% (10% k), so the 30% share never exceeds the 10% share; identical to k at 10%
+  and for DHW. Validation at 30% (leave-one-year-out): frequency bias ~1 at all leads (k at 10%: 0.89 -> 0.48, p50: 0.68 -> 0.09
+  from lead 1 to 7), SEDI 0.70 / 0.53 / 0.47 at leads 1 / 4 / 7 (k at 10%: 0.72 / 0.55 / 0.41); nesting binds for <= 3% of yes calls.
+  Also removes the observed-DHW NW Pacific inflation of the k product (lead-0 k).
   Forecast provinces (user 2026-11-03, `coracle_utils.FORECAST_PROVINCES`, used by 19/20/09/21/35/62/24/76 and via
   `impact.NO_BLEACHING` by the bleaching validation): GBR, Tropical Atlantic, NW Pacific, S. and N. & E. Coral Triangle,
   Western Indian Ocean. Dropped from DHW AND bleaching forecasts and validation, so both share one set of locations: Tropical
