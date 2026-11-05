@@ -129,7 +129,7 @@ style([axa,axb,axc,axd,axe],"abcde")
 fig.legend([Line2D([],[],color="k",lw=1.6)]+[Line2D([],[],color=rcol[r],lw=1.1) for r in regions],["Global"]+[rlab[r] for r in regions],
 	frameon=False,loc="lower center",bbox_to_anchor=(0.32,0.0),ncol=4,fontsize=6,handlelength=1.3,columnspacing=1.0)
 fig.legend([Line2D([],[],color=scol[s_],lw=1.2,marker="o",ms=3) for s_ in scol]+[clim_h],[slab[s_] for s_ in scol]+["Climatology"],
-	frameon=False,loc="lower center",bbox_to_anchor=(0.78,0.012),ncol=4,fontsize=6,handlelength=1.6,columnspacing=1.0)
+	frameon=False,loc="lower center",bbox_to_anchor=(0.8,0.0),ncol=2,fontsize=6,handlelength=1.6,columnspacing=1.2)     #2 x 2 (user 2026-11-05)
 fn=FIG + "skill_overview_main.png"
 fig.savefig(fn,dpi=300)
 print("Saved",fn)
