@@ -21,7 +21,7 @@ apply_figstyle()
 #fit; 1000 parameter draws as 19, rng 42; a location counts when the fraction of draws reaching the threshold is >= the k
 #tuned per province on observed DHW (41 allyears, lead 0) for rule k, or >= 0.5 for rule p50). Same locations and
 #denominators as 19 (forecast coral reef provinces; bleaching: locations with a model).
-#Usage: python 89_plot_nino_comparison.py [spec, default v2_mixed] [rule=k|p50] [high] [years=2015,2023]
+#Usage: python 89_plot_nino_comparison.py [spec, default v2_mixed] [rule=k|p50|kn] [high] [years=2015,2023]
 #-> figs/Nino_forecast/<spec>/nino_comparison_<rule>[_high].png, data/obs_nino_region_timeseries_<spec>.csv
 
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
@@ -49,13 +49,22 @@ W=X.pivot(index="coord_id",columns="month",values="dhw")
 locs=W.index.values
 region=reg.loc[locs].values
 models=IM.model_of(locs)
-kk=pd.Series(models).map(K).values.astype(float) if RULE=="k" else np.full(len(locs),0.5)
+kk=pd.Series(models).map(K).values.astype(float) if RULE in ("k","kn") else np.full(len(locs),0.5)
+#Nested k (rule "kn", user 2026-11-05, as 19): at 30% the k tuned at 30% (41 t30 allyears, lead 0) AND exposed at 10% (10% k)
+NEST=RULE=="kn" and TB!=10
+if NEST:
+	k10=kk
+	kk=pd.Series(models).map(pd.read_csv("model_outputs/" + SPEC + "/t" + str(TB) + "/bleaching_agreement_k_regional_allyears.csv")
+		.set_index(["group","lead"]).k.xs(0,level="lead")).values.astype(float)
 rows=[]
 for mo in W.columns:
 	d=W[mo].values
 	ok=np.isfinite(d)
 	B=IM.bleach(np.broadcast_to(np.nan_to_num(d)[:,None],(len(d),N_REAL)),models,eps=eps)
-	yes_b=((np.clip(B,0,100)>=TB).mean(1)>=kk)&ok
+	B=np.clip(B,0,100)
+	yes_b=((B>=TB).mean(1)>=kk)&ok
+	if NEST:
+		yes_b&=(B>=10).mean(1)>=k10
 	yes_d=(d>=TD)&ok
 	hasm=models!="None"
 	for r in ["Global"]+FORECAST_PROVINCES:

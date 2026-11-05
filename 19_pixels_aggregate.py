@@ -61,6 +61,11 @@ if SPEC:
 	print("Tuned k per region and lead (forecast rule):",{t:K.unstack().to_dict("index") for t,K in KREG.items()})
 	KL={t:pd.read_csv("model_outputs/" + SPEC + "/bleaching_agreement_k_regional.csv")
 		.groupby(["group","lead"]).k for v,t in thresholds if v=="Bleaching"}
+	#Nested k (rule "kn", user 2026-11-05, third product for comparison): bleaching >= 30% with the k tuned at 30% (41 <spec> t30
+	#allyears, copied to model_outputs/<spec>/t30/ on the HPC) AND exposed at 10% (k tuned at 10%), so the 30% share never exceeds
+	#the 10% share; at 10% (and for DHW) identical to k
+	KN={t:pd.read_csv("model_outputs/" + SPEC + "/t" + str(t) + "/bleaching_agreement_k_regional_allyears.csv").set_index(["group","lead"]).k
+		for v,t in thresholds if v=="Bleaching" and t!=10}
 	KMIN={t:g.min() for t,g in KL.items()}
 	KMAX={t:g.max() for t,g in KL.items()}
 	KD=pd.read_csv("model_outputs/dhw_k_regional_allyears.csv").set_index(["threshold","group","lead"]).k
@@ -162,6 +167,7 @@ for p in parts:
 				counts[key]=counts.get(key,0)+c
 	#Rule-based regional counts per lead month: locations where the fraction of members / realisations reaching the
 	#threshold is >= 0.5 (p50) or >= the tuned k (k; k_lo / k_hi with the largest / smallest LOYO k)
+	yes_k10={}
 	for var,t in thresholds:
 		ok=valid[(var,t)]
 		for scen in ["fact","cf"]:
@@ -174,8 +180,19 @@ for p in parts:
 			elif SPEC:
 				for rname,K in [("k",KD),("k_lo",KDMAX),("k_hi",KDMIN)]:
 					rules[rname]=np.stack([kmap(K,t,region,l+1) for l in range(pl.shape[0])])
+			yes_r={}
 			for rname,kk in rules.items():
-				yes=(pl>=kk)&ok[None,:]
+				yes_r[rname]=(pl>=kk)&ok[None,:]
+			if SPEC:
+				#nested k (see KN): 10% / DHW = k; 30%: own k AND the 10% k exposure of the same scenario
+				if var=="Bleaching" and t==10:
+					yes_k10[scen]=yes_r["k"]
+				if var=="Bleaching" and t in KN:
+					kn=np.stack([pd.Series(models).map(KN[t].xs(l+1,level="lead")).values.astype(float) for l in range(pl.shape[0])])
+					yes_r["kn"]=(pl>=kn)&ok[None,:]&yes_k10[scen]
+				else:
+					yes_r["kn"]=yes_r["k"]
+			for rname,yes in yes_r.items():
 				for reg in regions:
 					rsel=(np.ones(len(region),bool) if reg=="Global" else region==reg)&ok
 					key=(reg,var,t,scen,rname)

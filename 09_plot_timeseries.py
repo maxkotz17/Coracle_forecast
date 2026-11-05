@@ -16,7 +16,7 @@ from coracle_utils import *
 #Shading: 5-95% range across members (and impact-model coefficient draws) for the solid lines
 #pixels mode (all forecast locations, 19_pixels_aggregate.py): row 2 shows bleaching >= 10% (solid)
 #and >= 20% (dashed), global impact model only
-#Usage: python 09_plot_timeseries.py <tag, e.g. 2026-10_dGMT2025_coraltemp> [pixels] [spec] [rule=k|p50]
+#Usage: python 09_plot_timeseries.py <tag, e.g. 2026-10_dGMT2025_coraltemp> [pixels] [spec] [rule=k|p50|kn]
 #Two forecast products for the v2 specs (19 rule column; user 2026-10-30, DHW k 2026-11-02), one figure each: rule=p50
 #(conservative: % of locations where >= 50% of members / realisations reach the threshold; no shading)
 #-> timeseries_pixels_<tag>_p50.png, rule=k (expected extent: fraction of members / realisations >= the k tuned per region
@@ -40,7 +40,7 @@ if pixels:
 	RULE=next((a.split("=")[1] for a in sys.argv[2:] if a.startswith("rule=")),None)
 	if "rule" in ts.columns and RULE is None:
 		import subprocess
-		for r in ["k","p50"]:
+		for r in ["k","p50","kn"]:     #kn: nested k (19, user 2026-11-05)
 			subprocess.run([sys.executable,sys.argv[0]]+sys.argv[1:]+["rule=" + r],check=True)
 		sys.exit(0)
 	if "rule" in ts.columns:

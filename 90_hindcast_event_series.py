@@ -16,7 +16,7 @@ from impact import Impact
 #tuned on; 2023 inits have 51). Note: the k and the impact models are fitted on all years, including the event (as the
 #forecast product). Observed: the same for observed CoralTemp DHW (22; bleaching with the lead-0 k), per target month.
 #Output: OUT_DIR/hindcast_event_<year>_<spec>.csv (kind = hindcast | observed, init, lead_month, month, region, variable,
-#threshold, rule, pct, nlocations); copy to data/. Usage: python 90_hindcast_event_series.py <onset year> [spec]
+#threshold, rule (k | p50 | kn), pct, nlocations); copy to data/. Usage: python 90_hindcast_event_series.py <onset year> [spec]
 #(HPC, 8 CPUs for memory, ~20 min)
 
 YEAR=int(sys.argv[1])
@@ -37,10 +37,12 @@ eps=IM.draws(N_REAL,np.random.default_rng(42))
 member_idx=np.arange(N_REAL)%NMEM
 KD=pd.read_csv("model_outputs/dhw_k_regional_allyears.csv").set_index(["threshold","group","lead"]).k
 KB=pd.read_csv("model_outputs/" + SPEC + "/bleaching_agreement_k_regional_allyears.csv").set_index(["group","lead"]).k
+#Nested k (rule "kn", user 2026-11-05, as 19): 30% with the k tuned at 30% (41 t30 allyears) AND exposed at 10%; DHW / 10% = k
+KB30=pd.read_csv("model_outputs/" + SPEC + "/t30/bleaching_agreement_k_regional_allyears.csv").set_index(["group","lead"]).k
 def kd(t,l):
 	return pd.Series(region).map(KD.xs((t,l),level=["threshold","lead"])).values.astype(float)
-def kb(l):
-	return pd.Series(models).map(KB.xs(l,level="lead")).values.astype(float)
+def kb(l,K=KB):
+	return pd.Series(models).map(K.xs(l,level="lead")).values.astype(float)
 regions=["Global"]+FORECAST_PROVINCES
 rows=[]
 def add(kind,init,l,month,var,t,rule,yes,valid):
@@ -60,10 +62,14 @@ def products(kind,init,l,month,frac_d,frac_b,lk):
 	for t in (4,8):
 		ok=np.isfinite(frac_d[t])
 		add(kind,init,l,month,"DHW",t,"p50",ok&(frac_d[t]>=0.5),np.ones(len(ids),bool))
-		add(kind,init,l,month,"DHW",t,"k",ok&(frac_d[t]>=(kd(t,lk) if kind=="hindcast" else 0.5)),np.ones(len(ids),bool))
+		yes=ok&(frac_d[t]>=(kd(t,lk) if kind=="hindcast" else 0.5))
+		add(kind,init,l,month,"DHW",t,"k",yes,np.ones(len(ids),bool))
+		add(kind,init,l,month,"DHW",t,"kn",yes,np.ones(len(ids),bool))
+	yes10=hasm&(frac_b[10]>=kb(lk))
 	for t in (10,30):
 		add(kind,init,l,month,"Bleaching",t,"p50",hasm&(frac_b[t]>=0.5),hasm)
 		add(kind,init,l,month,"Bleaching",t,"k",hasm&(frac_b[t]>=kb(lk)),hasm)
+		add(kind,init,l,month,"Bleaching",t,"kn",yes10 if t==10 else hasm&(frac_b[t]>=kb(lk,KB30))&yes10,hasm)
 
 #### Hindcasts ####
 for init in inits:

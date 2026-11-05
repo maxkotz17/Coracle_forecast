@@ -123,6 +123,16 @@ sF={l:P["s_" + str(l)].values for l in L}
 yes1F={l:pF[l]>=0.5 for l in L}
 yes2F={l:pF[l]>=K.reindex(list(zip(reg,np.full(n,l),yr))).values for l in L}
 yes1C,yes2C=p_clim>=0.5,p_clim>=k_clim
+#Nested k (P3, user 2026-11-05; thresholds above 10% only, otherwise = P2): yes where p >= the k tuned at THIS threshold (41 t<N>,
+#LOYO) AND yes at 10% with the 10% k; climatology: its own k tuned at this threshold AND its 10% k rule
+if TSUB:
+	K3=pd.read_csv(OUT + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
+	k_clim10=tune_k(C10.p_clim.values,P10.y.values.astype(bool))
+	yes10F={l:P10["p_" + str(l)].values>=K.reindex(list(zip(reg,np.full(n,l),yr))).values for l in L}
+	yes3F={l:(pF[l]>=K3.reindex(list(zip(reg,np.full(n,l),yr))).values)&yes10F[l] for l in L}
+	yes3C=(p_clim>=tune_k(p_clim,y))&(C10.p_clim.values>=k_clim10)
+else:
+	yes3F,yes3C=yes2F,yes2C
 
 strata={"All":np.ones(n,bool),"El Nino":el,"non-El Nino":~el}
 strata.update({r:reg==r for r in bleach_regions if (reg==r).any()})
@@ -141,7 +151,7 @@ def yesno(yes,yy,w):
 	return {k:float(v) for k,v in yesno_metrics((w*(yes&yy)).sum(),(w*(~yes&yy)).sum(),(w*(yes&~yy)).sum(),(w*(~yes&~yy)).sum()).items()}
 def sedi(yes,yy,w):
 	return yesno(yes,yy,w)["sedi"]
-def pooled(m,s,p,y1,y2,w=None):
+def pooled(m,s,p,y1,y2,y3,w=None):
 	"""ROC, Brier, SEDI P1/P2 of one score set on stratum m (w: survey weights = year multiplicities)."""
 	yy=y[m]
 	if w is None:
@@ -149,11 +159,12 @@ def pooled(m,s,p,y1,y2,w=None):
 	else:
 		idx=np.repeat(np.arange(m.sum()),w.astype(int))
 		roc=auc(s[m][idx],yy[idx])
-	r1,r2=yesno(y1[m],yy,w),yesno(y2[m],yy,w)
-	return dict(roc=roc,brier=(w*(yy-p[m])**2).sum()/w.sum(),sedi_P1=r1["sedi"],sedi_P2=r2["sedi"],
-		**{k + "_P1":r1[k] for k in EXTRA},**{k + "_P2":r2[k] for k in EXTRA})
+	r1,r2,r3=yesno(y1[m],yy,w),yesno(y2[m],yy,w),yesno(y3[m],yy,w)
+	return dict(roc=roc,brier=(w*(yy-p[m])**2).sum()/w.sum(),sedi_P1=r1["sedi"],sedi_P2=r2["sedi"],sedi_P3=r3["sedi"],
+		**{k + "_P1":r1[k] for k in EXTRA},**{k + "_P2":r2[k] for k in EXTRA},**{k + "_P3":r3[k] for k in EXTRA})
 def compare(f,c):
-	return dict(roc=f["roc"]-c["roc"],bss=1-f["brier"]/c["brier"],sedi_P1=f["sedi_P1"]-c["sedi_P1"],sedi_P2=f["sedi_P2"]-c["sedi_P2"])
+	return dict(roc=f["roc"]-c["roc"],bss=1-f["brier"]/c["brier"],sedi_P1=f["sedi_P1"]-c["sedi_P1"],sedi_P2=f["sedi_P2"]-c["sedi_P2"],
+		sedi_P3=f["sedi_P3"]-c["sedi_P3"])
 
 def pooled_lead(l):
 	rows=[]
@@ -161,7 +172,7 @@ def pooled_lead(l):
 		yy=y[m]
 		if yy.all() or not yy.any():
 			continue
-		F,C=(sF[l],pF[l],yes1F[l],yes2F[l]),(s_clim,p_clim,yes1C,yes2C)
+		F,C=(sF[l],pF[l],yes1F[l],yes2F[l],yes3F[l]),(s_clim,p_clim,yes1C,yes2C,yes3C)
 		vf,vc=pooled(m,*F),pooled(m,*C)
 		obs=compare(vf,vc)
 		null={k:[] for k in obs}
@@ -194,7 +205,7 @@ def pooled_lead(l):
 				clim_hi=np.nanquantile([d[base] for d in bc],0.975) if k!="bss" else 0.0,
 				null_median=np.nanmedian(nv),null_q=q,p_value=(np.sum(nv>=v)+1)/(np.isfinite(nv).sum()+1),
 				significant=bool(v>q)))
-		for k in [e + p_ for p_ in ["_P1","_P2"] for e in EXTRA]:
+		for k in [e + p_ for p_ in ["_P1","_P2","_P3"] for e in EXTRA]:
 			rows.append(dict(stratum=s_,lead=l,metric=k,value=vf[k],clim=vc[k],lo=np.nanquantile([d[k] for d in bf],0.025),
 				hi=np.nanquantile([d[k] for d in bf],0.975),clim_lo=np.nanquantile([d[k] for d in bc],0.025),
 				clim_hi=np.nanquantile([d[k] for d in bc],0.975)))

@@ -34,7 +34,10 @@ os.makedirs("tables",exist_ok=True)
 cols=[("roc","ROC area"),("sedi","SEDI"),("hit_rate","Hit rate H"),("false_alarm_rate","False alarm rate F"),
 	("false_alarm_ratio","False alarm ratio"),("freq_bias","Frequency bias")]
 rules={"P1":"50% agreement","P2":"Tuned k"}
-rcol={"P1":"#2a78d6","P2":"#eb6834","roc":"0.25"}
+rcol={"P1":"#2a78d6","P2":"#eb6834","P3":"#7b3294","roc":"0.25"}
+#Thresholds above 10% (user 2026-11-05): third rule, nested k (k tuned at this threshold AND exposed at 10%; 75 P3)
+if TSUB:
+	rules={"P1":"50% agreement","P2":"Tuned k (10%)","P3":"Nested k"}
 strata=[("All","All"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
 ylims={"roc":(0.5,1),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
 
@@ -43,7 +46,7 @@ def key(var,m,r):
 	if m=="roc":
 		return "roc"
 	if m=="sedi":
-		return {"dhw":{"P1":"sedi","P2":"sedi_k"},"bleaching":{"P1":"sedi_P1","P2":"sedi_P2"}}[var][r]
+		return {"dhw":{"P1":"sedi","P2":"sedi_k"},"bleaching":{"P1":"sedi_P1","P2":"sedi_P2","P3":"sedi_P3"}}[var][r]
 	return m + "_" + r
 
 def figure(var,T,X,rowlab,thr_lab):
@@ -54,7 +57,7 @@ def figure(var,T,X,rowlab,thr_lab):
 			for k,r in enumerate(["roc"] if m=="roc" else list(rules)):
 				d=T[(T.stratum==st)&(T.metric==key(var,m,r))].set_index("lead").reindex(X)
 				c=rcol[r]
-				dx=0 if m=="roc" else (k-0.5)*0.12
+				dx=0 if m=="roc" else (k-(len(rules)-1)/2)*0.12
 				if m in ["roc","sedi"]:
 					sig=d.significant.fillna(False).values.astype(bool)&((d.value>0).values if m=="sedi" else True)
 				else:
@@ -78,7 +81,7 @@ def figure(var,T,X,rowlab,thr_lab):
 		axs[i,0].text(-0.5,1.04,"abc"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 	h=[Line2D([],[],color=rcol["roc"],marker="o",ms=3,lw=0.9)]+[Line2D([],[],color=rcol[r],marker="o",ms=3,lw=0.9) for r in rules]+[Line2D([],[],color="0.3",ls="--",lw=0.6)]
 	fig.legend(h,["Forecast probability (both rules)" if var=="dhw" else "Predicted bleaching (both rules)"]+list(rules.values())+["Climatology"],
-		loc="upper center",ncol=4,frameon=False,fontsize=6.5)
+		loc="upper center",ncol=len(rules)+2,frameon=False,fontsize=6.5)
 	fig.tight_layout(rect=(0,0,1,0.94),h_pad=0.5,w_pad=0.3)
 	fn=FIG + "skill_scores_" + var + ".png"
 	fig.savefig(fn,dpi=300)
