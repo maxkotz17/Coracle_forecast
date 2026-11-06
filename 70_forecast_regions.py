@@ -2,7 +2,7 @@ import os
 import pandas as pd
 
 #Forecast regions = coral reef provinces (user 2026-10-30): the regions grouping the forecast products and the evaluation become
-#the coral reef provinces of 63 (groups of MEOW provinces; Coral Triangle in its southern and northern & eastern parts), with
+#the coral reef provinces of 63 (groups of MEOW provinces), with
 #the Tropical Eastern Pacific (coral reef province No_model: DHW forecast and attribution only) as region Tropical_Eastern_Pacific;
 #no "Other" region. Replaces the region column of data/location_regions.csv (and of data/pixel_map.csv where present, i.e.
 #on the HPC); the previous regions (15's site-majority rule) are kept as column region_2026_10_29.

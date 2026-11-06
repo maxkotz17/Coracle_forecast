@@ -14,8 +14,8 @@ apply_figstyle()
 #same surveys (relative to the reference bin's mean DHW, 95% bands), with the number of surveys, the within R2 of both fits and
 #Delta BIC = BIC(sigmoid) - BIC(linear) under the region name (negative favours the sigmoid). Below each panel:
 #histogram of the survey DHW (log scale), dotted = bin edges. Regions: groups of MEOW provinces (63, user 2026-10-30).
-#Global model first, then the regions in order of decreasing number of surveys. Second figure: pooled Coral Triangle and its two
-#parts (southern / northern & eastern; separate models since 2026-10-30).
+#Global model first, then the regions in order of decreasing number of surveys. Second figure (sensitivity): Coral Triangle and its
+#former two parts (southern / northern & eastern; separate models 2026-10-30 to 2026-11-06).
 #Outputs: figs/hindcast_validation/binned_linear_sigmoid.png, binned_linear_sigmoid_ct_split.png,
 #tables/binned_linear_sigmoid.{tex,pdf,jpg}. Run locally after 67.
 
@@ -24,12 +24,12 @@ F=pd.read_csv("model_outputs/shape/fits.csv").set_index("group")
 C=pd.read_csv("model_outputs/shape/curves.csv")
 H=pd.read_csv("model_outputs/shape/dhw.csv")
 #Global model first, then the coral reef provinces in order of decreasing number of surveys (user 2026-10-30)
-order=["Global"] + list(F.loc[["Caribbean","CT_S","CT_NE","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]].n.sort_values(ascending=False).index)
+order=["Global"] + list(F.loc[["Caribbean","Coral_Triangle","Western_Indian_Ocean","GBR","Central_Pacific","Red_Sea","NW_Pacific"]].n.sort_values(ascending=False).index)
 labels={"Global":"Global","Caribbean":"Tropical Atlantic","Coral_Triangle":"Coral Triangle","Western_Indian_Ocean":"Western Indian Ocean",
-	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific & E Indo-Pacific","Red_Sea":"Red Sea & Arabia","NW_Pacific":"NW Pacific",
+	"GBR":"Great Barrier Reef","Central_Pacific":"Central Pacific","Red_Sea":"Red Sea & Arabia","NW_Pacific":"NW Pacific",
 	"CT_S":"Southern Coral Triangle","CT_NE":"N. & E. Coral Triangle"}
 colors={"Global":"k","Caribbean":"#2a78d6","Coral_Triangle":"#eb6834","Western_Indian_Ocean":"#1baf7a","GBR":"#e87ba4",
-	"SW_Pacific":"#6250d6","Red_Sea":"#d4a017","NW_Pacific":"#8c6d31","CT_S":"#c4501c","CT_NE":"#f2a46b"}
+	"Central_Pacific":"#6250d6","Red_Sea":"#d4a017","NW_Pacific":"#8c6d31","CT_S":"#c4501c","CT_NE":"#f2a46b"}
 #x axis per panel: 99th percentile of the panel's survey DHW, rounded up to an even number, at least 12
 xmax=lambda g:max(12,2*int(np.ceil(H[H.group==g].DHW.quantile(0.99)/2)))
 
@@ -97,7 +97,7 @@ figure(["Coral_Triangle","CT_S","CT_NE"],3,"figs/hindcast_validation/binned_line
 #Table: sample size and both fits per group
 fm=lambda v,d=2:format(v,"." + str(d) + "f").replace("-","$-$")
 body=[]
-for g in order + ["Coral_Triangle"]:
+for g in order:
 	f=F.loc[g]
 	sig=(fm(f.A,1) + (" (fixed)" if f.A_fixed else " (" + fm(f.A_se,1) + ")") + " & " + fm(f.x0,1) + " (" + fm(f.x0_se,1) + ") & "
 		+ fm(f.s,2) + " (" + fm(f.s_se,2) + ")")
@@ -111,8 +111,7 @@ caption=("Shape of the DHW--bleaching relationship per coral reef province (v2 b
 	"(Conley 200 km; Great Barrier Reef clustered by year; year clusters where the Conley matrix is not positive definite); "
 	"-- = sigmoid not identified (flat relationship). $\\Delta$BIC = BIC(sigmoid) $-$ BIC(linear) from the residual sums "
 	"of squares (negative favours the sigmoid; Gaussian iid likelihood, so it ignores the spatial and within-year "
-	"correlation of the residuals). Coral reef provinces: groups of MEOW provinces; the Coral Triangle is also fitted in its southern "
-	"and northern \\& eastern parts.")
+	"correlation of the residuals). Coral reef provinces: groups of MEOW provinces.")
 tex=r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{caption}

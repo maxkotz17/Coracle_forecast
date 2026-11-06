@@ -65,7 +65,7 @@ from skillplots import rlab
 labels={"Global":"Global","Caribbean":"Tropical Atlantic" if SPEC else "Caribbean","NW_Pacific":"NW Pacific",
 	"Western_Indian_Ocean":"Western Indian Ocean","Red_Sea":"Red Sea & Arabia","Tropical_Eastern_Pacific":"Tropical Eastern Pacific","Coral_Triangle":"Coral Triangle","East_Africa":"East Africa",
 	"Coral_Triangle_S":"Southern Coral Triangle","Coral_Triangle_NE":"N. & E. Coral Triangle",
-	"GBR":"Great Barrier Reef","SW_Pacific":"SW Pacific & E Indo-Pacific" if SPEC else "SW Pacific"}
+	"GBR":"Great Barrier Reef","Central_Pacific":"Central Pacific","SW_Pacific":"SW Pacific"}
 col={"fact":"tab:red","cf":"tab:blue"}
 
 import matplotlib.gridspec as gridspec

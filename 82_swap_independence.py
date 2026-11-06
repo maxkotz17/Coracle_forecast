@@ -14,7 +14,7 @@ from skillplots import leads,rlab
 #   (independent signs = what province-year swaps assume); and the share of the year-swap null variance that comes from
 #   cross-province terms (0 if provinces were independent)
 # 2 the swap test itself with blocks fixed a priori by ocean basin: whole years (current), Atlantic | Indian Ocean |
-#   Pacific (GBR, NW Pacific, both Coral Triangle provinces) per year, Atlantic | Indian Ocean | GBR | W Pacific per year,
+#   Pacific (GBR, NW Pacific, Coral Triangle) per year, Atlantic | Indian Ocean | GBR | W Pacific per year,
 #   and province-years: 95th percentile of the null and p-value per lead
 #DHW: counts of 76 (`unitsonly`, skill/dhw_unit_counts.npz, copy to data/skill/): tuned k (sedi_k, Figure 1 b) and within
 #province-months (sedi_within, purple in d; groups lie within a province-month, so the swap is exact). Bleaching: 47/75
@@ -26,10 +26,10 @@ OUT="model_outputs/" + SPEC + "/"
 NPERM=4000
 QQ=0.95
 rng=np.random.default_rng(21)
-PROV=["Caribbean","Western_Indian_Ocean","GBR","NW_Pacific","Coral_Triangle_S","Coral_Triangle_NE"]
+PROV=["Caribbean","Western_Indian_Ocean","GBR","NW_Pacific","Coral_Triangle"]
 GROUPINGS={"year":{p:0 for p in PROV},
-	"basin3":{"Caribbean":0,"Western_Indian_Ocean":1,"GBR":2,"NW_Pacific":2,"Coral_Triangle_S":2,"Coral_Triangle_NE":2},
-	"basin4":{"Caribbean":0,"Western_Indian_Ocean":1,"GBR":2,"NW_Pacific":3,"Coral_Triangle_S":3,"Coral_Triangle_NE":3},
+	"basin3":{"Caribbean":0,"Western_Indian_Ocean":1,"GBR":2,"NW_Pacific":2,"Coral_Triangle":2},
+	"basin4":{"Caribbean":0,"Western_Indian_Ocean":1,"GBR":2,"NW_Pacific":3,"Coral_Triangle":3},
 	"province":{p:i for i,p in enumerate(PROV)}}
 
 def sedi(h,fa,npos,nneg):

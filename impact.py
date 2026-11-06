@@ -13,10 +13,10 @@ import pandas as pd
 #as 41), one row per realisation; A clipped to [0, 100] and s to >= 0.1 after perturbation.
 
 #Coral reef provinces without a bleaching forecast or validation (user 2026-11-03, coracle_utils.FORECAST_PROVINCES): Tropical
-#Eastern Pacific (no model), Red Sea & Arabia (model predicts ~0) and SW Pacific & E Indo-Pacific (no skill beyond the
+#Eastern Pacific (no model), Red Sea & Arabia (model predicts ~0) and Central Pacific (no skill beyond the
 #climatology at seasonal leads); these provinces are dropped from the DHW forecasts too
-NO_BLEACHING={"No_model","Red_Sea","SW_Pacific"}
-REGIONAL=["Caribbean","Coral_Triangle_S","Coral_Triangle_NE","Western_Indian_Ocean","GBR","SW_Pacific","Red_Sea","NW_Pacific"]
+NO_BLEACHING={"No_model","Red_Sea","Central_Pacific"}
+REGIONAL=["Caribbean","Coral_Triangle","Western_Indian_Ocean","GBR","Central_Pacific","Red_Sea","NW_Pacific"]
 _loc=pd.read_csv("data/location_regions.csv").set_index("coord_id").ECOREGION
 _ir=pd.read_csv("data/impact_regions.csv").set_index("ECOREGION").impact_region
 IMPACT_REGION=_loc.map(_ir)

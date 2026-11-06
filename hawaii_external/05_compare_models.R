@@ -7,7 +7,7 @@
 ###                kept site-months; for comparison only (biased upward by measurement noise)
 ###   gcbd_link:   main + HCBC site-months at sites within 0.25 km of a Coracle GCBD Hawaii site (04 gcbd_site), which
 ###                take that GCBD Site_ID (so single HCBC visits are compared with the GCBD 2003-2010 surveys there)
-### Groups: SW Pacific & E Indo-Pacific (coral reef province of 63), Eastern Indo-Pacific realm alone, Hawaii alone (Eastern
+### Groups: Central Pacific (coral reef province of 63; called SW Pacific & E Indo-Pacific until 2026-11-06), Eastern Indo-Pacific realm alone, Hawaii alone (Eastern
 ### Hawaii + Northwestern Hawaiian Islands ecoregions), global. Linear DHW-only model with 53's fixed effects; SE Conley
 ### 200 km (year clusters where not positive definite).
 ### Output: data/compare_models.csv. Run locally from inside hawaii_external/ after 04.
@@ -38,7 +38,7 @@ variants <- list(
     g[, cols]
   })
 hawaii_eco <- c("Eastern Hawaii", "Northwestern Hawaiian Islands")
-groups <- list(SW_Pacific_EIP = function(d) d$region == "SW_Pacific", EIP_realm = function(d) d$REALM == "Eastern Indo-Pacific",
+groups <- list(SW_Pacific_EIP = function(d) d$region == "Central_Pacific", EIP_realm = function(d) d$REALM == "Eastern Indo-Pacific",
                Hawaii = function(d) d$Ecoregion_Name %in% hawaii_eco, Global = function(d) rep(TRUE, nrow(d)))
 out <- list()
 for (v in names(variants)) for (g in names(groups)) {

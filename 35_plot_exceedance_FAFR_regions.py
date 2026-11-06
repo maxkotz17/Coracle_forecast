@@ -31,8 +31,8 @@ M=pd.read_csv("data/pixel_metrics_" + tag.split("_leads")[0] + SUF + ".csv")
 from coracle_utils import FORECAST_PROVINCES
 regions=list(FORECAST_PROVINCES)
 rlab={"Caribbean":"Tropical Atlantic","GBR":"Great Barrier Reef","NW_Pacific":"NW Pacific",
-	"Coral_Triangle_S":"Southern Coral Triangle","Coral_Triangle_NE":"Northern & Eastern Coral Triangle",
-	"Western_Indian_Ocean":"Western Indian Ocean","SW_Pacific":"SW Pacific & E Indo-Pacific","Red_Sea":"Red Sea & Arabia",
+	"Coral_Triangle":"Coral Triangle",
+	"Western_Indian_Ocean":"Western Indian Ocean","Central_Pacific":"Central Pacific","Red_Sea":"Red Sea & Arabia",
 	"Tropical_Eastern_Pacific":"Tropical Eastern Pacific"}
 nrow=(len(regions)+1)//2
 

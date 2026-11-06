@@ -137,7 +137,7 @@ R.to_csv(OUT + "bleaching_roc_pooled" + suffix + ".csv",index=False)
 print(R.round(3).to_string(index=False))
 
 #Within-group ROC, separating the temporal and spatial parts of the pooled skill:
-# - within regions (MEOW-based regions of the forecast products, 15; Coral Triangle split; "Other" excluded;
+# - within regions (regions of the forecast products; "Other" excluded;
 #   all years pooled within each region): WHEN reefs bleach
 # - within survey years (all regions pooled within each year): WHERE reefs bleach
 #Groups with >= 10 surveys with and >= 10 without bleaching >= 10%; mean ROC area over groups (equal weight).

@@ -8,21 +8,21 @@ import pandas as pd
 #   Transition, Lusitanian
 # GBR: Northeast and East Central Australian Shelf, Lord Howe and Norfolk Islands
 # Coral_Triangle: Western and Eastern Coral Triangle, Sunda Shelf, Java Transitional, Andaman, Sahul Shelf, Northwest and
-#   West Central Australian Shelf (split for products and a sensitivity fit: CT_S / CT_NE below)
+#   West Central Australian Shelf (one coral reef province since 2026-11-06; ct_part below only for a sensitivity fit, 67)
 # Western_Indian_Ocean: Western Indian Ocean, Central Indian Ocean Islands, West and South Indian Shelf, Bay of Bengal,
 #   Agulhas
 # Red_Sea (label "Red Sea & Arabia"): Red Sea and Gulf of Aden, Somali/Arabian
 # NW_Pacific: South China Sea, South Kuroshio, Tropical Northwestern Pacific, Warm Temperate Northwest Pacific
-# SW_Pacific (label "SW Pacific & E Indo-Pacific"): Tropical Southwestern Pacific + realm Eastern Indo-Pacific (Southeast,
+# Central_Pacific (label "Central Pacific"; "SW Pacific & E Indo-Pacific" until 2026-11-06): Tropical Southwestern Pacific + realm Eastern Indo-Pacific (Southeast,
 #   Central Polynesia, Marquesas, Hawaii, Marshall/Gilbert/Ellis; no surveys at DHW >= 4 of its own)
 # No_model: Tropical East Pacific, Galapagos, Warm Temperate Northeast Pacific (own realm, 18 surveys; the GBR-dominated global
 #   model is not a defensible stand-in): DHW forecast and attribution only, no bleaching
-#ct_part: Coral Triangle split (as the forecast regions of 15, extended to the added ecoregions): NE = Eastern Philippines,
-#Palawan/North Borneo, Northeast Sulawesi, Halmahera and the Eastern Coral Triangle province; S = the rest. Separate
-#impact models for the two parts (user 2026-10-30: slopes 4.7 vs 2.3, both with enough data): impact_region
-#Coral_Triangle_S / Coral_Triangle_NE (impact_group keeps the pooled Coral_Triangle).
-#The previous table (scheme of 2026-10-29: 07's ecoregion lists) is kept as data/impact_regions_2026-10-29.csv.
-#Output: data/impact_regions.csv (ECOREGION, PROVINCE, REALM, forecast_region, impact_region, ct_part, impact_group). Run locally.
+#User 2026-11-06 (after discussion with colleagues; aggregation should follow MEOW): the two Coral Triangle parts (separate since
+#2026-10-30) rejoined into one coral reef province, SW Pacific & E Indo-Pacific renamed Central Pacific (same MEOW provinces).
+#ct_part: only for the sensitivity fit of the former split in 67 (NE = Eastern Philippines, Palawan/North Borneo, Northeast
+#Sulawesi, Halmahera and the Eastern Coral Triangle province; S = the rest).
+#Previous tables: data/impact_regions_2026-10-29.csv (07's ecoregion lists), data/impact_regions_2026-11-05.csv (split Coral Triangle).
+#Output: data/impact_regions.csv (ECOREGION, PROVINCE, REALM, forecast_region, impact_region, ct_part). Run locally.
 
 PROVINCES={
 	"Caribbean":["Tropical Northwestern Atlantic","Tropical Southwestern Atlantic","North Brazil Shelf","Gulf of Guinea",
@@ -33,7 +33,7 @@ PROVINCES={
 	"Western_Indian_Ocean":["Western Indian Ocean","Central Indian Ocean Islands","West and South Indian Shelf","Bay of Bengal","Agulhas"],
 	"Red_Sea":["Red Sea and Gulf of Aden","Somali/Arabian"],
 	"NW_Pacific":["South China Sea","South Kuroshio","Tropical Northwestern Pacific","Warm Temperate Northwest Pacific"],
-	"SW_Pacific":["Tropical Southwestern Pacific","Southeast Polynesia","Central Polynesia","Marquesas","Hawaii",
+	"Central_Pacific":["Tropical Southwestern Pacific","Southeast Polynesia","Central Polynesia","Marquesas","Hawaii",
 		"Marshall, Gilbert and Ellis Islands"],
 	"No_model":["Tropical East Pacific","Galapagos","Warm Temperate Northeast Pacific"]}
 CT_NE=["Eastern Philippines","Palawan/North Borneo","Northeast Sulawesi","Halmahera"]
@@ -48,9 +48,7 @@ ct=T.impact_region=="Coral_Triangle"
 T["ct_part"]=""
 T.loc[ct,"ct_part"]="S"
 T.loc[ct&(T.ECOREGION.isin(CT_NE)|(T.PROVINCE=="Eastern Coral Triangle")),"ct_part"]="NE"
-T["impact_group"]=T.impact_region
-T.loc[ct,"impact_region"]="Coral_Triangle_" + T.loc[ct,"ct_part"]
 T.to_csv("data/impact_regions.csv",index=False)
 print(T.groupby("impact_region").size())
-n=L.merge(T[["ECOREGION","impact_region","ct_part"]],on="ECOREGION").groupby(["impact_region","ct_part"]).size()
+n=L.merge(T[["ECOREGION","impact_region"]],on="ECOREGION").groupby("impact_region").size()
 print("Forecast locations:");print(n)

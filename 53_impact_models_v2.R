@@ -4,8 +4,8 @@
 ### data/impact_regions.csv (63) via each survey's forecast location (the same table impact.py uses to apply the models). Specifications (user decisions, PLAN_aerial_baseline.md checkpoint 2):
 ###   v2_mixed  (main; forms revised 2026-10-30, see specs below): GBR and global sigmoid  f = A / (1 + exp(-(DHW - x0) / s))  (fixest feNmlm, gaussian; 0 <= A <= 100:
 ###             heat-driven bleaching cannot exceed 100%, binding only for the GBR fit without 2017); Caribbean,
-###             Coral Triangle, East Africa, SW Pacific, Red Sea linear  f = b DHW; global = fallback for the other regions
-###   v2_linear (sensitivity): linear DHW-only in all seven regions and globally
+###             other coral reef provinces as in specs below; global = reference
+###   v2_linear (sensitivity): linear DHW-only in all coral reef provinces and globally
 ### Heat-driven bleaching (zero-DHW baseline) = f(DHW) - f(0); with fixed effects = f(DHW) + FE (impact.py).
 ### For each specification and model: full fit and leave-one-year-out refits (each panel year left out once).
 ### Standard errors of the full fits (draws around the LOYO estimates use these, as 41): Conley 200 km (global and
@@ -71,12 +71,13 @@ cat("Literal copies between sources in the panel:", nrow(cp), "\n"); if (nrow(cp
 write.csv(base, paste0(pr, "benchmark_bleaching_panel_v2.csv"), row.names = FALSE)
 print(table(base$dataset))
 
-regions <- c("Caribbean", "Coral_Triangle_S", "Coral_Triangle_NE", "Western_Indian_Ocean", "GBR", "SW_Pacific", "Red_Sea", "NW_Pacific")
+regions <- c("Caribbean", "Coral_Triangle", "Western_Indian_Ocean", "GBR", "Central_Pacific", "Red_Sea", "NW_Pacific")
 model_regions <- list()
 # v2_mixed forms (user 2026-10-30, after 67/68 with all survey additions): sigmoid where Delta BIC favours it and the bins
-# show flattening or a slow start (GBR, NW Pacific, Western Indian Ocean, both Coral Triangle parts); linear elsewhere
-specs <- list(v2_mixed  = c(Global = "sigmoid", Caribbean = "linear", Coral_Triangle_S = "sigmoid", Coral_Triangle_NE = "sigmoid",
-                            Western_Indian_Ocean = "sigmoid", GBR = "sigmoid", SW_Pacific = "linear", Red_Sea = "linear",
+# show flattening or a slow start (GBR, NW Pacific, Western Indian Ocean; Coral Triangle, by the same rule, after its two
+# parts were rejoined, user 2026-11-06: Delta BIC -39 in 67, both parts were sigmoid); linear elsewhere
+specs <- list(v2_mixed  = c(Global = "sigmoid", Caribbean = "linear", Coral_Triangle = "sigmoid",
+                            Western_Indian_Ocean = "sigmoid", GBR = "sigmoid", Central_Pacific = "linear", Red_Sea = "linear",
                             NW_Pacific = "sigmoid"),
               v2_linear = c(Global = "linear", setNames(rep("linear", length(regions)), regions)))
 fe_rhs <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"

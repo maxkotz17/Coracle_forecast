@@ -7,8 +7,8 @@ from impact import NO_BLEACHING
 
 #Table (user 2026-11-05): mapping of the coral reef provinces (63, data/impact_regions.csv) to the MEOW realms and provinces
 #(Spalding et al. 2007) they are built from. MEOW has no Great Barrier Reef or Caribbean province: the coral reef provinces are
-#groups of whole MEOW provinces (the Coral Triangle split by ecoregion). One row per MEOW province: realm, number of MEOW
-#ecoregions with forecast locations (ecoregions listed where a province is split), forecast locations, benchmark surveys
+#groups of whole MEOW provinces. One row per MEOW province: realm, number of MEOW
+#ecoregions with forecast locations, forecast locations, benchmark surveys
 #(53's sample, via their forecast location) and surveys at DHW >= 4; per coral reef province the impact-model form (53,
 #v2_mixed) and whether it is part of the forecast (coracle_utils.FORECAST_PROVINCES).
 #Output: tables/province_mapping.{tex,pdf,jpg}. Run locally.
@@ -25,11 +25,10 @@ B=B.merge(I[["ECOREGION"]+key+["REALM"]],on="ECOREGION")
 L=L[["coord_id","ECOREGION"]].merge(I[["ECOREGION"]+key+["REALM"]],on="ECOREGION")
 form=pd.read_csv("model_outputs/" + SPEC + "/params.csv").query("held_out=='full'").set_index("model").form
 
-ORDER=[("Caribbean","Tropical Atlantic"),("GBR","Great Barrier Reef"),("Coral_Triangle_S","Southern Coral Triangle"),
-	("Coral_Triangle_NE","Northern \\& Eastern Coral Triangle"),("NW_Pacific","NW Pacific"),("Western_Indian_Ocean","Western Indian Ocean"),
-	("Red_Sea","Red Sea \\& Arabia"),("SW_Pacific","SW Pacific \\& E Indo-Pacific"),("No_model","Tropical Eastern Pacific")]
-split=I.groupby("PROVINCE").impact_region.nunique()
-split=set(split[split>1].index)
+ORDER=[("Caribbean","Tropical Atlantic"),("GBR","Great Barrier Reef"),("Coral_Triangle","Coral Triangle"),
+	("NW_Pacific","NW Pacific"),("Western_Indian_Ocean","Western Indian Ocean"),
+	("Red_Sea","Red Sea \\& Arabia"),("Central_Pacific","Central Pacific"),("No_model","Tropical Eastern Pacific")]
+assert I.groupby("PROVINCE").impact_region.nunique().max()==1,"MEOW province split between coral reef provinces"
 fmt=lambda x:format(int(x),",")
 body=[]
 tot=dict(loc=0,s=0,s4=0)
@@ -48,8 +47,7 @@ for r,lab in ORDER:
 		m=(L.impact_region==r)&(L.PROVINCE==p.PROVINCE)
 		bb=b[b.PROVINCE==p.PROVINCE]
 		ecos=T[T.PROVINCE==p.PROVINCE].ECOREGION.sort_values()
-		ecol=(" (" + ", ".join(ecos) + ")") if p.PROVINCE in split else ""
-		body.append(" & " + p.REALM + " & \\parbox[t]{6.8cm}{" + p.PROVINCE + ecol + "} & " + str(len(ecos)) + " & " + fmt(m.sum())
+		body.append(" & " + p.REALM + " & " + p.PROVINCE + " & " + str(len(ecos)) + " & " + fmt(m.sum())
 			+ " & " + fmt(len(bb)) + " & " + fmt((bb.DHW>=4).sum()) + " \\\\")
 	body.append("\\hline")
 	tot["loc"]+=(L.impact_region==r).sum()
@@ -68,15 +66,12 @@ caption=("Coral reef provinces and the MEOW realms and provinces (Spalding et al
 	"where one exists. MEOW provinces in a group whose locations lie mainly in another realm: "
 	+ cross_txt + ". MEOW has no Great "
 	"Barrier Reef or Caribbean province: the Great Barrier Reef is the Northeast Australian Shelf with the East Central Australian "
-	"Shelf and Lord Howe and Norfolk Islands, and the Tropical Atlantic comprises all tropical Atlantic provinces. The Coral "
-	"Triangle (Western and Eastern Coral Triangle, Sunda Shelf, Java Transitional, Andaman, Sahul Shelf, Northwest and West "
-	"Central Australian Shelf) is split by ecoregion into a southern and a northern \\& eastern part with separate impact models; "
-	"the Western Coral Triangle is the only MEOW province divided between two coral reef provinces (ecoregions listed). "
+	"Shelf and Lord Howe and Norfolk Islands, and the Tropical Atlantic comprises all tropical Atlantic provinces. "
 	"Ecoregions: MEOW ecoregions with forecast locations. Locations: forecast locations (0.05$^\\circ$ reef cells); surveys: "
 	"benchmark bleaching surveys (impact-model sample, by forecast location), and those at DHW $\\geq$ 4. Model: form of the "
 	"province's impact model (" + SPEC.replace("_","\\_") + "); in forecast: part of the DHW and bleaching forecasts and their "
-	"validation (Tropical Eastern Pacific: no impact model; Red Sea \\& Arabia: model predicts $\\sim$0; SW Pacific \\& E "
-	"Indo-Pacific: no bleaching skill beyond the climatology at seasonal leads).")
+	"validation (Tropical Eastern Pacific: no impact model; Red Sea \\& Arabia: model predicts $\\sim$0; Central "
+	"Pacific: no bleaching skill beyond the climatology at seasonal leads).")
 tex=(r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{caption}

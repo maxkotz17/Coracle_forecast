@@ -43,7 +43,7 @@ SRC={"gcbd":("Global Coral Bleaching Database (van Woesik \\& Kratochwill 2022)"
 	"noaa":("NOAA CRW Global Coral Bleaching Database (Spady et al.)",[("Coral Reef Watch","https://coralreefwatch.noaa.gov")],"Additions"),
 	"frrp":("Florida Reef Resilience Program DRM 2005--2024",[("coraldrm.org","https://www.coraldrm.org")],"Additions"),
 	"mermaid_fiji":("MERMAID top-up (Fiji 2025--2026)",[("datamermaid.org","https://datamermaid.org")],"Additions")}
-REG={"Caribbean":"TA","GBR":"GBR","NW_Pacific":"NWP","SW_Pacific":"SWP","Coral_Triangle_S":"SCT","Coral_Triangle_NE":"NECT",
+REG={"Caribbean":"TA","GBR":"GBR","NW_Pacific":"NWP","Central_Pacific":"CP","Coral_Triangle":"CT",
 	"Western_Indian_Ocean":"WIO","Red_Sea":"RSA","No_model":"TEP"}
 
 def rng(x,fmt):
@@ -83,7 +83,7 @@ programme and depth band (GBR aerial surveys: reefs). DHW: observed CoralTemp de
 site-months; literal copies of records in any other source, post-peak surveys (DHW below half of the 6-month peak of at
 least 4) and documented post-peak rounds excluded. The Fiji top-up surveys are at existing Coracle sites (sites counted once in the
 total). Coral reef provinces: TA Tropical Atlantic, GBR Great Barrier Reef, NWP NW
-Pacific, SWP SW Pacific \& E Indo-Pacific, SCT Southern Coral Triangle, NECT Northern \& Eastern Coral Triangle, WIO
+Pacific, CP Central Pacific, CT Coral Triangle, WIO
 Western Indian Ocean, RSA Red Sea \& Arabia, TEP Tropical Eastern Pacific.}
 \centering
 \small

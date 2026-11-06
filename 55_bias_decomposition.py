@@ -1,5 +1,6 @@
 import subprocess
 import numpy as np
+from coracle_utils import FORECAST_PROVINCES
 import pandas as pd
 from impact import Impact,drop_excluded
 
@@ -19,7 +20,7 @@ specs=["coracle_v1","v2_linear","v2_mixed"]
 for spec in specs:
 	I=Impact(spec)
 	S["p_" + spec]=I.bleach(S.obs_cell.values,I.model_of(S.coord_id.values),S.Latitude_Degrees.abs().values,years=S.Date_Year.values)>=10
-rlab={"Caribbean":"Tropical Atlantic","Western_Indian_Ocean":"Western Indian Ocean","NW_Pacific":"NW Pacific","Tropical_Eastern_Pacific":"Tropical E. Pacific","Coral_Triangle_S":"S. Coral Triangle","Coral_Triangle_NE":"N. \\& E. Coral Triangle","East_Africa":"East Africa",
+rlab={"Caribbean":"Tropical Atlantic","Western_Indian_Ocean":"Western Indian Ocean","NW_Pacific":"NW Pacific","Tropical_Eastern_Pacific":"Tropical E. Pacific","Coral_Triangle":"Coral Triangle","Central_Pacific":"Central Pacific","East_Africa":"East Africa",
 	"Eastern_Indo_Pacific":"E. Indo-Pacific","GBR":"Great Barrier Reef","Other":"Other reefs","Red_Sea":"Red Sea","SW_Pacific":"SW Pacific"}
 groups=[("All surveys",S),("\\quad Coracle surveys",S[S.src=="Coracle surveys"]),("\\quad New GBR surveys",S[S.src=="New GBR surveys"])]
 groups+=[("\\qquad " + rlab[k],g) for k,g in S[S.src=="Coracle surveys"].groupby("region")]
@@ -29,14 +30,15 @@ for lab,g in groups:
 	cells+=[format(g["p_" + s].sum()/max(g.y.sum(),1),".2f") for s in specs]
 	body.append(" & ".join(cells) + " \\\\")
 print("\n".join(body))
+#DHW at which the v2_mixed model of each forecast coral reef province reaches 10% heat-driven bleaching (full fit)
+_I=Impact("v2_mixed");_g=np.arange(0,30.01,0.01)
+_d10=lambda m:_g[np.argmax(_I.bleach(_g,np.full(len(_g),m))>=10)] if (_I.bleach(_g,np.full(len(_g),m))>=10).any() else None
+dhw10="; ".join(rlab[m] + " " + format(_d10(m),".1f") for m in sorted(FORECAST_PROVINCES) if _d10(m) is not None)
 caption=("Frequency bias (surveys predicted / observed with $\\geq$ 10\\% bleaching) of the rule heat-driven bleaching "
 	"$\\geq$ 10\\% with observed DHW and leave-one-year-out parameters, on the validation surveys of the new baseline, by "
-	"impact-model specification: Coracle v1 (global, DHW $\\times$ $|$latitude$|$), all-linear regional models, mixed "
-	"(Great Barrier Reef and global sigmoid, other regions linear). Coracle surveys are split by forecast region (regions "
-	"without a regional model use the global model). DHW at which the model predicts 10\\% heat-driven bleaching: "
-	"Coracle v1 3.2 / 5.4 / 10.5 at 5 / 15 / 22$^\\circ$; linear: Great Barrier Reef 1.6, Coral Triangle 2.7, East Africa "
-	"2.1, Caribbean 4.6, global 2.1; mixed: Great Barrier Reef 2.6, global 3.9 (others as linear); SW Pacific and Red Sea "
-	"never reach 10\\%.")
+	"impact-model specification: Coracle v1 (global, DHW $\\times$ $|$latitude$|$), all-linear coral reef province models, mixed "
+	"(v2\\_mixed: sigmoid or linear per coral reef province). Coracle surveys are split by coral reef province. DHW at which the "
+	"mixed model predicts 10\\% heat-driven bleaching: " + dhw10 + ".")
 tex=r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{caption}

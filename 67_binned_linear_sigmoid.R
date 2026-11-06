@@ -10,8 +10,8 @@
 ### Delta BIC = BIC(sigmoid) - BIC(linear) from the residual sums of squares with the same fixed effects
 ### (n log(RSS_sig / RSS_lin) + 2 log n; negative favours the sigmoid). Gaussian iid likelihood, so it ignores the
 ### spatial / within-year correlation of the residuals (as any BIC here; the effective n is smaller).
-### Panels: global and the coral reef provinces of 63 (groups of MEOW provinces, user 2026-10-30; Coral Triangle in its southern
-### and northern & eastern parts, CT_S / CT_NE) and the pooled Coral Triangle for comparison. Sample incl. the Hawaii
+### Panels: global and the coral reef provinces of 63 (groups of MEOW provinces, user 2026-10-30), and for sensitivity the former
+### southern and northern & eastern parts of the Coral Triangle (CT_S / CT_NE; separate models until 2026-11-06). Sample incl. the Hawaii
 ### HCBC additions (hawaii_external/04).
 ### Curve bands: 95% of 2000 parameter draws from the full-fit covariance (Conley 200 km; GBR clustered by year; year
 ### clusters where the Conley matrix is not positive definite).
@@ -54,9 +54,10 @@ base$region <- ir$impact_region[match(loc$ECOREGION[match(base$coord_id, loc$coo
 stopifnot(!any(is.na(base$region)))
 cat("v2 baseline:", nrow(base), "surveys\n")
 
-base$group <- ir$impact_group[match(loc$ECOREGION[match(base$coord_id, loc$coord_id)], ir$ECOREGION)]
+base$ct_part <- ir$ct_part[match(loc$ECOREGION[match(base$coord_id, loc$coord_id)], ir$ECOREGION)]
+base$group <- ifelse(base$region == "Coral_Triangle", paste0("Coral_Triangle_", base$ct_part), base$region)
 groups <- list(Global = NULL, Caribbean = "Caribbean", Coral_Triangle = "Coral_Triangle", Western_Indian_Ocean = "Western_Indian_Ocean",
-               GBR = "GBR", SW_Pacific = "SW_Pacific", Red_Sea = "Red_Sea", NW_Pacific = "NW_Pacific", CT_S = "Coral_Triangle_S",
+               GBR = "GBR", Central_Pacific = "Central_Pacific", Red_Sea = "Red_Sea", NW_Pacific = "NW_Pacific", CT_S = "Coral_Triangle_S",
                CT_NE = "Coral_Triangle_NE")
 fe_rhs <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"
 

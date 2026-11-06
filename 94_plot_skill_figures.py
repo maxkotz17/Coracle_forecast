@@ -22,8 +22,7 @@ apply_figstyle()
 # per province) and spatial skill (right: SEDI within target months / seasons over all provinces, black, and within
 # province-months / -seasons, purple; climatology dashed) for DHW >= 4, DHW >= 8 (76 t8), bleaching >= 10% and >= 30% (75 t30;
 # frequency-matched: in every group the observed number of events is called from the top of the score (DHW: member
-# fraction >= threshold; bleaching: mean predicted bleaching, the same score at both thresholds), so no k is used; 30%: no
-# N. & E. Coral Triangle line). Filled = significant (one-sided 95th percentile: vs the flat
+# fraction >= threshold; bleaching: mean predicted bleaching, the same score at both thresholds), so no k is used). Filled = significant (one-sided 95th percentile: vs the flat
 # leave-one-year-out climatology for b-e and the spatial panels, vs zero for the temporal ones; per-province bleaching timing
 # without a test, as 60).
 #Usage: python 94_plot_skill_figures.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_overview_main.png,
@@ -156,8 +155,7 @@ for i,(lab,T,S,kind,AGG,met) in enumerate(rows):
 		panel(axs[i,2],S,"stratum",["All"],"sedi_within",obs=False,col={"All":SCALE2},lab={"All":"Within province-month"})
 		axs[i,2].set_ylabel(lab + "\nspatial skill (within-month SEDI)")
 	else:
-		#30%: no N. & E. Coral Triangle line (user 2026-11-05: its model never approaches 30%, A = 14%, so its ranking is noise)
-		panel(ax,T,"region",[r for r in bleach_regions if (T.region==r).any() and not (lab.endswith("30%") and r=="Coral_Triangle_NE")],clim=False,test=False,lw=1.0)
+		panel(ax,T,"region",[r for r in bleach_regions if (T.region==r).any()],clim=False,test=False,lw=1.0)
 		panel(ax,T,"region",["All"],clim="clim" in T,lw=1.8,lab={"All":"Pooled"})
 		ax.set_ylabel(lab + "\ntemporal skill (within-site SEDI)")
 		panel(axs[i,2],S,"stratum",["All"],"sedi_within_season_global",lab={"All":"Within season"})

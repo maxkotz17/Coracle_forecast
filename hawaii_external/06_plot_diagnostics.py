@@ -47,7 +47,7 @@ ax.set_xlabel("ΔDHW, 2019 − 2015")
 ax.set_ylabel("Δ bleaching (%-points)")
 ax=axs[2]
 groups=["SW_Pacific_EIP","EIP_realm","Hawaii","Global"]
-glab={"SW_Pacific_EIP":"SW Pac. &\nE Indo-Pac.","EIP_realm":"E Indo-Pac.\nrealm","Hawaii":"Hawaii","Global":"Global"}
+glab={"SW_Pacific_EIP":"Central\nPacific","EIP_realm":"E Indo-Pac.\nrealm","Hawaii":"Hawaii","Global":"Global"}
 vcol={"none":"0.6","main":"k","peak_bleach":"#d9822b","gcbd_link":"#2a6fb0"}
 vlab={"none":"Without Hawaii","main":"With Hawaii","peak_bleach":"Peak-bleaching selection","gcbd_link":"Linked to GCBD sites"}
 for j,(v,c) in enumerate(vcol.items()):
