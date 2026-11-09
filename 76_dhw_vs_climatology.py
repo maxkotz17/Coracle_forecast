@@ -24,7 +24,11 @@ from skillplots import yesno_metrics
 #both outcomes); sedi_within_month = the same within target months over all provinces (2026-11-03). Strata all / El Nino / non-El Nino and each region (all months); max_year_share = largest share of a
 #single year in the events (calibration check of the per-region tests). Hit rate, false alarm rate / ratio and frequency
 #bias of both rules (metric_P1: 50%, _P2: tuned k; forecast and climatology, no test) for the SI figure 78.
-#Usage: python 76_dhw_vs_climatology.py [nosite|unitsonly] [t8] (nosite: skip the within-cell timing test, ~30 min; unitsonly:
+#By initialisation month (user 2026-11-09, SI figure 96): argument initmonth -> the same scores (ROC, SEDI of the 50% rule
+#and of the tuned k, H / F / false alarm ratio / bias of both rules) per TARGET calendar month (strata tm01-tm12, all years;
+#96 maps init month = target month - lead + 1), k still tuned per region and lead over all months; nothing else is
+#computed -> skill/dhw_vs_clim_tm.csv (~5 min)
+#Usage: python 76_dhw_vs_climatology.py [nosite|unitsonly|initmonth] [t8] (nosite: skip the within-cell timing test, ~30 min; unitsonly:
 #only skill/dhw_unit_counts.npz for 82)
 #Inputs: 57's cell counts (OUT_DIR/skill/cell_counts/), 22's observed DHW. Output: OUT_DIR/skill/dhw_vs_clim.csv
 #(copy to data/skill/), skill/dhw_within_site_sedi.csv. HPC: 4 CPUs (memory), ~40 min.
@@ -71,6 +75,9 @@ windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("202
 tm=pd.period_range(str(years[0]) + "-01",str(years[-1]) + "-12",freq="M").values.reshape(Ny,12)
 eln=np.array([[any(pd.Period(a,"M")<=t<=pd.Period(b,"M") for a,b in windows) for t in row] for row in tm])
 strata={"All":np.ones((Ny,12),bool),"El Nino":eln,"non-El Nino":~eln}
+INITMONTH="initmonth" in sys.argv[1:]
+if INITMONTH:
+	strata={"tm%02d" % (m+1):np.tile(np.arange(12)==m,(Ny,1)) for m in range(12)}
 
 #Histograms (year, stratum, probability bin x observed) for forecast and climatology on the same valid cell-months
 mkey=(np.arange(12,dtype=np.int64).reshape(12,1)*R_+rcode[None].astype(np.int64))*NB*2
@@ -114,8 +121,11 @@ for l in range(7):
 		HC[(l,s)]=np.einsum("ym,ymrbo->ybo",m.astype(np.int64),hc)
 	PN=hf.sum(-2).astype(float)                               #(year, month, region, obs): events and non-events
 	#counts (hits, false alarms): the obs axis is (non-event, event), so reversed
-	CNT[l]=dict(sedi_k=(tuned_counts(hf)[...,::-1],tuned_counts(hc)[...,::-1],PN,np.ones(PN.shape[:3],bool)),
-		sedi_within=(within_counts(hf)[...,::-1],within_counts(hc)[...,::-1],PN,(PN[...,0]>0)&(PN[...,1]>0)))
+	CNT[l]=dict(sedi_k=(tuned_counts(hf)[...,::-1],tuned_counts(hc)[...,::-1],PN,np.ones(PN.shape[:3],bool)))
+	if INITMONTH:
+		print("lead",l+1,"histograms",flush=True)
+		continue
+	CNT[l]["sedi_within"]=(within_counts(hf)[...,::-1],within_counts(hc)[...,::-1],PN,(PN[...,0]>0)&(PN[...,1]>0))
 	#Within target months over all provinces (user 2026-11-03: which cells anywhere, including which provinces): one group
 	#per month, stored in province slot 0 (zeros elsewhere), evaluated for the all / El Nino / non-El Nino strata only
 	pad=lambda a:np.concatenate([a,np.zeros(a.shape[:2]+(R_-1,)+a.shape[3:],a.dtype)],2)
@@ -126,14 +136,15 @@ for l in range(7):
 #Per (lead, year, province) counts of the tuned rule and the within-province-month rule (all target months) for the
 #swap-unit independence test of 82 (user 2026-11-04) -> skill/dhw_unit_counts.npz (copy to data/skill/)
 U={}
-for l in range(7):
+for l in ([] if INITMONTH else range(7)):
 	for metric in ["sedi_k","sedi_within"]:
 		cf,cc,PN,mix=CNT[l][metric]
 		w=mix[...,None].astype(float)
 		U[metric + "_f" + str(l+1)]=(w*cf).sum(1)
 		U[metric + "_c" + str(l+1)]=(w*cc).sum(1)
 		U[metric + "_pn" + str(l+1)]=(w*PN).sum(1)
-np.savez(OUT_DIR + "skill/dhw_unit_counts" + TSX + ".npz",rnames=rnames,years=years,**U)
+if not INITMONTH:
+	np.savez(OUT_DIR + "skill/dhw_unit_counts" + TSX + ".npz",rnames=rnames,years=years,**U)
 if "unitsonly" in sys.argv[1:]:
 	sys.exit()
 pb=np.arange(NB)/1000
@@ -182,7 +193,7 @@ for (l,s),hf in HF.items():
 		rows.append(dict(stratum=s,lead=l+1,metric=k + "_P1",value=float(ef[k]),clim=float(ec[k])))
 def sedi_c(h,fa,npos,nneg):
 	return yesno_metrics(h,npos-h,fa,nneg-fa)["sedi"]
-cstrata={**{s:(m,np.ones(R_,bool)) for s,m in strata.items()},**{r:(np.ones((Ny,12),bool),rnames==r) for r in rnames if r!="none"}}
+cstrata={**{s:(m,np.ones(R_,bool)) for s,m in strata.items()},**({} if INITMONTH else {r:(np.ones((Ny,12),bool),rnames==r) for r in rnames if r!="none"})}
 for l in range(7):
 	for metric,(cf,cc,PN,mix) in CNT[l].items():
 		for s,(m,rm) in cstrata.items():
@@ -214,7 +225,7 @@ for l in range(7):
 				for k in EXTRA:
 					rows.append(dict(stratum=s,lead=l+1,metric=k + "_P2",value=float(ef[k]),clim=float(ec[k])))
 R=pd.DataFrame(rows)
-R.to_csv(OUT_DIR + "skill/dhw_vs_clim" + TSX + ".csv",index=False)
+R.to_csv(OUT_DIR + "skill/dhw_vs_clim" + ("_tm" if INITMONTH else "") + TSX + ".csv",index=False)
 pd.set_option("display.width",250)
 print(R.pivot_table(index=["metric","stratum"],columns="lead",values=["value","clim","significant","max_year_share"]).round(3).to_string())
 
@@ -228,7 +239,7 @@ print(R.pivot_table(index=["metric","stratum"],columns="lead",values=["value","c
 NPERM_S=200
 prs=np.random.default_rng(17)
 srows=[]
-for l in ([] if "nosite" in sys.argv[1:] else range(7)):
+for l in ([] if "nosite" in sys.argv[1:] or INITMONTH else range(7)):
 	yok=[yi for yi in range(Ny) if all((C[l,yi,m]!=255).any() for m in range(12))]
 	f=C[l][yok].reshape(len(yok),-1)
 	o=ob[yok].reshape(len(yok),-1)
