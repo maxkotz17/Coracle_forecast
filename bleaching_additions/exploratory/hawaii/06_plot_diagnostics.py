@@ -6,7 +6,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0,"..")
+sys.path.insert(0,"../../..")
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 apply_figstyle()
 
@@ -17,7 +17,7 @@ apply_figstyle()
 # c: linear DHW slope (95% CI) per group and variant of 05
 #Output: figs/hawaii_diagnostics.png, tables/compare_models.{tex,pdf,jpg}. Run locally after 05.
 
-A=pd.read_csv("data/hawaii_additions_surveys.csv")
+A=pd.read_csv("../../data/hawaii/hawaii_additions_surveys.csv")
 C=pd.read_csv("data/compare_models.csv")
 os.makedirs("figs",exist_ok=True)
 fig,axs=plt.subplots(1,3,figsize=(WIDTH,2.6),layout="constrained")

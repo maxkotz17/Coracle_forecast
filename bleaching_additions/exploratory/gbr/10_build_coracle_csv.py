@@ -8,13 +8,13 @@ import pandas as pd
 #New rows: Bleaching_Level "Population", Source "GBR_transect" / "GBR_RHIS" / "GBR_aerial", own Site_IDs (900000+
 #transect/RHIS sites, 950000+ aerial reefs), one row per site-month (04).
 #Outputs (data/): Coracle_extravars_plus_GBR_transect_RHIS.csv (the data of figs/impact_curves_regional_plus_transect_rhis
-#.png) and Coracle_extravars_plus_GBR_transect_RHIS_aerial.csv. Run from inside gbr_external/ after 04 and 05.
+#.png) and Coracle_extravars_plus_GBR_transect_RHIS_aerial.csv. Run from inside bleaching_additions/exploratory/gbr/ after 04 and 05.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 CORACLE="/home/mkotz/Documents/projects/Coracle/bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv"
 assert os.path.exists(CORACLE),"Coracle data not found: " + CORACLE
 C=pd.read_csv(CORACLE,low_memory=False)
-S=pd.read_csv("data/coracle_additions_surveys.csv").merge(pd.read_csv("data/coracle_additions_dhw.csv")[["source_id","dhw"]],on="source_id",how="left")
+S=pd.read_csv("../../data/gbr/coracle_additions_surveys.csv").merge(pd.read_csv("../../data/gbr/coracle_additions_dhw.csv")[["source_id","dhw"]],on="source_id",how="left")
 assert S.dhw.notna().all()
 N=pd.DataFrame(index=S.index,columns=C.columns)
 for c in ["Site_ID","Latitude_Degrees","Longitude_Degrees","Date_Year","Date_Month","Date_Day","Percent_Bleached","Ecoregion_Name",

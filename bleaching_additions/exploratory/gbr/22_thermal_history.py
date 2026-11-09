@@ -14,10 +14,10 @@ import xarray as xr
 #2 CPUs / 30 min) after copying data/coracle_additions_surveys.csv there; copy the output back.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0,"..")
+sys.path.insert(0,"../../..")
 from coracle_utils import PIXEL_DIR
 
-ids=np.union1d(pd.read_csv("data/coracle_additions_surveys.csv").coord_id.unique(),pd.read_csv("../data/sites_map.csv").coord_id.unique())
+ids=np.union1d(pd.read_csv("../../data/gbr/coracle_additions_surveys.csv").coord_id.unique(),pd.read_csv("../../../data/sites_map.csv").coord_id.unique())
 
 #Monthly DHW
 O=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".nc").obs for p in range(1,9)],dim="coord_id")

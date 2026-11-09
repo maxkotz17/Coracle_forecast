@@ -1,17 +1,17 @@
-### Atlantic_external/05_compare_models.R
+### bleaching_additions/exploratory/atlantic/05_compare_models.R
 ### Effect of the NOAA CRW Atlantic additions (04) on the Caribbean (Tropical Atlantic) impact model (sample and fixed effects of 53 / 67, incl. the
 ### Hawaii additions; regions of 63). Variants: none (as 53), main (04 keep), FRRP only (Florida Reef Resilience Program), peak_bleach
 ### (outcome-based peak selection, comparison only), main without the Coracle surveys (additions alone). Linear DHW-only
 ### model, SE Conley 200 km (year clusters where not positive definite); binned coefficients (bins of 67's merge rule).
-### Output: data/compare_models.csv, data/binned.csv. Run locally from inside Atlantic_external/ after 04.
+### Output: data/compare_models.csv, data/binned.csv. Run locally (from the project root) after bleaching_additions/07.
 
 library(dplyr)
 library(fixest)
 setwd("~/Documents/projects/Coracle_forecast")
-options(panel_additions = "hawaii")   # baseline as when written: Coracle + GBR + Hawaii additions
+options(panel_additions = c("gbr", "hawaii"))   # baseline as when written: Coracle + GBR + Hawaii additions
 src <- readLines("67_binned_linear_sigmoid.R")
 eval(parse(text = src[1:(grep("^xg <- seq", src) - 1)]))   # v2 sample `base` (with Hawaii), fe_rhs, vc(), merge_edges()
-A <- read.csv("Atlantic_external/data/atl_additions_surveys.csv")
+A <- read.csv("bleaching_additions/data/atlantic/atl_additions_surveys.csv")
 for (k in c("keep", "post_peak", "keep_peak_bleach")) A[[k]] <- as.logical(A[[k]])
 A$region <- ir$impact_region[match(loc$ECOREGION[match(A$coord_id, loc$coord_id)], ir$ECOREGION)]
 stopifnot(all(A$region == "Caribbean"))
@@ -45,5 +45,5 @@ for (v in names(variants)) {
   cat(sprintf("%-15s n=%5d dhw4=%4d (%2d yrs) slope=%6.2f (%.2f) %s\n", v, nobs(m), sum(u$DHW >= 4),
               length(unique(u$Date_Year[u$DHW >= 4])), coef(m)[["DHW"]], sqrt(V$V[1, 1]), V$method))
 }
-write.csv(bind_rows(out), "Atlantic_external/data/compare_models.csv", row.names = FALSE)
-write.csv(bind_rows(bins), "Atlantic_external/data/binned.csv", row.names = FALSE)
+write.csv(bind_rows(out), "bleaching_additions/exploratory/atlantic/data/compare_models.csv", row.names = FALSE)
+write.csv(bind_rows(bins), "bleaching_additions/exploratory/atlantic/data/binned.csv", row.names = FALSE)

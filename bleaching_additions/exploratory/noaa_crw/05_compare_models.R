@@ -1,4 +1,4 @@
-### noaa_crw_external/05_compare_models.R
+### bleaching_additions/exploratory/noaa_crw/05_compare_models.R
 ### Effect of the NOAA CRW additions (04) on the regional impact models (sample and fixed effects of 53 / 67, incl. the
 ### Hawaii additions; the NW Pacific additions of nwpacific_external included for NW_Pacific). Linear DHW-only model,
 ### SE Conley 200 km (year clusters where not positive definite). Output: data/compare_models.csv. Run locally after 04.
@@ -6,13 +6,13 @@
 library(dplyr)
 library(fixest)
 setwd("~/Documents/projects/Coracle_forecast")
-options(panel_additions = "hawaii")   # baseline as when written: Coracle + GBR + Hawaii additions
+options(panel_additions = c("gbr", "hawaii"))   # baseline as when written: Coracle + GBR + Hawaii additions
 src <- readLines("67_binned_linear_sigmoid.R")
 eval(parse(text = src[1:(grep("^xg <- seq", src) - 1)]))
 rd <- function(f) { A <- read.csv(f); A <- A[as.logical(A$keep), ]
   A$region <- ir$impact_region[match(loc$ECOREGION[match(A$coord_id, loc$coord_id)], ir$ECOREGION)]; A }
-N <- rd("noaa_crw_external/data/noaa_additions_surveys.csv")
-W <- rd("nwpacific_external/data/nwp_additions_surveys.csv")
+N <- rd("bleaching_additions/data/noaa_crw/noaa_additions_surveys.csv")
+W <- rd("bleaching_additions/data/nwpacific/nwp_additions_surveys.csv")
 cols <- intersect(intersect(names(base), names(N)), names(W))
 out <- list()
 for (r in sort(unique(N$region))) {
@@ -29,4 +29,4 @@ for (r in sort(unique(N$region))) {
                 length(unique(u$Date_Year[u$DHW >= 4])), coef(m)[["DHW"]], sqrt(V$V[1, 1])))
   }
 }
-write.csv(bind_rows(out), "noaa_crw_external/data/compare_models.csv", row.names = FALSE)
+write.csv(bind_rows(out), "bleaching_additions/exploratory/noaa_crw/data/compare_models.csv", row.names = FALSE)

@@ -12,10 +12,10 @@ from matplotlib.lines import Line2D
 #(solid). a: global model at 13 deg; b-f: regional estimate (region colour) and global model at the region's mean |lat|
 #(black), shading = 95% CIs of the final step (global: Conley 200 km; regional: Conley 200 km, GBR clustered by year).
 #Rugs: observed DHW of all surveys (black) and of the region's surveys (colour) in the final step.
-#Output: figs/impact_curves_regional_steps.png. Run from inside gbr_external/ after 06.
+#Output: figs/impact_curves_regional_steps.png. Run from inside bleaching_additions/exploratory/gbr/ after 06.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0,"..")
+sys.path.insert(0,"../../..")
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 apply_figstyle()
 

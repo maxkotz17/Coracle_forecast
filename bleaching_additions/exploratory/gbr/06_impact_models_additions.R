@@ -14,7 +14,7 @@
 ### Outputs (data/model_outputs/<variant>/): global_linear_lat_coefs.csv, global_linear_lat_vcov.csv,
 ###   regional_comparison.csv (as 07), panel.csv (data used: region, DHW, survey source);
 ###   data/model_outputs/summary.csv (coefficients of all variants)
-### Run from inside gbr_external/: Rscript 06_impact_models_additions.R
+### Run from inside bleaching_additions/exploratory/gbr/: Rscript 06_impact_models_additions.R
 
 library(dplyr)
 library(fixest)
@@ -28,8 +28,8 @@ out_dir     <- "data/model_outputs/"
 # surveys are not in the panel); global DHW 3.89 vs 3.82, DHW:abs_lat -0.130 in both.
 DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv"))
 DF <- DF %>% mutate(survey_source = "Coracle")
-S <- read.csv("data/coracle_additions_surveys.csv")
-D <- read.csv("data/coracle_additions_dhw.csv")
+S <- read.csv("../../data/gbr/coracle_additions_surveys.csv")
+D <- read.csv("../../data/gbr/coracle_additions_dhw.csv")
 S$DHW <- D$dhw[match(S$source_id, D$source_id)]
 S$survey_source <- S$survey_type
 

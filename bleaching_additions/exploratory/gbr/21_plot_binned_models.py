@@ -15,10 +15,10 @@ from matplotlib.lines import Line2D
 #   sigmoid fits of 25 for global and GBR (solid, 95% band; same reference alignment). Below each panel:
 #   histogram of the DHW of the surveys used (0.5-DHW steps, log scale; filled = new baseline, line = Coracle), dotted = bin edges
 # tables/table_binned_models.{tex,pdf,jpg}
-#Usage: python 21_plot_binned_models.py [fine] (bins of 20 fine; outputs with suffix _fine). Run from inside gbr_external/ after 20.
+#Usage: python 21_plot_binned_models.py [fine] (bins of 20 fine; outputs with suffix _fine). Run from inside bleaching_additions/exploratory/gbr/ after 20.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0,"..")
+sys.path.insert(0,"../../..")
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 apply_figstyle()
 SUF="_fine" if "fine" in sys.argv[1:] else ""

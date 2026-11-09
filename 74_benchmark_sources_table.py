@@ -5,20 +5,22 @@ import pandas as pd
 #Table of the data sources of the benchmark bleaching dataset (data/benchmark_bleaching_panel_v2.csv of 53 = the v2
 #impact-model sample): per source, the number of sites and surveys (site-months), years, DHW and % bleached (range and
 #mean) and the coral reef provinces covered, with a link to each source. Sources within the addition folders are told apart
-#from their own files (gbr_external survey type and source, Hawaii metric, NW Pacific dataset, Atlantic programme).
+#from their own columns in bleaching_additions/data/additions_surveys.csv (GBR survey type and source, Hawaii metric, NW Pacific
+#dataset, Atlantic programme).
 #Output: tables/benchmark_sources_table.{tex,pdf,jpg}. Run locally after 53.
 
 B=pd.read_csv("data/benchmark_bleaching_panel_v2.csv",low_memory=False)
 key=["Site_ID","Date_Year","Date_Month"]
-def lookup(f,col):
-	A=pd.read_csv(f,low_memory=False)
+AD=pd.read_csv("bleaching_additions/data/additions_surveys.csv",low_memory=False)
+def lookup(addition,col):
+	A=AD[AD.addition==addition].copy()
 	A["Date_Month"]=A.Date_Month.astype(int)
 	return B[key].merge(A[key + [col]].drop_duplicates(key),on=key,how="left")[col].values
 B["Date_Month"]=B.Date_Month.astype(int)
-gsrc=lookup("gbr_external/data/coracle_additions_surveys.csv","source")
-hmet=lookup("hawaii_external/data/hawaii_additions_surveys.csv","metric")
-nset=lookup("nwpacific_external/data/nwp_additions_surveys.csv","dataset")
-aprog=lookup("Atlantic_external/data/atl_additions_surveys.csv","programme")
+gsrc=lookup("gbr","source")
+hmet=lookup("hawaii","metric")
+nset=lookup("nwpacific","source_dataset")
+aprog=lookup("atlantic","programme")
 d=B.dataset.values
 B["src"]=np.select([d=="Coracle_GCBD",d=="Coracle_Mermaid",d=="fiji",
 	d=="gbr_external_aerial",d=="gbr_external_rhis",(d=="gbr_external_transect")&(gsrc=="eakin2026_gcbe3"),d=="gbr_external_transect",

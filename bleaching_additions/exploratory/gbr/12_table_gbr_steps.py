@@ -7,12 +7,12 @@ import pandas as pd
 #Population level incl. singleton sites), (ii) + GBR transects and RHIS, (iii) + GBR aerial surveys. GBR = Coracle
 #ecoregions containing "Great Barrier Reef" (the GBR regional model). Observations, sites, years, DHW median and range,
 #and observations >= 10% bleached; cumulative rows plus the rows added at each step.
-#Output: tables/table_gbr_steps.{tex,pdf,jpg}. Run from inside gbr_external/ after 04/05.
+#Output: tables/table_gbr_steps.{tex,pdf,jpg}. Run from inside bleaching_additions/exploratory/gbr/ after 04/05.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs("tables",exist_ok=True)
 C=pd.read_csv("/home/mkotz/Documents/projects/Coracle/bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv",low_memory=False)
-S=pd.read_csv("data/coracle_additions_surveys.csv").merge(pd.read_csv("data/coracle_additions_dhw.csv")[["source_id","dhw"]],on="source_id")
+S=pd.read_csv("../../data/gbr/coracle_additions_surveys.csv").merge(pd.read_csv("../../data/gbr/coracle_additions_dhw.csv")[["source_id","dhw"]],on="source_id")
 S=S.rename(columns={"dhw":"DHW"})
 cols=["Site_ID","Date_Year","Percent_Bleached","DHW","Ecoregion_Name"]
 gbr=lambda d:d[d.Ecoregion_Name.astype(str).str.contains("Great Barrier Reef")]

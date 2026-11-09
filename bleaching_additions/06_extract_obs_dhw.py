@@ -34,7 +34,7 @@ from additions_utils import DHW_LAGS,PEAK_LAGS,peak6,post_peak
 
 ALL=["hawaii","nwpacific","atlantic","noaa_crw","gbr","fiji"]
 args=sys.argv[1:] or ["all"]
-SOURCES=ALL if args==["all"] else args
+SOURCES=[x for a in args for x in (ALL if a=="all" else [a])]
 assert set(SOURCES)<=set(ALL + ["gbr_all"]),SOURCES
 O=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".nc").obs for p in range(1,9)],dim="coord_id")
 months=pd.DatetimeIndex(O.month.values).to_period("M")

@@ -11,10 +11,10 @@ import matplotlib.pyplot as plt
 # figs/latitude_interaction.png: DHW x |lat| coefficient +- 95% CI per fit (A global samples, B regions, C ecoregions,
 #   D aerial sensitivities); x-axis clipped, clipped intervals end in an arrow
 # tables/table_latitude_interaction.{tex,pdf,jpg}: all fits
-#Run from inside gbr_external/ after 18.
+#Run from inside bleaching_additions/exploratory/gbr/ after 18.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0,"..")
+sys.path.insert(0,"../../..")
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 apply_figstyle()
 R=pd.read_csv("data/model_outputs/latitude_interaction.csv")

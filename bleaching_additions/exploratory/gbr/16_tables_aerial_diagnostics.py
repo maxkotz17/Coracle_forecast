@@ -9,7 +9,7 @@ from scipy.stats import spearmanr
 # table_aerial_vs_inwater: in-water % bleached by aerial category for aerial scores with in-water surveys on the same
 #   reef / within 5 km (15), vs the Eakin et al. 2026 mid-points
 #Outputs: tables/table_aerial_footprint.{tex,pdf,jpg}, tables/table_aerial_vs_inwater.{tex,pdf,jpg}.
-#Run from inside gbr_external/ after 13, 14 (HPC output copied back) and 15.
+#Run from inside bleaching_additions/exploratory/gbr/ after 13, 14 (HPC output copied back) and 15.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs("tables",exist_ok=True)

@@ -11,10 +11,10 @@ import matplotlib.pyplot as plt
 #1985-2004, hotspot SD 1985-2004; change of the DHW slope in % per DHW per SD) +- 95% CI, one column per variable, rows =
 #global samples and the 8 regions (new baseline); filled = CI excludes 0; x-axis clipped (arrows).
 # figs/thermal_interaction.png, tables/table_thermal_interaction.{tex,pdf,jpg}
-#Run from inside gbr_external/ after 23.
+#Run from inside bleaching_additions/exploratory/gbr/ after 23.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0,"..")
+sys.path.insert(0,"../../..")
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 apply_figstyle()
 R=pd.read_csv("data/model_outputs/thermal_interaction.csv")

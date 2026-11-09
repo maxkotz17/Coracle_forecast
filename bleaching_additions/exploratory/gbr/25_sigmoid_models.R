@@ -7,7 +7,7 @@
 ### become f(DHW_f) - f(DHW_cf). Compared with the linear DHW-only model on the same surveys: residual sum of squares and
 ### BIC (the fixed effects are the same, so dBIC = n log(RSS_sig / RSS_lin) + 2 log n).
 ### Standard errors: Conley 200 km (global; fallback year cluster), GBR clustered by survey year (as 06).
-### Outputs: data/model_outputs/sigmoid_fits.csv, sigmoid_vcov_<sample>.csv. Run from inside gbr_external/ after 04/05.
+### Outputs: data/model_outputs/sigmoid_fits.csv, sigmoid_vcov_<sample>.csv. Run from inside bleaching_additions/exploratory/gbr/ after 04/05.
 
 library(dplyr)
 library(fixest)
@@ -15,8 +15,8 @@ library(fixest)
 coracle_dir <- "~/Documents/projects/Coracle/"
 out_dir     <- "data/model_outputs/"
 DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv"))
-S <- read.csv("data/coracle_additions_surveys.csv")
-D <- read.csv("data/coracle_additions_dhw.csv")
+S <- read.csv("../../data/gbr/coracle_additions_surveys.csv")
+D <- read.csv("../../data/gbr/coracle_additions_dhw.csv")
 S$DHW <- D$dhw[match(S$source_id, D$source_id)]
 cols <- c("Site_ID", "Latitude_Degrees", "Longitude_Degrees", "Date_Year", "Date_Month", "Percent_Bleached",
           "Ecoregion_Name", "DHW")

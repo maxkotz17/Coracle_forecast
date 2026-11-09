@@ -13,10 +13,10 @@ from matplotlib.lines import Line2D
 #those <= 6 m / only those > 6 m deep (aerial observers score the shallow reef flat and crest). Colour: in-water source(s); marker:
 #year; size: number of in-water surveys averaged. A point inside its band where the 1:1 line crosses = in-water value
 #within the aerial category range.
-#Output: figs/aerial_vs_inwater_scatter.png. Run from inside gbr_external/ after 15.
+#Output: figs/aerial_vs_inwater_scatter.png. Run from inside bleaching_additions/exploratory/gbr/ after 15.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0,"..")
+sys.path.insert(0,"../../..")
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 apply_figstyle()
 MID={0:0.0,1:5.5,2:20.5,3:45.5,4:80.5}

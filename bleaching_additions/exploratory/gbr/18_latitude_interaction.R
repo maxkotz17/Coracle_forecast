@@ -12,7 +12,7 @@
 ###      unchanged) and aerial reefs <= 10 km (13)
 ### Standard errors: Conley 200 km (as 06); where that matrix is not positive definite, clustered by survey year (>= 5
 ### years), else heteroskedasticity-robust; se_method records the choice.
-### Output: data/model_outputs/latitude_interaction.csv. Run from inside gbr_external/ after 04/05 (and 13 for D).
+### Output: data/model_outputs/latitude_interaction.csv. Run from inside bleaching_additions/exploratory/gbr/ after 04/05 (and 13 for D).
 
 library(dplyr)
 library(fixest)
@@ -21,8 +21,8 @@ coracle_dir <- "~/Documents/projects/Coracle/"
 out_dir     <- "data/model_outputs/"
 DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv"))
 DF$survey_source <- "Coracle"
-S <- read.csv("data/coracle_additions_surveys.csv")
-D <- read.csv("data/coracle_additions_dhw.csv")
+S <- read.csv("../../data/gbr/coracle_additions_surveys.csv")
+D <- read.csv("../../data/gbr/coracle_additions_dhw.csv")
 S$DHW <- D$dhw[match(S$source_id, D$source_id)]
 S$survey_source <- S$survey_type
 

@@ -12,11 +12,11 @@
 ### spatial / within-year correlation of the residuals (as any BIC here; the effective n is smaller).
 ### Panels: global and the coral reef provinces of 63 (groups of MEOW provinces, user 2026-10-30), and for sensitivity the former
 ### southern and northern & eastern parts of the Coral Triangle (CT_S / CT_NE; separate models until 2026-11-06). Sample incl. the Hawaii
-### HCBC additions (hawaii_external/04).
+### HCBC additions (bleaching_additions/).
 ### Curve bands: 95% of 2000 parameter draws from the full-fit covariance (Conley 200 km; GBR clustered by year; year
 ### clusters where the Conley matrix is not positive definite).
 ### Outputs: model_outputs/shape/{binned,fits,curves,dhw}.csv -> 68_plot_binned_linear_sigmoid.py
-### Run locally (gbr_external 04/05 outputs needed).
+### Run locally (bleaching_additions/data/additions_surveys.csv needed).
 
 library(dplyr)
 library(fixest)
@@ -24,26 +24,20 @@ library(MASS, include.only = "mvrnorm")
 
 coracle_dir <- "~/Documents/projects/Coracle/"
 pr          <- "~/Documents/projects/Coracle_forecast/"
-gx          <- paste0(pr, "gbr_external/data/")
 out_dir     <- paste0(pr, "model_outputs/shape/")
 dir.create(out_dir, showWarnings = FALSE)
 
 # Sample as 53
 DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv"))
-S <- read.csv(paste0(gx, "coracle_additions_surveys.csv"))
-D <- read.csv(paste0(gx, "coracle_additions_dhw.csv"))
-S$DHW <- D$dhw[match(S$source_id, D$source_id)]
-# Post-peak rule of additions_utils.py (user 2026-10-30, all surveys outside the Coracle panel): keep of gbr_external/05
-S <- S[as.logical(D$keep[match(S$source_id, D$source_id)]) %in% TRUE, ]
 sm <- read.csv(paste0(pr, "data/sites_map.csv"))
 DF$coord_id <- sm$coord_id[match(DF$Site_ID, sm$Site_ID)]
 cols <- c("Site_ID", "Latitude_Degrees", "Longitude_Degrees", "Date_Year", "Date_Month", "Percent_Bleached",
           "Ecoregion_Name", "Realm_Name", "DHW", "coord_id")
-# Additions of hawaii_external, nwpacific_external, Atlantic_external, noaa_crw_external and mermaid_topup (user
-# 2026-10-30; panel_additions.R, data_sources_search.md)
+# Additions (GBR, Hawaii, NW Pacific, Atlantic, NOAA CRW, Fiji; user 2026-10-30; one file since 2026-11-09:
+# bleaching_additions/, panel_additions.R, data_sources_search.md); post-peak rule of bleaching_additions/additions_utils.py
 source("~/Documents/projects/Coracle_forecast/panel_additions.R")
 Ad <- panel_additions(cols)
-base <- bind_rows(DF[, cols], S[, cols], Ad[, cols]) %>%
+base <- bind_rows(DF[, cols], Ad[, cols]) %>%
   filter(!is.na(DHW), !is.na(Percent_Bleached), !is.na(Site_ID), !is.na(Date_Year), !is.na(Date_Month), !is.na(Ecoregion_Name))
 X <- read.csv(paste0(pr, "data/excluded_surveys.csv"))
 drop <- paste(base$Site_ID, base$Date_Year, base$Date_Month) %in% paste(X$Site_ID, X$Date_Year, X$Date_Month) & base$Site_ID < 900000
@@ -72,7 +66,7 @@ vc <- function(m, group) {
 }
 source("~/Documents/projects/Coracle_forecast/sigmoid_fit.R")   # fit_sigmoid(d, fe_rhs): profile-grid starts
 # Bins (one rule for all panels, user 2026-10-30): candidate edges 1 DHW wide to 8, 2 DHW wide to 16, then 16-20 and >= 20;
-# repeatedly merge the highest bin with fewer than MIN_BIN surveys into the bin below (gbr_external 20's merge rule)
+# repeatedly merge the highest bin with fewer than MIN_BIN surveys into the bin below (bleaching_additions/exploratory/gbr/20's merge rule)
 MIN_BIN <- 30
 CANDIDATE_EDGES <- c(0:8, 10, 12, 14, 16, 20, Inf)
 merge_edges <- function(dhw, e = CANDIDATE_EDGES, nmin = MIN_BIN) {

@@ -3,7 +3,7 @@ import subprocess
 import pandas as pd
 
 #LaTeX/JPG table of the sigmoid fits of 25 (data/model_outputs/sigmoid_fits.csv) -> tables/table_sigmoid.{tex,pdf,jpg}.
-#Run from inside gbr_external/ after 25.
+#Run from inside bleaching_additions/exploratory/gbr/ after 25.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs("tables",exist_ok=True)

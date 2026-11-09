@@ -7,7 +7,7 @@
 ### location, 22), each standardised over the surveys of the new baseline (coefficient = change of the DHW slope per SD).
 ### Samples: new baseline (global, region-balanced weights, each of the 8 regions), Coracle (global, for reference).
 ### Standard errors as 18 (Conley 200 km; fallback year cluster / robust); GBR regional fits clustered by year (as 06).
-### Output: data/model_outputs/thermal_interaction.csv. Run from inside gbr_external/ after 22 (output copied back).
+### Output: data/model_outputs/thermal_interaction.csv. Run from inside bleaching_additions/exploratory/gbr/ after 22 (output copied back).
 
 library(dplyr)
 library(fixest)
@@ -19,8 +19,8 @@ DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Combined_Data_all
 DF$survey_source <- "Coracle"
 DF$dhw_std <- DF[["DHW_1985-2005_std"]]
 DF$hotspot_std <- DF[["hotspot_1985-2005_std"]]
-S <- read.csv("data/coracle_additions_surveys.csv")
-D <- read.csv("data/coracle_additions_dhw.csv")
+S <- read.csv("../../data/gbr/coracle_additions_surveys.csv")
+D <- read.csv("../../data/gbr/coracle_additions_dhw.csv")
 S$DHW <- D$dhw[match(S$source_id, D$source_id)]
 S$survey_source <- S$survey_type
 TH <- read.csv("data/thermal_history.csv")

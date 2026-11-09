@@ -12,7 +12,7 @@ import xarray as xr
 #and data/coracle_additions_surveys.csv there; copy the output back.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0,"..")
+sys.path.insert(0,"../../..")
 from coracle_utils import PIXEL_DIR
 
 O=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".nc").obs for p in range(1,9)],dim="coord_id")
@@ -20,7 +20,7 @@ months=pd.DatetimeIndex(O.month.values).to_period("M")
 V=O.values
 cidx=O.get_index("coord_id")
 
-S=pd.read_csv("data/coracle_additions_surveys.csv")
+S=pd.read_csv("../../data/gbr/coracle_additions_surveys.csv")
 S=S[S.survey_type=="aerial"][["Site_ID","source_id","coord_id","Date_Year","Date_Month"]]
 C=pd.read_csv("data/aerial_footprint_cells.csv").dropna(subset=["coord_id"])
 D=S.merge(C,on="Site_ID")

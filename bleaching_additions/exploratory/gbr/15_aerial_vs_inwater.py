@@ -17,17 +17,17 @@ import matplotlib.pyplot as plt
 #in the same month (the same record) are dropped. Each aerial score is compared with the mean of its in-water partners.
 #Partners are also split by in-water depth (column depth: all / <= 6 m / > 6 m).
 #Outputs: data/aerial_inwater_pairs.csv, tables printed, figs/aerial_vs_inwater.png (rows: in-water depth all / <= 6 m /
-#> 6 m; columns: same reef / within 5 km; red: median and interquartile range of the in-water values). Run from inside gbr_external/.
+#> 6 m; columns: same reef / within 5 km; red: median and interquartile range of the in-water values). Run from inside bleaching_additions/exploratory/gbr/.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0,"..")
+sys.path.insert(0,"../../..")
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 apply_figstyle()
 MID={0:0.0,1:5.5,2:20.5,3:45.5,4:80.5}
 RANGE={0:(0,1),1:(1,10),2:(10,30),3:(30,60),4:(60,100)}
 
 #Aerial scores
-H=pd.read_csv("data/gbr_bleaching_harmonised.csv",low_memory=False)
+H=pd.read_csv("../../data/gbr/gbr_bleaching_harmonised.csv",low_memory=False)
 A=H[(H.data_type=="aerial")&H.site_id_source.notna()].copy()
 sc=A.bleaching_measure_original.astype(str).str.extract(r"score (\d)")[0].astype(float)
 A["cat"]=np.where(A.year==2020,sc.clip(upper=4),A.bleach_cat_0_4)
@@ -42,7 +42,7 @@ A["k"]=A.site_id_source.astype(str).str.replace(r"S$","",regex=True).str.lower()
 C=pd.read_csv("/home/mkotz/Documents/projects/Coracle/bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv",low_memory=False)
 C=C[(C.Bleaching_Level=="Population")&C.Ecoregion_Name.astype(str).str.contains("Great Barrier Reef")]
 C=pd.DataFrame(dict(ref="Coracle (GCBD)",lat=C.Latitude_Degrees,lon=C.Longitude_Degrees,year=C.Date_Year,month=C.Date_Month,pct=C.Percent_Bleached,wdepth=C.Depth_m))
-S=pd.read_csv("data/coracle_additions_surveys.csv")
+S=pd.read_csv("../../data/gbr/coracle_additions_surveys.csv")
 S=S[S.survey_type.isin(["transect","rhis"])]
 S=pd.DataFrame(dict(ref=S.survey_type.map({"transect":"Transect","rhis":"RHIS"}),lat=S.Latitude_Degrees,lon=S.Longitude_Degrees,
 	year=S.Date_Year,month=S.Date_Month,pct=S.Percent_Bleached,wdepth=S.depth_m))
@@ -50,7 +50,7 @@ W=pd.concat([C,S],ignore_index=True).dropna(subset=["lat","lon","year","month","
 W["wid"]=np.arange(len(W))
 
 #Reef outlines (as 13), buffered by 1 km
-G=gpd.read_file("data/raw/nesp_twq_5_7_cantin/nesp_twq_5_7_bleaching_surveys/BaseLayers/BaseLayers/TS_AIMS_NESP_Torres_Strait_Features_V1b_with_GBR_Features.shp")
+G=gpd.read_file("../../data/gbr/raw/nesp_twq_5_7_cantin/nesp_twq_5_7_bleaching_surveys/BaseLayers/BaseLayers/TS_AIMS_NESP_Torres_Strait_Features_V1b_with_GBR_Features.shp")
 G=G[G.LABEL_ID.notna()&(G.LABEL_ID!="99-000")]
 G["k"]=G.LABEL_ID.str.lower()
 reef=G[G.LEVEL_1=="Reef"].dissolve("k").geometry.to_crs(3577)

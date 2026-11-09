@@ -11,11 +11,10 @@ library(dplyr)
 library(fixest)
 coracle_dir <- "~/Documents/projects/Coracle/"
 out_dir     <- "~/Documents/projects/Coracle_forecast/model_outputs/"
-gx          <- "~/Documents/projects/Coracle_forecast/gbr_external/data/"
 DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv"))
-S <- read.csv(paste0(gx, "coracle_additions_surveys.csv"))
-D <- read.csv(paste0(gx, "coracle_additions_dhw.csv"))
-S$DHW <- D$dhw[match(S$source_id, D$source_id)]
+# GBR additions (all candidate site-months, as written; bleaching_additions/data/additions_surveys.csv)
+S <- read.csv("~/Documents/projects/Coracle_forecast/bleaching_additions/data/additions_surveys.csv")
+S <- S[S$addition == "gbr", ]
 DF$coord_id <- read.csv("~/Documents/projects/Coracle_forecast/data/sites_map.csv")$coord_id[
   match(DF$Site_ID, read.csv("~/Documents/projects/Coracle_forecast/data/sites_map.csv")$Site_ID)]
 cols <- c("Site_ID", "Latitude_Degrees", "Longitude_Degrees", "Date_Year", "Date_Month", "Percent_Bleached",

@@ -11,15 +11,15 @@ import pandas as pd
 #                     of 04), by survey type and model region, plus the regional GBR slope of each variant
 #Coracle = Population-level surveys incl. single-survey sites (_extravars file, the baseline of 06). DHW: Coracle rows use its DHW; new rows the observed monthly max at the nearest forecast location in the survey
 #month (05; Jan-Apr maximum where no survey month is given).
-#Run from inside gbr_external/ after 02-06 (and 05 all). Output: tables/table_gbr_{sources,panel}.{tex,pdf,jpg}
+#Run from inside bleaching_additions/exploratory/gbr/ after 02-06 (and 05 all). Output: tables/table_gbr_{sources,panel}.{tex,pdf,jpg}
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs("tables",exist_ok=True)
 CORACLE="/home/mkotz/Documents/projects/Coracle/bleaching_data_final/"
 assert os.path.exists(CORACLE + "Final_Combined_Data_all_levels_01July2026_extravars.csv"),"Coracle bleaching data not found at " + CORACLE
 
-H=pd.read_csv("data/gbr_bleaching_harmonised.csv",low_memory=False)
-H=H.merge(pd.read_csv("data/harmonised_obs_dhw.csv")[["source_id","dhw","dhw_basis"]],on="source_id",how="left")
+H=pd.read_csv("../../data/gbr/gbr_bleaching_harmonised.csv",low_memory=False)
+H=H.merge(pd.read_csv("../../data/gbr/harmonised_obs_dhw.csv")[["source_id","dhw","dhw_basis"]],on="source_id",how="left")
 H["pct"]=H.percent_bleached.fillna(H.percent_bleached_converted)
 H["new_site"]=~H.coracle_panel_site_within5km.fillna(False).astype(bool)
 sub=H.sub_source.fillna("").astype(str)
@@ -167,7 +167,7 @@ caption=("Great Barrier Reef bleaching observations: the Coracle baseline (Popul
 write("table_gbr_sources",caption,"p{7.2cm}llrrrrrr",header,lines,"24cm")
 
 #### Table 2: impact-model panel ####
-A=pd.read_csv("data/coracle_additions_surveys.csv").merge(pd.read_csv("data/coracle_additions_dhw.csv")[["source_id","dhw"]],on="source_id")
+A=pd.read_csv("../../data/gbr/coracle_additions_surveys.csv").merge(pd.read_csv("../../data/gbr/coracle_additions_dhw.csv")[["source_id","dhw"]],on="source_id")
 coral_sea_new=A.Ecoregion_Name=="Coral Sea"
 Pg=P[P.Ecoregion_Name.astype(str).str.contains("Great Barrier Reef")]
 Pc=P[P.Ecoregion_Name=="Coral Sea"]

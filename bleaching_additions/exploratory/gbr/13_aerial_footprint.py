@@ -12,17 +12,17 @@ from shapely.geometry import box
 #outline intersects. Intersected cells are mapped to forecast locations (data/forecast_locations.csv, one per cell)
 #for the DHW spread across each reef (14, HPC).
 #Outputs: data/aerial_footprint.csv (one row per aerial Site_ID), data/aerial_footprint_cells.csv (Site_ID, cell,
-#coord_id). Run from inside gbr_external/ after 04.
+#coord_id). Run from inside bleaching_additions/exploratory/gbr/ after 04.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-G=gpd.read_file("data/raw/nesp_twq_5_7_cantin/nesp_twq_5_7_bleaching_surveys/BaseLayers/BaseLayers/TS_AIMS_NESP_Torres_Strait_Features_V1b_with_GBR_Features.shp")
+G=gpd.read_file("../../data/gbr/raw/nesp_twq_5_7_cantin/nesp_twq_5_7_bleaching_surveys/BaseLayers/BaseLayers/TS_AIMS_NESP_Torres_Strait_Features_V1b_with_GBR_Features.shp")
 G=G[G.LABEL_ID.notna()&(G.LABEL_ID!="99-000")].to_crs(4326)
 G["k"]=G.LABEL_ID.str.lower()
 
 #Aerial Site_ID -> reef key (as 04)
-S=pd.read_csv("data/coracle_additions_surveys.csv")
+S=pd.read_csv("../../data/gbr/coracle_additions_surveys.csv")
 S=S[S.survey_type=="aerial"]
-H=pd.read_csv("data/gbr_bleaching_harmonised.csv",low_memory=False,usecols=["source_id","site_id_source"]).set_index("source_id")
+H=pd.read_csv("../../data/gbr/gbr_bleaching_harmonised.csv",low_memory=False,usecols=["source_id","site_id_source"]).set_index("source_id")
 first=S.source_ids.str.split(";").str[0]
 S=S.assign(k=H.site_id_source.reindex(first).values)
 S["k"]=S.k.astype(str).str.replace(r"S$","",regex=True).str.lower()
@@ -50,7 +50,7 @@ pts=gpd.GeoSeries(gpd.points_from_xy(R.lon,R.lat),crs=4326).to_crs(3577)
 R["point_to_outline_km"]=np.where(has,pts.distance(alb.geometry,align=False)/1e3,np.nan)
 
 #CoralTemp cells intersected by each outline (cell edges at multiples of 0.05 deg)
-F=pd.read_csv("../data/forecast_locations.csv")
+F=pd.read_csv("../../../data/forecast_locations.csv")
 F["cell"]=(np.floor(F.lat/0.05).astype(int)).astype(str) + "_" + (np.floor(F.lon/0.05).astype(int)).astype(str)
 F=F.drop_duplicates("cell").set_index("cell").coord_id
 rows=[]

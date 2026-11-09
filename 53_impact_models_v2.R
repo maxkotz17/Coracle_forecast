@@ -1,6 +1,6 @@
 ### 53_impact_models_v2.R  (Plan Stage 3, step 2)
 ### Impact models of the new baseline (Coracle Population surveys, extravars file, + GBR transects, RHIS and aerial
-### surveys of gbr_external 04/05, Hawaii HCBC surveys of hawaii_external/04), fixed effects Site_ID + Date_Year + Ecoregion_Name^Date_Month (as 07), regions from
+### and the other additions of bleaching_additions/), fixed effects Site_ID + Date_Year + Ecoregion_Name^Date_Month (as 07), regions from
 ### data/impact_regions.csv (63) via each survey's forecast location (the same table impact.py uses to apply the models). Specifications (user decisions, PLAN_aerial_baseline.md checkpoint 2):
 ###   v2_mixed  (main; forms revised 2026-10-30, see specs below): GBR and global sigmoid  f = A / (1 + exp(-(DHW - x0) / s))  (fixest feNmlm, gaussian; 0 <= A <= 100:
 ###             heat-driven bleaching cannot exceed 100%, binding only for the GBR fit without 2017); Caribbean,
@@ -9,35 +9,27 @@
 ### Heat-driven bleaching (zero-DHW baseline) = f(DHW) - f(0); with fixed effects = f(DHW) + FE (impact.py).
 ### For each specification and model: full fit and leave-one-year-out refits (each panel year left out once).
 ### Standard errors of the full fits (draws around the LOYO estimates use these, as 41): Conley 200 km (global and
-### regional, symmetrised), GBR clustered by survey year (as gbr_external 06).
+### regional, symmetrised), GBR clustered by survey year (as bleaching_additions/exploratory/gbr/06).
 ### Outputs (model_outputs/<spec>/): params.csv (model, form, held_out = "full" or year, n_used, b | A, x0, s),
 ###   vcov_<model>.csv, fixed_effects.csv.gz (model, held_out, fe, level, value; for 44-style baselines)
-### Run locally (gbr_external 04/05 outputs needed).
+### Run locally (bleaching_additions/data/additions_surveys.csv needed: bleaching_additions/run_pipeline.sh).
 
 library(dplyr)
 library(fixest)
 
 coracle_dir <- "~/Documents/projects/Coracle/"
 out_dir     <- "~/Documents/projects/Coracle_forecast/model_outputs/"
-gx          <- "~/Documents/projects/Coracle_forecast/gbr_external/data/"
 DF <- read.csv(paste0(coracle_dir, "bleaching_data_final/Final_Combined_Data_all_levels_01July2026_extravars.csv"))
-S <- read.csv(paste0(gx, "coracle_additions_surveys.csv"))
-D <- read.csv(paste0(gx, "coracle_additions_dhw.csv"))
-S$DHW <- D$dhw[match(S$source_id, D$source_id)]
-# Post-peak rule of additions_utils.py (user 2026-10-30, all surveys outside the Coracle panel): keep of gbr_external/05
-S <- S[as.logical(D$keep[match(S$source_id, D$source_id)]) %in% TRUE, ]
 DF$coord_id <- read.csv("~/Documents/projects/Coracle_forecast/data/sites_map.csv")$coord_id[
   match(DF$Site_ID, read.csv("~/Documents/projects/Coracle_forecast/data/sites_map.csv")$Site_ID)]
 cols <- c("Site_ID", "Latitude_Degrees", "Longitude_Degrees", "Date_Year", "Date_Month", "Percent_Bleached",
           "Ecoregion_Name", "Realm_Name", "DHW", "coord_id")
-# Additions of hawaii_external, nwpacific_external, Atlantic_external, noaa_crw_external and mermaid_topup (user
-# 2026-10-30; panel_additions.R, data_sources_search.md)
+# Additions (GBR, Hawaii, NW Pacific, Atlantic, NOAA CRW, Fiji; user 2026-10-30; one file since 2026-11-09:
+# bleaching_additions/, panel_additions.R, data_sources_search.md); post-peak rule of bleaching_additions/additions_utils.py
 source("~/Documents/projects/Coracle_forecast/panel_additions.R")
 Ad <- panel_additions(cols)
 DF$dataset <- paste0("Coracle_", DF$Source)
-S$dataset <- paste0("gbr_external_", S$survey_type)
-Ad$dataset <- Ad$addition
-base <- bind_rows(DF[, c(cols, "dataset")], S[, c(cols, "dataset")], Ad[, c(cols, "dataset")]) %>%
+base <- bind_rows(DF[, c(cols, "dataset")], Ad[, c(cols, "dataset")]) %>%
   filter(!is.na(DHW), !is.na(Percent_Bleached), !is.na(Site_ID), !is.na(Date_Year), !is.na(Date_Month), !is.na(Ecoregion_Name))
 # Targeted exclusions (65, data/excluded_surveys.csv; user decision 2026-10-29, reasons in data_exclusions.txt): Tanzania
 # July-November 2024 post-peak mortality surveys, Madagascar 2016 MERMAID surveys without a pale category

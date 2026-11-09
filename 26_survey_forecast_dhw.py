@@ -14,11 +14,11 @@ from coracle_utils import *
 # panel:  impact-model panel, ensemble summaries per survey and lead -> survey_forecast_dhw.csv
 # allpop: all population-level surveys (Coracle sites), DHW of every member -> survey_forecast_dhw_allpop.parquet
 # v2:     allpop surveys (same survey ids) + the new GBR transect / RHIS / aerial surveys of the new baseline
-#         (gbr_external/data/coracle_additions_surveys.csv, own coord_id; survey ids from 1,000,000) -> surveys_v2.csv,
+#         (bleaching_additions/data/additions_surveys.csv, own coord_id; survey ids from 1,000,000) -> surveys_v2.csv,
 #         survey_forecast_dhw_v2.parquet, survey_clim_dhw_v2.csv (climatological reference DHW: mean observed monthly DHW
 #         of the survey's calendar month 1985-2024 at its forecast location; the allpop file was made ad hoc). Since
-#         2026-10-30 also the kept site-months of the other panel additions (panel_additions.R: hawaii_external,
-#         nwpacific_external, Atlantic_external, noaa_crw_external, mermaid_topup; survey ids continue after the GBR
+#         2026-10-30 also the kept site-months of the other panel additions (same file, as panel_additions.R: Hawaii,
+#         NW Pacific, Atlantic, NOAA CRW, Fiji; copy the file to the HPC with the same path; survey ids continue after the GBR
 #         surveys), so the validation sample = the benchmark panel (53, data/benchmark_bleaching_panel_v2.csv) without
 #         its single-survey sites restriction for Coracle surveys
 import sys
@@ -34,20 +34,16 @@ else:
 S=pd.read_csv("data/sites_map.csv")[["Site_ID","coord_id"]]
 P=P.reset_index().rename(columns={"index":"survey"}).merge(S,on="Site_ID",how="left")
 if mode=="v2":
-	A=pd.read_csv("gbr_external/data/coracle_additions_surveys.csv")
-	#post-peak rule of additions_utils.py (user 2026-10-30): keep of gbr_external/05
-	K=pd.read_csv("gbr_external/data/coracle_additions_dhw.csv").set_index("source_id").keep
-	A=A[A.source_id.map(K).astype(str).str.lower().eq("true")]
+	AD=pd.read_csv("bleaching_additions/data/additions_surveys.csv",low_memory=False)
+	#post-peak rule of bleaching_additions/additions_utils.py (user 2026-10-30): keep
+	A=AD[(AD.addition=="gbr")&AD.keep]
 	A=A[["Site_ID","Latitude_Degrees","Longitude_Degrees","Date_Year","Date_Month","Date_Day","Percent_Bleached","Ecoregion_Name",
 		"Country_Name","Source","Realm_Name","Bleaching_Level","coord_id"]].copy()
 	A["Date_Month"]=A.Date_Month.astype(int)
 	A["dataset"]="gbr_external"
-	#Other panel additions (kept site-months; files copied to the HPC with the same paths)
-	for k,f in [("hawaii","hawaii_external/data/hawaii_additions_surveys.csv"),("nwpacific","nwpacific_external/data/nwp_additions_surveys.csv"),
-		("atlantic","Atlantic_external/data/atl_additions_surveys.csv"),("noaa_crw","noaa_crw_external/data/noaa_additions_surveys.csv"),
-		("fiji","mermaid_topup/data/fiji_additions_surveys.csv")]:
-		B=pd.read_csv(f,low_memory=False)
-		B=B[B.keep.astype(str).str.lower().eq("true")&B.DHW.notna()]
+	#Other panel additions (kept site-months with an observed DHW)
+	for k in ["hawaii","nwpacific","atlantic","noaa_crw","fiji"]:
+		B=AD[(AD.addition==k)&AD.keep&AD.DHW.notna()]
 		B=B.reindex(columns=[c for c in A.columns if c!="dataset"])
 		B["Source"]=k
 		B["Bleaching_Level"]="Population"
