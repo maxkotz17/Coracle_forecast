@@ -4,24 +4,24 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 
-#NOAA Coral Reef Watch Global Coral Bleaching Database (Spady et al.; ../Atlantic_external/Global_Coral_Bleaching_Database.csv)
-#for the coral reef provinces other than the Caribbean (Atlantic_external) and the GBR (gbr_external), user 2026-10-30. Rules as
-#Atlantic_external/02 (numeric % = extent with a month, within MAX_KM of a forecast location, non-survey records and exact
+#NOAA Coral Reef Watch Global Coral Bleaching Database (Spady et al.; data/noaa_gcbd/Global_Coral_Bleaching_Database.csv)
+#for the coral reef provinces other than the Caribbean (02_harmonise_atlantic) and the GBR (02_harmonise_gbr), user 2026-10-30. Rules as
+#02_harmonise_atlantic (numeric % = extent with a month, within MAX_KM of a forecast location, non-survey records and exact
 #duplicates removed, literal copies of Coracle surveys removed, programmes mostly in Coracle dropped), plus:
 # - literal copies (same year-month, within 5 km, % within 0.5) of the additions already prepared are removed: HCBC and
-#   GCBE3 Hawaii rows (hawaii_external/data/hcbc_harmonised.csv), Monitoring Sites 1000 and GCBE3 NW Pacific rows
-#   (nwpacific_external/data/nwp_harmonised.csv)
-# - Tadashi Kimura (Monitoring Sites 1000) rows dropped (year error in GCBE3, used from the source in nwpacific_external)
+#   GCBE3 Hawaii rows (data/hawaii/hcbc_harmonised.csv), Monitoring Sites 1000 and GCBE3 NW Pacific rows
+#   (data/nwpacific/nwp_harmonised.csv)
+# - Tadashi Kimura (Monitoring Sites 1000) rows dropped (year error in GCBE3, used from the source in 02_harmonise_nwpacific)
 # - Hawaii and NW Pacific rows of 2014-2017 dropped: the GCBE3 effort (joint CRW / UBC) is part of this database and its
-#   rows for these areas are already used via hawaii_external and nwpacific_external (some differ in rounding or
+#   rows for these areas are already used via the Hawaii and NW Pacific sources (some differ in rounding or
 #   coordinates and escape the literal-copy test, e.g. Caldwell 2014 NWHI, Bahr & Jokiel Kaneohe Bay)
-# - shared rules of ../additions_utils.py (user 2026-10-30, after review_external_additions.txt): programme-name variants
-#   merged; literal copies of ALL other sources removed (Coracle, gbr_external, hawaii_external, nwpacific_external,
-#   mermaid_topup Fiji; the review found 16 Coral Sea rows of H. B. Harrison that copy gbr_external surveys);
+# - shared rules of additions_utils.py (user 2026-10-30, after review_external_additions.txt): programme-name variants
+#   merged; literal copies of ALL other sources removed (Coracle, GBR, Hawaii, NW Pacific,
+#   MERMAID Fiji; the review found 16 Coral Sea rows of H. B. Harrison that copy GBR addition surveys);
 #   cross-programme literal copies at the same position flagged xprog_copy
 # - Tim McClanahan (Kenya): records with a Coracle Population survey within 0.5 km in the same year-month are the same
 #   surveys aggregated differently (values a few points apart; Coracle carries McClanahan's Kenya surveys), not used
-#Output: data/noaa_harmonised.csv (impact_region column). Run locally from inside noaa_crw_external/.
+#Output: data/noaa_crw/noaa_harmonised.csv (impact_region column). Run locally after 02-04 (needs the other sources).
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")

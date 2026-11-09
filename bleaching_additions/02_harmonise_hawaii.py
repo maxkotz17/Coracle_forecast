@@ -10,15 +10,15 @@ import pandas as pd
 #org_h: organisation names harmonised across years (the same agencies are labelled differently in 2015 and 2019, e.g.
 #NOAA-CREP / NOAA_ESD, TNC / TNC Hawaii, HIMB / HIMB_CREL, DLNR/DAR / DAR_*; joint surveys go to the first partner).
 #The 2014 Northwestern Hawaiian Islands rows have no organisation in the layer: org NWHI_2014.
-#GCBE3 Hawaii rows (Eakin et al. 2025 Supplementary Data 1, nwpacific_external/data/raw/gcbe3.csv; 2014-2017, user
+#GCBE3 Hawaii rows (Eakin et al. 2025 Supplementary Data 1, data/nwpacific/raw/gcbe3.csv; 2014-2017, user
 #2026-10-30): numeric % only; programme from the data point of contact / source (Keisha Bahr, Paul Jokiel -> HIMB;
 #Courtney Couch / NOAA PIFSC -> NOAA; Hal Koike, Lindsey Kramer / DLNR DAR -> DAR; others by their source name); not
 #used: literal copies of HCBC records (same year-month, within 1 km, same %) and the 2014 Northwestern Hawaiian Islands
 #site rows (Caldwell / Couch et al.), the same campaign as the HCBC 2014 site means.
-#Cross-organisation (org_h) literal copies at the same position (double submissions of one survey; ../additions_utils.py, user
+#Cross-organisation (org_h) literal copies at the same position (double submissions of one survey; additions_utils.py, user
 #2026-10-30 after review_external_additions.txt) are flagged xprog_copy and not used.
 #Output: data/hcbc_harmonised.csv (source_id, layer, year, month, date, lat, lon, depth_m, island, org, org_h, dataset,
-#method, metric, pct_bleached, live_cover, xprog_copy). Run locally from inside hawaii_external/ after 01.
+#method, metric, pct_bleached, live_cover, xprog_copy). Run locally after 01_download_hawaii.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")

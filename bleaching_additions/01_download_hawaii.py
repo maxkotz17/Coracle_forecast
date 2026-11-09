@@ -8,7 +8,7 @@ import pandas as pd
 # HCBC_2019_Observations (2,464 rows, Aug-Dec 2019), HCBC_2015_Observations (546, Oct-Nov 2015),
 # PacIOOS_HCBC_2014_15_Observations (605: 2014 Northwestern Hawaiian Islands sites + the 2015 rows again)
 #Pages of 1,000 records (the services' maximum). Output: data/raw/hcbc_<layer>.csv (all attributes, dates as epoch ms).
-#Run locally from inside hawaii_external/.
+#Run locally (run_pipeline.sh).
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 BASE="https://services1.arcgis.com/x4h61KaW16vFs7PM/arcgis/rest/services/"

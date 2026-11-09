@@ -18,9 +18,9 @@ from scipy.spatial import cKDTree
 #Sites: single-linkage clusters of survey positions within SITE_KM, per harmonised programme (org_h of 02: the same
 #agency is labelled differently in 2015 and 2019) and depth band (<= DEPTH_SPLIT m vs deeper); the survey method may
 #differ within a site between years. Surveys of the same site in the same year-month are averaged to one observation
-#(one survey per site-month, as the Coracle panel and gbr_external). Sites with >= 2 site-months are kept (single
+#(one survey per site-month, as the Coracle panel and the GBR additions). Sites with >= 2 site-months are kept (single
 #site-months carry no information with site fixed effects).
-#Post-peak surveys (Coracle models peak bleaching; ../additions_utils.py, user 2026-10-30 after
+#Post-peak surveys (Coracle models peak bleaching; additions_utils.py, user 2026-10-30 after
 #review_external_additions.txt): a site-month is excluded if the maximum monthly DHW of the previous 6 months reached >= 4
 #and the DHW of the survey month is below half of it (the heat the corals experienced has passed). Applied to every
 #site-month (first visits too). Heat-based, never on the bleaching value. Replaces the earlier repeat-round rule (earlier

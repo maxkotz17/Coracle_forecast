@@ -21,10 +21,10 @@ A=pd.read_csv("../../data/hawaii/hawaii_additions_surveys.csv")
 C=pd.read_csv("data/compare_models.csv")
 os.makedirs("figs",exist_ok=True)
 fig,axs=plt.subplots(1,3,figsize=(WIDTH,2.6),layout="constrained")
-ycol={2014:"0.5",2015:"#d9822b",2019:"#2a6fb0"}
+ycol={2014:"0.5",2015:"#d9822b",2016:"#7b3294",2017:"#1b9e77",2019:"#2a6fb0"}
 ax=axs[0]
 for y,g in A[A.keep].groupby("Date_Year"):
-	ax.scatter(g.DHW,g.Percent_Bleached,s=10,color=ycol[y],edgecolor="white",lw=0.3,label=str(y) + " (n=" + str(len(g)) + ")")
+	ax.scatter(g.DHW,g.Percent_Bleached,s=10,color=ycol.get(y,"0.2"),edgecolor="white",lw=0.3,label=str(y) + " (n=" + str(len(g)) + ")")
 p=A[A.post_peak]
 ax.scatter(p.DHW,p.Percent_Bleached,s=14,marker="x",color="k",lw=0.7,label="Post-peak (excluded)")
 ax.set_xlabel("DHW (°C-weeks)")
@@ -32,7 +32,7 @@ ax.set_ylabel("Coral bleaching (%)")
 ax.legend(frameon=False,loc="upper left",fontsize=6)
 ax=axs[1]
 k=A[A.keep].groupby(["Site_ID","Date_Year"])[["DHW","Percent_Bleached"]].mean().unstack()
-k=k.dropna()
+k=k.loc[:,k.columns.get_level_values(1).isin([2015,2019])].dropna()     #sites surveyed in both events (2016/2017 GCBE3 rows since 2026-10-30)
 if 2015 in k.DHW and 2019 in k.DHW:
 	dx=k.DHW[2019]-k.DHW[2015]
 	dy=k.Percent_Bleached[2019]-k.Percent_Bleached[2015]

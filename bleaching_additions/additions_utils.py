@@ -2,11 +2,11 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 
-#Shared rules for the survey additions to the v2 impact-model panel (all surveys outside the Coracle panel: gbr_external,
-#hawaii_external, nwpacific_external, Atlantic_external, noaa_crw_external, mermaid_topup), user decisions 2026-10-30
+#Shared rules for the survey additions to the v2 impact-model panel (all surveys outside the Coracle panel: every source
+#of bleaching_additions/), user decisions 2026-10-30
 #after the external review (review_external_additions.txt):
 # - literal copies (same year-month, within COPY_KM, % within 0.5) of a record from another source are not used; the
-#   policy of gbr_external (A1): different records of bleaching at the same reef are separate observations
+#   policy of the GBR additions (A1): different records of bleaching at the same reef are separate observations
 # - within a database, a record that literally copies a record of another programme at the same position (within
 #   XPROG_KM) is a double submission of one survey: the copy in the smaller programme is not used
 # - programme-name variants of one programme are merged before site clustering (PROGRAMME_VARIANTS)

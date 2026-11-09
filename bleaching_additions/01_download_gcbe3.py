@@ -6,7 +6,7 @@ import pandas as pd
 #Supplementary Data 1 of Eakin et al. (2025) Severe and widespread coral reef damage during the 2014-2017 Global Coral
 #Bleaching Event, Nature Communications (doi:10.1038/s41467-025-67506-w), 15,066 surveys.
 #Output: data/raw/gcbe3_supplementary_data1.xlsx and data/raw/gcbe3.csv (sheet "Bleaching & Mortality Database").
-#Run locally from inside nwpacific_external/.
+#Run locally (run_pipeline.sh).
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 URL=("https://media.springernature.com/original/springer-static/esm/art%3A10.1038%2Fs41467-025-67506-w/MediaObjects/"

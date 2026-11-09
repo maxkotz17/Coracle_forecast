@@ -1,6 +1,8 @@
 SURVEY EXCLUSIONS FROM THE IMPACT MODELS AND BLEACHING VALIDATION (new baseline, v2)
 =================================================================================
 Coracle_forecast, decision of 2026-10-29. Code: 65_survey_exclusions.py (list -> data/excluded_surveys.csv),
+Note (2026-11-09): the addition folders named below (gbr_external, hawaii_external, nwpacific_external, Atlantic_external,
+noaa_crw_external, mermaid_topup) are merged into bleaching_additions/ (one pipeline; old -> new script names in its README.md).
 53_impact_models_v2.R (model fits), impact.drop_excluded (v2 validation sample of 31/41/44/47/55),
 gbr_external/02_harmonise.py and 04_coracle_additions.py (GBR), 66_postpeak_sensitivity.R (sensitivity test).
 

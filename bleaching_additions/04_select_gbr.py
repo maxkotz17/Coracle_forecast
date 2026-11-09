@@ -31,7 +31,7 @@ from scipy.cluster.hierarchy import fcluster,linkage
 #(Coracle's sites split at 20.35S / 20.74S; Swains and Capricorn-Bunker reefs go to Southern GBR); Tweed-Moreton ->
 #Moreton Bay. Realm: Central Indo-Pacific. The nearest forecast location's
 #observed CoralTemp monthly DHW is extracted on the HPC by 05_extract_obs_dhw.py.
-#Output: data/coracle_additions_surveys.csv. Run from inside gbr_external/ after 02 and 03.
+#Output: data/gbr/coracle_additions_surveys.csv. Run after 02_harmonise_gbr and 03.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 SITE_KM=0.5

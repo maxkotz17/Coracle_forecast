@@ -5,7 +5,7 @@ import pandas as pd
 from scipy.spatial import cKDTree
 
 #NW Pacific bleaching observations in one table (coral reef province NW_Pacific of 63: South China Sea, South Kuroshio, Tropical
-#NW Pacific, Warm Temperate NW Pacific), as hawaii_external/02 (user decisions 2026-10-30), from two sources:
+#NW Pacific, Warm Temperate NW Pacific), as 02_harmonise_hawaii (user decisions 2026-10-30), from two sources:
 #A. GCBE3 database (01), 2014-2017
 #B. Japan Ministry of the Environment Monitoring Sites 1000 coral reef survey (data/raw/SAN01-1.zip, downloaded by the
 #   user from https://www.biodic.go.jp/moni1000/findings/data/index_file_coralreefs.html): 2003-2017, 524 fixed spots,
@@ -21,11 +21,11 @@ from scipy.spatial import cKDTree
 # - region: coral reef province of the nearest forecast location (data/location_regions.csv, data/impact_regions.csv)
 # - programme: data source (SOURCE), shortened
 # - overlap with Coracle: literal copies of Coracle Population surveys (same year-month, within 5 km, identical %)
-#   are flagged in_coracle and not used (gbr_external overlap policy); other nearby surveys are separate observations
-#Cross-programme literal copies at the same position (double submissions of one survey; ../additions_utils.py, user
+#   are flagged in_coracle and not used (GBR overlap policy, exploratory/gbr/README.md); other nearby surveys are separate observations
+#Cross-programme literal copies at the same position (double submissions of one survey; additions_utils.py, user
 #2026-10-30 after review_external_additions.txt) are flagged xprog_copy and not used.
-#Output: data/nwp_harmonised.csv. Run locally from inside nwpacific_external/ after 01 (and the user's SAN01-1.zip unzipped
-#to data/raw/moni1000/, files renamed results_2003-2017.xlsx and spots.xlsx).
+#Output: data/nwpacific/nwp_harmonised.csv. Run locally after 01_download_gcbe3 (and the user's SAN01-1.zip unzipped
+#to data/nwpacific/raw/moni1000/, files renamed results_2003-2017.xlsx and spots.xlsx).
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")

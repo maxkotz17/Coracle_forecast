@@ -10,7 +10,7 @@ import pandas as pd
 #link into data/raw/<source>/, skipping files already present. Records URL, first access date, size and SHA-256 in
 #data/raw/download_log.csv. Zip archives are extracted next to the zip (nested zips too).
 #Restricted / request-only datasets are NOT downloaded (see data/sources.csv, written by 02).
-#Run from inside gbr_external/: python 01_download.py [--force]
+#Usage: python 01_download_gbr.py [--force]
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 RAW="data/gbr/raw/"

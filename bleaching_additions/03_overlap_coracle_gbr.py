@@ -19,7 +19,7 @@ from scipy.stats import spearmanr
 #likely_in_coracle / likely_in_gcbd: same year-month record within 5 km with an identical % bleached.
 #Outputs: data/gbr_bleaching_harmonised.csv (flags added), data/gbr_overlap_summary.csv, data/gbr_overlap_pairs.csv,
 #data/coracle_gbr_counts.csv
-#Run from inside gbr_external/: python 03_overlap_coracle.py
+#Usage: python 03_overlap_coracle_gbr.py
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 C="/home/mkotz/Documents/projects/Coracle/bleaching_data_final/"

@@ -1,5 +1,8 @@
 # Targeted searches for additional bleaching survey data (2026-10-30)
 
+> Note (2026-11-09): the addition folders named below (gbr_external, hawaii_external, nwpacific_external, Atlantic_external,
+> noaa_crw_external, mermaid_topup) are merged into bleaching_additions/ (one pipeline; old -> new script names in its README.md).
+
 Rules (agreed with the user): bleaching **extent** (% of colonies or of coral cover; numeric, not binned); survey date and
 coordinates; not already in Coracle or the other additions; **repeat observations** only (same site in > 1 month or
 year); peak, not post-peak rounds; openly available (no unpublished data that would scoop the owners).

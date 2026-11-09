@@ -8,7 +8,7 @@ import http.cookiejar
 #(colonies > 4 cm in randomly placed 1 x 10 m belts; annual summer surveys, new random sites each year), 2005-2024, from
 #https://coraldrm.org (FWC; "FRRP 2005-2024 Data Download", Transect 1 & 2), all batches, subregions and zones.
 #Bleaching code per colony: P pale, PB partially bleached, BL bleached, empty = unbleached.
-#Output: data/raw/FRRP_TRANSECT_1_2_EXPORT.csv. Run locally from inside Atlantic_external/.
+#Output: data/atlantic/raw/FRRP_TRANSECT_1_2_EXPORT.csv. Run locally (run_pipeline.sh).
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 cj=http.cookiejar.CookieJar()

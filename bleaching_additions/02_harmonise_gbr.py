@@ -18,7 +18,7 @@ import geopandas as gpd
 #denominator (as Reef Check's % of the coral population bleached and the RHIS % of living coral bleached).
 #post_peak: True for documented post-peak follow-up surveys of an event (Keppel June / October 2020), which are not
 #used for the impact model (Coracle models peak bleaching)
-#Run from inside gbr_external/: python 02_harmonise.py
+#Usage: python 02_harmonise_gbr.py
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 warnings.filterwarnings("ignore",category=UserWarning)

@@ -2,7 +2,7 @@ import pandas as pd
 
 #Targeted survey exclusions of the new baseline (user decision 2026-10-29, option (a); reasons in data_exclusions.txt):
 #Coracle Population surveys excluded from the v2 impact models (53) and the v2 validation sample (31/41/44/47/55 <spec>,
-#via impact.drop_excluded). The GBR post-peak rounds (Keppel June / October 2020) are already excluded in gbr_external 04.
+#via impact.drop_excluded). The GBR post-peak rounds (Keppel June / October 2020) are already excluded in bleaching_additions/04_select_gbr.py.
 # post_peak_mortality: Tanzania (Kenya and Tanzania coast), MERMAID, July-November 2024: surveyed 2-7 months after the
 #   2024 heat peak (8-13.5 DHW in the previous 6-12 months, DHW at survey ~0); MERMAID colony categories show 0-3%
 #   bleached but 40-64% recently dead colonies, which Percent_Bleached counts as bleached

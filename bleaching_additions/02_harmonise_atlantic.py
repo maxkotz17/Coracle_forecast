@@ -6,9 +6,9 @@ from scipy.spatial import cKDTree
 
 #NOAA Coral Reef Watch Global Coral Bleaching Database (Spady et al.; Global_Coral_Bleaching_Database.csv and description
 #docx, provided by the user 2026-10-30; 1963-2020): Tropical Atlantic observations (coral reef province Caribbean of 63) as
-#candidate additions, as hawaii_external/02 and nwpacific_external/02:
+#candidate additions, as 02_harmonise_hawaii and 02_harmonise_nwpacific:
 # - numeric PERCENT_BLEACHED with a survey month only (ranges such as "10-20" and categories dropped, as the binned Hawaii
-#   data); observations more than MAX_KM from a forecast location dropped (nwpacific_external rule)
+#   data); observations more than MAX_KM from a forecast location dropped (rule of 02_harmonise_nwpacific)
 # - programme: SOURCE (shortened); exact duplicate rows within the database (same position, date and %) removed
 # - non-survey records dropped (SURVEY_TYPE general / volunteer observation, interview with dive operator, drill sample,
 #   sporadic or random observations; ~10 rows)
@@ -24,11 +24,11 @@ from scipy.spatial import cKDTree
 #   the FRRP DRM colony data 2005-2024 (01_frrp_download.py; 2023 = the worst bleaching on record in Florida): % bleached =
 #   (bleached + partially bleached colonies) / colonies, pale excluded (FRRP's convention in the database, verified with
 #   its counts); one row per site and date; depth Enddepth taken as feet (FRRP field units; 39 ft on Broward inner reefs)
-# - shared rules of ../additions_utils.py (user 2026-10-30, after review_external_additions.txt): programme-name variants
+# - shared rules of additions_utils.py (user 2026-10-30, after review_external_additions.txt): programme-name variants
 #   merged (e.g. "VI TCRMP" = US Virgin Islands TCRMP); cross-programme literal copies at the same position (double
 #   submissions of one survey) flagged xprog_copy, not used. Rows without a SURVEY_TYPE (2,968) pass the non-survey
 #   filter; spot checks found no aerial or anecdotal records among them
-#Output: data/atl_harmonised.csv. Run locally from inside Atlantic_external/ after 01_frrp_download.py.
+#Output: data/atlantic/atl_harmonised.csv. Run locally after 01_download_frrp.py.
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")
