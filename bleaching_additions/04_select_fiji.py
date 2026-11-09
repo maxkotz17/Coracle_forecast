@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import urllib.request
 import numpy as np
@@ -10,10 +11,19 @@ from scipy.spatial import cKDTree
 #they extend existing repeat sites. Site_ID = the Coracle Site_ID at the same position (within 0.1 km); % bleached =
 #percent_bleached_avg (MERMAID; pale reported separately, as the Coracle MERMAID records). Surveys after HINDCAST_END
 #(2026-04; observed DHW not available) are dropped. coord_id from data/sites_map.csv.
-#Output: data/fiji_additions_surveys.csv (DHW added by 02 on the HPC). Run locally from inside mermaid_topup/.
+#The API response is cached in data/fiji/raw/ (first download 2026-11-09; the original selection of 2026-10-30 was made from
+#the live API) and re-read on later runs; --force downloads it again.
+#Output: data/fiji/fiji_surveys.csv (observed DHW, post-peak flag and keep from 06 on the HPC).
+#Usage: python 04_select_fiji.py [--force]
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-d=json.load(urllib.request.urlopen("https://api.datamermaid.org/v1/summarysampleevents/?country_name=Fiji&limit=2000",timeout=120))
+URL="https://api.datamermaid.org/v1/summarysampleevents/?country_name=Fiji&limit=2000"
+RAW="data/fiji/raw/mermaid_fiji_summarysampleevents.json"
+if "--force" in sys.argv or not os.path.exists(RAW):
+	os.makedirs(os.path.dirname(RAW),exist_ok=True)
+	open(RAW,"wb").write(urllib.request.urlopen(URL,timeout=120).read())
+	print("Downloaded",URL,"->",RAW)
+d=json.load(open(RAW))
 rows=[]
 for x in d["results"]:
 	p=(x.get("protocols") or {}).get("colonies_bleached")
@@ -36,6 +46,6 @@ M=M[[(int(s),r.date.year,r.date.month) not in have for s,r in zip(M.Site_ID,M.it
 sm=pd.read_csv("../data/sites_map.csv").set_index("Site_ID")
 out=pd.DataFrame(dict(Site_ID=M.Site_ID.astype(int),Latitude_Degrees=M.lat,Longitude_Degrees=M.lon,Date_Year=M.date.dt.year,
 	Date_Month=M.date.dt.month,Percent_Bleached=M.Percent_Bleached,Ecoregion_Name=M.Site_ID.map(S.Ecoregion_Name),
-	Realm_Name=M.Site_ID.map(S.Realm_Name).fillna("Central Indo-Pacific"),coord_id=M.Site_ID.map(sm.coord_id),site_name=M.site_name,project=M.project,keep=True))
-out.to_csv("data/fiji_additions_surveys.csv",index=False)
+	Realm_Name=M.Site_ID.map(S.Realm_Name).fillna("Central Indo-Pacific"),coord_id=M.Site_ID.map(sm.coord_id),site_name=M.site_name,project=M.project))
+out.to_csv("data/fiji/fiji_surveys.csv",index=False)
 print(out.to_string())

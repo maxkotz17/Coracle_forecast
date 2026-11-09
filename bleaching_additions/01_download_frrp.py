@@ -21,5 +21,5 @@ for k in fields:
 	if k.startswith(("BatchChecks","SubregionChecks","ZoneChecks")):
 		fields[k]="True"
 data=op.open(urllib.request.Request("https://coraldrm.org" + act,data=urllib.parse.urlencode(fields).encode()),timeout=900).read()
-open("data/raw/FRRP_TRANSECT_1_2_EXPORT.csv","wb").write(data)
+open("data/atlantic/raw/FRRP_TRANSECT_1_2_EXPORT.csv","wb").write(data)
 print("Saved data/raw/FRRP_TRANSECT_1_2_EXPORT.csv,",len(data),"bytes")

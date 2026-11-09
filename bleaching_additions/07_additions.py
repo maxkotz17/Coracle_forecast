@@ -5,11 +5,13 @@ import pandas as pd
 import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
-sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),".."))
-from additions_utils import DHW_LAGS,peak6,post_peak
 
-#NOAA CRW Global Coral Bleaching Database observations for the non-Atlantic, non-GBR coral reef provinces (02, DHW of 03) as additions to the v2
-#impact-model panel, as hawaii_external/04 (user decisions 2026-10-30). Literal copies of Coracle surveys (02 in_coracle)
+#Additions to the v2 impact-model panel from the harmonised NW Pacific (02_harmonise_nwpacific: Monitoring Sites 1000
+#2003-2017 and GCBE3 2014-2017), Tropical Atlantic (02_harmonise_atlantic: NOAA CRW Global Coral Bleaching Database + FRRP)
+#and other NOAA CRW observations (05_harmonise_noaa_crw: provinces other than the Caribbean and the GBR; rows already in
+#Coracle or in the other additions not used), with DHW of 06; as 07_additions_hawaii.py (user decisions 2026-10-30).
+#One script for the three sources (formerly nwpacific_external/04, Atlantic_external/04, noaa_crw_external/04; identical
+#rules, outputs reproduced). Literal copies of Coracle surveys (02 in_coracle)
 #and cross-programme literal copies (02 xprog_copy) are not used. Observations more than MAX_KM from the nearest forecast location are dropped (temperate Japanese coral
 #communities 100-300 km from any reef location of the forecast: their DHW would come from a distant cell, and no
 #forecast is made there).
@@ -27,25 +29,33 @@ from additions_utils import DHW_LAGS,peak6,post_peak
 #Sensitivity column (not used in the main specification): keep_peak_bleach, the site-month with the highest % bleached
 #among site-months within 6 months of each other (outcome-based; for comparison only).
 #Ecoregion (for the ecoregion x month fixed effects): MEOW ecoregion of the nearest forecast location. Realm from MEOW.
-#Site_IDs from SITE_ID0 (above the gbr_external 900000 / 950000 and hawaii_external 980000 and nwpacific_external 990000 and Atlantic_external 1100000 ranges).
-#Output: data/noaa_additions_surveys.csv (Coracle columns + DHW, source_id, programme, depth_band, method, dataset,
-#n_surveys, post_peak, keep_peak_bleach, coord_id). Run locally from inside noaa_crw_external/ after 02 and 03.
+#Site_IDs from SITE_ID0 of the source (GBR 900000 / 950000, Hawaii 980000, NW Pacific 990000, Atlantic 1100000, NOAA CRW 1200000).
+#Output: data/<source>/<prefix>_additions_surveys.csv (Coracle columns + DHW, source_id, programme, depth_band, method, dataset,
+#n_surveys, post_peak, keep_peak_bleach, coord_id). Run locally after 06 (HPC).
+#Usage: python 07_additions.py <nwpacific|atlantic|noaa_crw> [MAX_KM: sensitivity run, output ..._km<MAX_KM>.csv]
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 SITE_KM=0.5
 DEPTH_SPLIT=6
-#Optional argument: MAX_KM for a sensitivity run (output data/noaa_additions_surveys_km<MAX_KM>.csv)
-MAX_KM=float(sys.argv[1]) if len(sys.argv)>1 else 10
-OUT="data/noaa_additions_surveys.csv" if len(sys.argv)<=1 else "data/noaa_additions_surveys_km" + sys.argv[1] + ".csv"
-SITE_ID0=1200000
+sys.path.insert(0,".")
+from additions_utils import DHW_LAGS,peak6,post_peak
+SRC=sys.argv[1]
+PREFIX,SITE_ID0={"nwpacific":("nwp",990000),"atlantic":("atl",1100000),"noaa_crw":("noaa",1200000)}[SRC]
+D="data/" + SRC + "/" + PREFIX
+MAX_KM=float(sys.argv[2]) if len(sys.argv)>2 else 10
+OUT=D + "_additions_surveys.csv" if len(sys.argv)<=2 else D + "_additions_surveys_km" + sys.argv[2] + ".csv"
 
-H=pd.read_csv("data/noaa_harmonised.csv",low_memory=False).merge(pd.read_csv("data/noaa_obs_dhw.csv"),on="source_id")
-H=H[~H.in_coracle.astype(bool)&~H.in_additions.astype(bool)&~H.xprog_copy.astype(bool)]
+H=pd.read_csv(D + "_harmonised.csv",low_memory=False).merge(pd.read_csv(D + "_obs_dhw.csv"),on="source_id")
+drop=H.in_coracle.astype(bool)|H.xprog_copy.astype(bool)
+if "in_additions" in H:      #NOAA CRW: literal copies of the other additions
+	drop|=H.in_additions.astype(bool)
+H=H[~drop]
 print("Observations > " + str(MAX_KM) + " km from a forecast location dropped:",int((H.coord_km>MAX_KM).sum()))
 H=H[H.coord_km<=MAX_KM].reset_index(drop=True)
 H["org_h"]=H.programme.fillna("unknown")
 H["date"]=pd.to_datetime(dict(year=H.year,month=H.month,day=H.day.fillna(15).clip(1,28)))
-H["dataset"]="NOAA_CRW"
+if SRC!="nwpacific":
+	H["dataset"]="NOAA_CRW"
 H["metric"]=H.dataset
 H["method"]=H.dataset
 H["island"]=H.location.astype(str)
@@ -100,4 +110,4 @@ k=out[out.keep]
 print("Main specification: site-months",len(k),"at",k.Site_ID.nunique(),"sites; in >= 2 years:",int((k.groupby("Site_ID").Date_Year.nunique()>=2).sum()),
 	"; DHW >= 4:",int((k.DHW>=4).sum()),"; years with DHW >= 4:",sorted(k[k.DHW>=4].Date_Year.unique()))
 print(k.groupby(["dataset","Date_Year"]).agg(n=("DHW","size"),dhw=("DHW","mean"),bl=("Percent_Bleached","mean")).round(1))
-print("Saved data/noaa_additions_surveys.csv")
+print("Saved " + OUT)

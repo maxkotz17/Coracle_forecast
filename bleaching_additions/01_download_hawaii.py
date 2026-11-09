@@ -22,5 +22,5 @@ for k,s in LAYERS.items():
 		rows+=page
 		if len(page)<1000:
 			break
-	pd.DataFrame(rows).to_csv("data/raw/hcbc_" + k + ".csv",index=False)
+	pd.DataFrame(rows).to_csv("data/hawaii/raw/hcbc_" + k + ".csv",index=False)
 	print(s,len(rows))

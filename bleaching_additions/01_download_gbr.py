@@ -13,7 +13,7 @@ import pandas as pd
 #Run from inside gbr_external/: python 01_download.py [--force]
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-RAW="data/raw/"
+RAW="data/gbr/raw/"
 FORCE="--force" in sys.argv
 
 #(source folder, file name, URL, landing page / DOI)

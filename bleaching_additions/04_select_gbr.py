@@ -45,7 +45,7 @@ AERIAL_2020_MID={0:0.0,1:5.5,2:20.5,3:45.5,4:75.5,5:95.0}
 DEPTH_SPLIT=6
 SITE_ID0=900000
 
-H=pd.read_csv("data/gbr_bleaching_harmonised.csv",low_memory=False)
+H=pd.read_csv("data/gbr/gbr_bleaching_harmonised.csv",low_memory=False)
 sub=H.sub_source.astype(str)
 dup=H.possible_dup_other_source.fillna("")
 in_coracle=H.likely_in_coracle.fillna(False).astype(bool)
@@ -149,7 +149,7 @@ out=pd.DataFrame(dict(Site_ID=A.Site_ID,Latitude_Degrees=A.site_lat,Longitude_De
 	source_ids=A.source_ids,survey_lat=A.lat,survey_lon=A.lon,
 	depth_m=A.depth_m,coord_id=A.coord_id,coord_km=A.coord_km,meow_ecoregion=A.meow))
 out=out.sort_values(["survey_type","Site_ID","Date_Year","Date_Month"]).reset_index(drop=True)
-out.to_csv("data/coracle_additions_surveys.csv",index=False)
+out.to_csv("data/gbr/coracle_additions_surveys.csv",index=False)
 print(out.groupby("survey_type").agg(site_months=("Site_ID","size"),surveys=("n_surveys","sum"),sites=("Site_ID","nunique"),
 	bleached10=("Percent_Bleached",lambda v:(v>=10).sum()),years=("Date_Year",lambda v:str(v.min()) + "-" + str(v.max()))))
 print(out.groupby(["survey_type","Ecoregion_Name"]).size())

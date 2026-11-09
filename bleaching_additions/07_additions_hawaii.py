@@ -40,7 +40,7 @@ DEPTH_SPLIT=6
 GCBD_KM=0.25
 SITE_ID0=980000
 
-H=pd.read_csv("data/hcbc_harmonised.csv").merge(pd.read_csv("data/hcbc_obs_dhw.csv"),on="source_id")
+H=pd.read_csv("data/hawaii/hcbc_harmonised.csv").merge(pd.read_csv("data/hawaii/hcbc_obs_dhw.csv"),on="source_id")
 H=H[~H.xprog_copy.astype(bool)].reset_index(drop=True)
 H["depth_band"]=np.where(H.depth_m.isna(),"unknown",np.where(H.depth_m<=DEPTH_SPLIT,"shallow","deep"))
 xy=lambda la,lo:np.c_[la*111.2,lo*111.2*np.cos(np.deg2rad(la))]
@@ -101,7 +101,7 @@ out=pd.DataFrame(dict(Site_ID=A.Site_ID,Latitude_Degrees=A.site_lat,Longitude_De
 	gcbd_site=A.gcbd_site,gcbd_km=A.gcbd_km))
 for c in ["dhw_lag" + str(k) for k in [-6,-5,-4,-3,-2,-1,1]] + ["peak6"]:
 	out[c]=A[c]
-out.to_csv("data/hawaii_additions_surveys.csv",index=False)
+out.to_csv("data/hawaii/hawaii_additions_surveys.csv",index=False)
 k=out[out.keep]
 print("Main specification: site-months",len(k),"at",k.Site_ID.nunique(),"sites; in >= 2 years:",int((k.groupby("Site_ID").Date_Year.nunique()>=2).sum()),
 	"; DHW >= 4:",int((k.DHW>=4).sum()),"; years with DHW >= 4:",sorted(k[k.DHW>=4].Date_Year.unique()))

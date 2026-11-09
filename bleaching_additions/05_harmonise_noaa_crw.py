@@ -27,7 +27,7 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")
 from additions_utils import normalise_programme,literal_copies,cross_programme_copies
 MAX_KM=10
-D=pd.read_csv("../Atlantic_external/Global_Coral_Bleaching_Database.csv",low_memory=False,na_values=["N/A"])
+D=pd.read_csv("data/noaa_gcbd/Global_Coral_Bleaching_Database.csv",low_memory=False,na_values=["N/A"])
 D["pb"]=pd.to_numeric(D.PERCENT_BLEACHED,errors="coerce")
 for c in ["LATITUDE","LONGITUDE","DAY","MONTH","YEAR"]:
 	D[c]=pd.to_numeric(D[c],errors="coerce")
@@ -66,13 +66,13 @@ same[mc]=literal_copies(H.lat[mc],H.lon[mc],H.year[mc],H.month[mc],np.zeros(mc.s
 	C.Date_Year,C.Date_Month,np.zeros(len(C)),km=0.5)
 print("McClanahan Kenya records of Coracle surveys (same site and month) not used:",int((same&~H.in_coracle).sum()))
 H.loc[same,"in_coracle"]=True
-A=pd.read_csv("../hawaii_external/data/hcbc_harmonised.csv")
+A=pd.read_csv("data/hawaii/hcbc_harmonised.csv")
 A["d"]=pd.to_datetime(A.date)
-N=pd.read_csv("../nwpacific_external/data/nwp_harmonised.csv",low_memory=False)
-G=pd.read_csv("../gbr_external/data/gbr_bleaching_harmonised.csv",low_memory=False)
+N=pd.read_csv("data/nwpacific/nwp_harmonised.csv",low_memory=False)
+G=pd.read_csv("data/gbr/gbr_bleaching_harmonised.csv",low_memory=False)
 G["pct"]=G.percent_bleached_converted.fillna(G.percent_bleached)
 G=G[G.pct.notna()&G.month.notna()]
-F=pd.read_csv("../mermaid_topup/data/fiji_additions_surveys.csv")
+F=pd.read_csv("data/fiji/fiji_surveys.csv")
 H["in_additions"]=(copies(H,A.lat,A.lon,A.d.dt.year,A.d.dt.month,A.pct_bleached)|copies(H,N.lat,N.lon,N.year,N.month,N.pct_bleached)|
 	copies(H,G.lat,G.lon,G.year,G.month,G.pct)|copies(H,F.Latitude_Degrees,F.Longitude_Degrees,F.Date_Year,F.Date_Month,F.Percent_Bleached))
 print("Literal copies of the Hawaii / NW Pacific / GBR / Fiji additions:",int((H.in_additions&~H.in_coracle).sum()))
@@ -84,7 +84,7 @@ H["xprog_copy"]=False
 u=(~H.in_coracle&~H.in_additions).values
 H.loc[u,"xprog_copy"]=cross_programme_copies(H.lat[u],H.lon[u],H.year[u],H.month[u],H.pct_bleached[u],H.programme[u])
 print("Cross-programme literal copies (double submissions) not used:",int(H.xprog_copy.sum()))
-H.to_csv("data/noaa_harmonised.csv",index=False)
+H.to_csv("data/noaa_crw/noaa_harmonised.csv",index=False)
 k=H[~H.in_coracle&~H.in_additions&~H.xprog_copy]
 print(k.groupby("impact_region").agg(n=("year","size"),years=("year",lambda y:f"{y.min()}-{y.max()}"),programmes=("programme","nunique")).to_string())
 for r,g in k.groupby("impact_region"):

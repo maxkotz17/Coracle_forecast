@@ -25,7 +25,7 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 C="/home/mkotz/Documents/projects/Coracle/bleaching_data_final/"
 assert os.path.exists(C + "Final_Panel_Data_allDHW_01July.csv"),"Coracle bleaching data not found at " + C
 R=5.0
-H=pd.read_csv("data/gbr_bleaching_harmonised.csv",low_memory=False)
+H=pd.read_csv("data/gbr/gbr_bleaching_harmonised.csv",low_memory=False)
 H=H[[c for c in H.columns if not c.startswith(("coracle_","gcbd_","possible_dup","likely_in"))]]
 
 def gbr(d,lat="Latitude_Degrees",lon="Longitude_Degrees"):
@@ -33,7 +33,7 @@ def gbr(d,lat="Latitude_Degrees",lon="Longitude_Degrees"):
 
 panel=gbr(pd.read_csv(C + "Final_Panel_Data_allDHW_01July.csv",low_memory=False))
 allv=gbr(pd.read_csv(C + "Final_Combined_Data_all_levels_01July2026.csv",low_memory=False))
-gc=pd.read_csv("data/raw/gcbd_bcodmo/global_bleaching_environmental.csv",low_memory=False,na_values=["nd"])
+gc=pd.read_csv("data/gbr/raw/gcbd_bcodmo/global_bleaching_environmental.csv",low_memory=False,na_values=["nd"])
 gc=gbr(gc)
 gc=gc.rename(columns={"Percent_Bleaching":"Percent_Bleached"})
 
@@ -50,7 +50,7 @@ for name,d in [("coracle_panel",panel),("coracle_all_levels",allv)]:
 for (s,lev),x in gc.groupby(["Data_Source","Bleaching_Level"],dropna=False):
 	cnt.append(dict(set="gcbd_bcodmo",ecoregion="ALL",level=str(lev) + " / " + s,n_obs=len(x),n_sites=x.Site_ID.nunique(),years=str(x.Date_Year.min()) + "-" + str(x.Date_Year.max())))
 cnt=pd.DataFrame(cnt)
-cnt.to_csv("data/coracle_gbr_counts.csv",index=False)
+cnt.to_csv("data/gbr/coracle_gbr_counts.csv",index=False)
 print(cnt.to_string(index=False))
 
 def hav(lat1,lon1,lat2,lon2):
@@ -95,7 +95,7 @@ for name,d,idcol in [("coracle_panel",panel,"Site_ID"),("coracle_all",allv,"Site
 			ref_site_id=r.Site_ID,ref_year=r.Date_Year,ref_month=r.Date_Month,ref_percent=r.Percent_Bleached,
 			ref_level=r.get("Bleaching_Level",np.nan),ref_data_source=r.get("Data_Source",np.nan),dist_km=round(Do[i,kk],2)))
 P=pd.DataFrame(pairs)
-P.to_csv("data/gbr_overlap_pairs.csv",index=False)
+P.to_csv("data/gbr/gbr_overlap_pairs.csv",index=False)
 
 #Possible duplicates between new sources: in-situ (not aerial), same year-month, within 1 km, different source/sub-source
 ins=np.where(ok & (H.data_type!="aerial").values)[0]
@@ -109,7 +109,7 @@ H.loc[H.index[ins],"possible_dup_other_source"]=[";".join(sorted(set(key[r]))) f
 for ref,col in [("coracle_allpop","likely_in_coracle"),("gcbd","likely_in_gcbd")]:
 	q=P[(P.reference==ref)&(P.month==P.ref_month)&((P.new_percent-P.ref_percent).abs()<0.05)&~P.new_percent_is_converted.astype(bool)]
 	H[col]=H.source_id.isin(q.source_id)
-H.to_csv("data/gbr_bleaching_harmonised.csv",index=False)
+H.to_csv("data/gbr/gbr_bleaching_harmonised.csv",index=False)
 
 #Summary per source / sub-source / data type / year
 H["site_key"]=H.site_id_source.fillna(H.lat.round(3).astype(str) + "," + H.lon.round(3).astype(str))
@@ -138,7 +138,7 @@ for (s,sub,dt,y),x in H.groupby(["source","sub_source","data_type","year"],dropn
 			row["frac_equal_" + ref]=round((np.abs(p.new_percent-p.ref_percent)<0.05).mean(),2)
 	S.append(row)
 S=pd.DataFrame(S)
-S.to_csv("data/gbr_overlap_summary.csv",index=False)
+S.to_csv("data/gbr/gbr_overlap_summary.csv",index=False)
 pd.set_option("display.width",250)
 pd.set_option("display.max_columns",40)
 print(S.to_string(index=False))
@@ -158,7 +158,7 @@ for ref,ym in [("coracle_allpop",False),("coracle_allpop",True),("gcbd",False)]:
 	B=B.merge(q.apply(lambda p: pd.Series({"pairs_" + ref:len(p),"mean_new_" + ref:round(p.new_percent.mean(),1),"mean_ref_" + ref:round(p.ref_percent.mean(),1),
 		"spearman_" + ref:round(spearmanr(p.new_percent,p.ref_percent).statistic,2) if len(p)>=5 and p.new_percent.nunique()>1 and p.ref_percent.nunique()>1 else np.nan}),include_groups=False).reset_index(),
 		on=["source","data_type","year"],how="left")
-B.to_csv("data/gbr_overlap_summary_by_source.csv",index=False)
+B.to_csv("data/gbr/gbr_overlap_summary_by_source.csv",index=False)
 print(B[["source","data_type","year","n_obs","n_sites","n_new_no_coracle_site_5km","n_sites_new","n_coracle_panel_site_5km","n_coracle_panel_same_year_5km",
 	"n_coracle_all_same_year_5km","n_coracle_all_same_ym_5km","n_gcbd_same_year_5km","pairs_coracle_allpop","mean_new_coracle_allpop","mean_ref_coracle_allpop","spearman_coracle_allpop","pairs_coracle_allpop_ym","mean_new_coracle_allpop_ym","mean_ref_coracle_allpop_ym","spearman_coracle_allpop_ym"]].to_string(index=False))
 

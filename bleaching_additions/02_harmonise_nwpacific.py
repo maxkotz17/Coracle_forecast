@@ -30,7 +30,7 @@ from scipy.spatial import cKDTree
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")
 from additions_utils import cross_programme_copies
-D=pd.read_csv("data/raw/gcbe3.csv",low_memory=False)
+D=pd.read_csv("data/nwpacific/raw/gcbe3.csv",low_memory=False)
 for c in ["LATITUDE","LONGITUDE"]:
 	D[c]=pd.to_numeric(D[c].astype(str).str.replace("\xa0","").str.strip(),errors="coerce")
 D=D.dropna(subset=["LATITUDE","LONGITUDE"])
@@ -57,9 +57,9 @@ H=pd.DataFrame(dict(source_id="gcbe3_" + D.DATA_ID.astype(str),year=D.YEAR.astyp
 H["dataset"]="GCBE3"
 
 #B. Monitoring Sites 1000
-R=pd.read_excel("data/raw/moni1000/SAN01/results_2003-2017.xlsx")
+R=pd.read_excel("data/nwpacific/raw/moni1000/SAN01/results_2003-2017.xlsx")
 R.columns=[str(c).replace("\n","") for c in R.columns]
-S=pd.read_excel("data/raw/moni1000/SAN01/spots.xlsx")
+S=pd.read_excel("data/nwpacific/raw/moni1000/SAN01/spots.xlsx")
 S.columns=[str(c).replace("\n","") for c in S.columns]
 #Coordinates in degrees / minutes / seconds; 22 spots have undisclosed seconds (非公開): minutes precision (~1.8 km);
 #spots without coordinates are dropped
@@ -109,7 +109,7 @@ H["xprog_copy"]=False
 u=~H.in_coracle.values
 H.loc[u,"xprog_copy"]=cross_programme_copies(H.lat[u],H.lon[u],H.year[u],H.month[u],H.pct_bleached[u],H.programme[u])
 print("Cross-programme literal copies (double submissions) not used:",int(H.xprog_copy.sum()))
-H.to_csv("data/nwp_harmonised.csv",index=False)
+H.to_csv("data/nwpacific/nwp_harmonised.csv",index=False)
 print(H[~H.in_coracle].groupby(["dataset","country","year"]).agg(n=("pct_bleached","size"),pct=("pct_bleached","mean")).round(1).to_string())
 print(H[~H.in_coracle].programme.value_counts().to_string())
 print("Saved data/nwp_harmonised.csv")

@@ -34,7 +34,7 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,"..")
 from additions_utils import normalise_programme,cross_programme_copies
 MAX_KM=10
-D=pd.read_csv("Global_Coral_Bleaching_Database.csv",low_memory=False,na_values=["N/A"])
+D=pd.read_csv("data/noaa_gcbd/Global_Coral_Bleaching_Database.csv",low_memory=False,na_values=["N/A"])
 D["pb"]=pd.to_numeric(D.PERCENT_BLEACHED,errors="coerce")
 for c in ["LATITUDE","LONGITUDE","DAY","MONTH","YEAR"]:
 	D[c]=pd.to_numeric(D[c],errors="coerce")
@@ -64,7 +64,7 @@ H=pd.DataFrame(dict(source_id="noaa_" + D.RECORD_ID.astype(str),year=D.YEAR.asty
 	source=D.SOURCE,survey_type=D.SURVEY_TYPE,pct_bleached=D.pb,meow_ecoregion=D.meow_ecoregion))
 #FRRP DRM colony data -> site values (replacing the database's FRRP rows)
 H=H[H.programme!="Florida Reef Resilience Program"]
-F=pd.read_csv("data/raw/FRRP_TRANSECT_1_2_EXPORT.csv",low_memory=False)
+F=pd.read_csv("data/atlantic/raw/FRRP_TRANSECT_1_2_EXPORT.csv",low_memory=False)
 F["date"]=pd.to_datetime(F.Date,errors="coerce")
 F["bl"]=F.Bleaching.isin(["BL","PB"])
 F=F.groupby(["Batch","Site","date"]).agg(lat=("Latitude","first"),lon=("Longitude","first"),depth_m=("Enddepth","first"),
@@ -93,7 +93,7 @@ H["xprog_copy"]=False
 u=~H.in_coracle
 H.loc[u,"xprog_copy"]=cross_programme_copies(H.lat[u],H.lon[u],H.year[u],H.month[u],H.pct_bleached[u],H.programme[u])
 print("Cross-programme literal copies (double submissions) not used:",int(H.xprog_copy.sum()))
-H.to_csv("data/atl_harmonised.csv",index=False)
+H.to_csv("data/atlantic/atl_harmonised.csv",index=False)
 k=H[~H.in_coracle&~H.xprog_copy]
 print(k.groupby("year").size().to_dict())
 print(k.programme.value_counts().head(20).to_string())

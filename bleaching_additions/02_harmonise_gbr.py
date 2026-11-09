@@ -22,7 +22,7 @@ import geopandas as gpd
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 warnings.filterwarnings("ignore",category=UserWarning)
-RAW="data/raw/"
+RAW="data/gbr/raw/"
 NESP=RAW + "nesp_twq_5_7_cantin/nesp_twq_5_7_bleaching_surveys/BleachingSurveys/BleachingSurveys/"
 MEND=RAW + "hughes2021_mendeley/tncdys47mh-3/Code and Data for Emergent properties in the responses of tropical corals to recurrent climate extremes/data/"
 
@@ -459,7 +459,7 @@ assert H.source_id.is_unique
 bad=~(H.lat.between(-30,-8) & H.lon.between(140,156))
 print("Rows without a valid position: " + str(bad.sum()) + " " + str(H[bad].source_id.tolist()))
 assert (bad & H.lat.notna()).sum()==0
-H.to_csv("data/gbr_bleaching_harmonised.csv",index=False)
+H.to_csv("data/gbr/gbr_bleaching_harmonised.csv",index=False)
 print("Harmonised: " + str(len(H)) + " rows -> data/gbr_bleaching_harmonised.csv")
 print(H.groupby(["source","data_type","year"]).size().to_string())
 
@@ -543,5 +543,5 @@ src("Coral Sea Marine Park reef health surveys (Parks Australia / JCU)","transec
 src("Reef Life Survey photoquadrats / Edgar et al. 2026 (Dryad)","transect (photoquadrats)","2008-2024","476 Australian sites","","open","CC0",
 	"https://doi.org/10.5061/dryad.xd2547dwf","Edgar et al. (2026) Unexpected system-wide resilience of Australian coral reefs","no",
 	"Coral cover change, no bleaching measure.")
-pd.DataFrame(S).to_csv("data/sources.csv",index=False)
+pd.DataFrame(S).to_csv("data/gbr/sources.csv",index=False)
 print("Sources table: " + str(len(S)) + " rows -> data/sources.csv")
