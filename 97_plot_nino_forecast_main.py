@@ -1,0 +1,81 @@
+import sys
+import numpy as np
+import pandas as pd
+import matplotlib
+from figstyle import WIDTH,LETTER,apply as apply_figstyle
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from coracle_utils import FORECAST_PROVINCES,NINO_INITS
+from skillplots import rlab
+apply_figstyle()
+
+#Main figure of the 2026/27 El Nino forecast (user 2026-11-10; validation is shown elsewhere): one panel per region (global +
+#the 5 forecast coral reef provinces, 3 columns x 2 rows of equal panels), % of forecast locations with heat-driven bleaching
+#>= 10% (30% with "high"; mode dhw: DHW >= 4 / 8). Solid red: every forecast initialisation since May 2026 (19's regional time
+#series, factual; dot = initialisation month). Dashed: observed 2015/16 (green) and 2023/24 (blue), shifted onto the 2026/27
+#calendar (same months since May of the onset year; 90's observed series, May of the onset year to the end of the
+#verification window), and 2026 so far (black; 89's file). Same rule for all series (observed: lead-0 k of 41 / 79).
+#Usage: python 97_plot_nino_forecast_main.py [bleaching|dhw] [spec, default v2_mixed] [rule=kn|k|p50, default kn] [high]
+#-> figs/Nino_forecast/<spec>/nino_forecast_<bleaching|dhw>_<rule>[_high].png
+
+MODE=next((a for a in sys.argv[1:] if a in ("dhw","bleaching")),"bleaching")
+SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
+RULE=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("rule=")),"kn")
+HIGH="high" in sys.argv[1:]
+TD,TB=(8,30) if HIGH else (4,10)
+VAR,THR=("DHW",TD) if MODE=="dhw" else ("Bleaching",TB)
+
+#Forecasts of the 2026/27 El Nino
+import os
+INITS=[i for i in NINO_INITS if os.path.exists("data/region_timeseries_pixels_" + i + "_dGMT2025_coraltemp_" + SPEC + ".csv")]
+F=pd.concat([pd.read_csv("data/region_timeseries_pixels_" + i + "_dGMT2025_coraltemp_" + SPEC + ".csv").assign(init=i) for i in INITS])
+F=F[(F.rule==RULE)&(F.scenario=="fact")&(F.variable==VAR)&(F.threshold==THR)].rename(columns={"median":"pct"})
+F["month"]=pd.to_datetime(F.month)
+#Observed: past events shifted to 2026/27, and 2026 so far
+OBS={}
+for y in (2015,2023):
+	T=pd.read_csv("data/hindcast_event_" + str(y) + "_" + SPEC + ".csv")
+	T=T[(T.kind=="observed")&(T.rule==RULE)&(T.variable==VAR)&(T.threshold==THR)].copy()
+	T["month"]=pd.PeriodIndex(T.month,freq="M").to_timestamp()+pd.DateOffset(years=2026-y)
+	OBS[y]=T
+O=pd.read_csv("data/obs_nino_region_timeseries_" + SPEC + "_" + (RULE if VAR=="Bleaching" else "k") + ("_high" if HIGH else "") + ".csv",parse_dates=["month"])
+OBS[2026]=O[(O.start==2026)&(O.variable==VAR)&(O.threshold==THR)]
+
+FCOL="#d62728"
+OCOL={2015:"#1a9850",2023:"#2a78d6",2026:"black"}
+OLAB={2015:"Observed 2015/16",2023:"Observed 2023/24",2026:"Observed 2026/27"}
+X0=pd.Timestamp("2026-05-01")
+X1=max(o.month.max() for o in OBS.values())     #end of the longest observed window (2015/16: November of the second year)
+regions=["Global"]+list(FORECAST_PROVINCES)
+lab=dict(rlab,Global="Global")
+ylab={"DHW":"Locations with DHW ≥ " + str(TD) + " (%)","Bleaching":"Locations with heat-driven bleaching ≥ " + str(TB) + "% (%)"}
+
+fig,axs=plt.subplots(2,3,figsize=(WIDTH,4.2),sharex=True,sharey=True,gridspec_kw=dict(hspace=0.3,wspace=0.08,left=0.075,right=0.99,top=0.97,bottom=0.17))
+for k,(ax,reg) in enumerate(zip(axs.flat,regions)):
+	d=F[F.region==reg]
+	for i in INITS:
+		x=d[d.init==i].sort_values("month")
+		ax.plot(x.month,x.pct,color=FCOL,lw=1.0,alpha=0.8,zorder=3)
+		ax.plot(x.month.iloc[:1],x.pct.iloc[:1],"o",color=FCOL,ms=2.5,mew=0,zorder=3)
+	for y,o in OBS.items():
+		o=o[o.region==reg].sort_values("month")
+		ax.plot(o.month,o.pct,color=OCOL[y],lw=1.5 if y==2026 else 1.2,ls=(0,(3,1.5)),zorder=4 if y==2026 else 2)
+	n=OBS[2026][OBS[2026].region==reg].nlocations
+	ax.set_title(lab[reg] + (" (n=" + format(int(n.iloc[0]),",") + ")" if len(n) else ""),loc="left",fontsize=7,pad=3)
+	ax.text(-0.03,1.035,"abcdef"[k],transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right",va="bottom")
+	ax.set_xlim(X0-pd.Timedelta(days=15),X1+pd.Timedelta(days=20))
+	ax.set_xticks(pd.date_range(X0,X1,freq="3MS"))
+	ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n'%y"))
+	ax.set_ylim(-3,103)
+	ax.set_yticks([0,25,50,75,100])
+	ax.spines[["top","right"]].set_visible(False)
+	ax.grid(axis="y",color="0.9",lw=0.5)
+fig.supylabel(ylab[VAR],fontsize=7,x=0.01)
+h=[Line2D([],[],color=FCOL,lw=1.0,marker="o",ms=2.5,label="Forecasts (initialisations " + pd.Period(INITS[0]).strftime("%b") + "–"
+	+ pd.Period(INITS[-1]).strftime("%b %Y") + "; dot = initialisation month)")]
+h+=[Line2D([],[],color=OCOL[y],lw=1.5 if y==2026 else 1.2,ls=(0,(3,1.5)),label=OLAB[y]) for y in (2026,2015,2023)]
+fig.legend(handles=h,loc="lower center",ncol=4,frameon=False,bbox_to_anchor=(0.53,0.0),handlelength=2.4,columnspacing=1.5)
+fn="figs/Nino_forecast/" + SPEC + "/nino_forecast_" + MODE + "_" + RULE + ("_high" if HIGH else "") + ".png"
+fig.savefig(fn,dpi=300,bbox_inches="tight")
+print("Saved",fn)

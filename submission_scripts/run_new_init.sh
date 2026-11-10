@@ -77,5 +77,6 @@ for r in k p50 kn; do
 	done
 done
 run $PY 95_plot_attribution_timeseries.py bleaching $SPEC rule=kn high
+for a in "bleaching rule=kn" "bleaching rule=kn high" "dhw rule=k" "dhw rule=k high"; do run $PY 97_plot_nino_forecast_main.py $a $SPEC; done
 step "done ($FAILED local steps failed)"
 grep -l "Traceback" $L/*.log
