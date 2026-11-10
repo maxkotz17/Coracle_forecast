@@ -16,6 +16,9 @@ SLOPES_BOOT_FILE=OUT_DIR + "slopes_boot_N100_seed0.nc"
 #Hindcast / forecast split (design decision): the 2026/27 El Nino starts in May 2026. All hindcast verification uses
 #target months up to HINDCAST_END only; forecasts are initialized from 2026-05 onwards
 HINDCAST_END=pd.Period("2026-04","M")
+#Latest forecast initialization (update when a new one arrives) and all initializations of the 2026/27 El Nino forecast
+LATEST_INIT="2026-11"
+NINO_INITS=[str(p) for p in pd.period_range("2026-05",LATEST_INIT,freq="M")]
 #Coral reef provinces of the forecast products and their validation (user 2026-11-03: one consistent product with skill for
 #both DHW and bleaching): all provinces with a bleaching model whose hindcast skill supports it. Red Sea & Arabia (bleaching
 #model predicts ~0), Central Pacific (bleaching skill no better than the climatology at seasonal leads) and the

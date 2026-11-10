@@ -115,6 +115,10 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 | 50_east_africa_diagnostics.py [init] → 51_plot_east_africa_diagnostics.py | HPC → local | Why counterfactual exposure stays high in East Africa (= Western Indian Ocean coral reef province; forecast provinces only, labels as Figure 1, since 2026-11-04): CF hotspot = climatology (48) + forecast anomaly − attribution shift (slope × ΔGMT), per region/month, past El Niño anomalies, hindcast/obs SD ratio (49) → `OUT_DIR/ea_diagnostics/{monthly,pixels,sd}.csv` (copy to `data/ea_diagnostics/`) → `figs/Nino_forecast/east_africa_diagnostics.png`; after 48 and all 49 parts, 4 CPUs / 45 min |
 
 `submission_scripts/run_forecast_sites.sh <init> [dGMT end year]` runs 05→06→08→09 at the sites.
+New initialization (2026-11 onwards): download the daily CoralTemp hotspots on the internet login node
+(`ssh bsc400019@n4login0.bsc.es`, curl from NOAA STAR into `CORALTEMP_DAILY_DIR`), set `coracle_utils.LATEST_INIT` (defaults of
+83/92/93, `NINO_INITS` of 85/89/91/95), push, then `submission_scripts/run_new_init.sh <init>` (HPC 04 → 05 pixels + sites, 22 →
+19/20/61/88, then local figures and tables; hindcast validation unchanged).
 All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `pixels<k>`), then
 `19_pixels_aggregate.py <tag>` and locally `12_plot_maps.py <tag> pixels` (binned to 0.25°). Tag format:
 `<init>_dGMT<endyr>_<preinit source>`, e.g. `2026-10_dGMT2025_coraltemp`. Large outputs:

@@ -1,4 +1,5 @@
 import sys
+from coracle_utils import LATEST_INIT
 import importlib
 import numpy as np
 import pandas as pd
@@ -22,10 +23,10 @@ apply_figstyle()
 # c of the locations with a forecast risk of at least 10% (P_f >= 0.1 over the realisations, the locations where FAFR is defined and
 #   coloured in a; user 2026-11-05: a fixed share independent of the k / p50 products), the % with FAFR at or above each threshold, bleaching
 #   >= 10% and >= 30% (21's fafr_panel; values at FAFR 0.5 and 0.8, dashed)
-#Usage: python 93_plot_attribution_overview.py [tag, default 2026-10_dGMT2025_coraltemp] [spec, default v2_mixed]
+#Usage: python 93_plot_attribution_overview.py [tag, default <coracle_utils.LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed]
 #-> figs/Nino_forecast/<spec>/attribution_overview_<tag>.png
 
-tag=next((a for a in sys.argv[1:] if a.startswith("20")),"2026-10_dGMT2025_coraltemp")
+tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
 sys.argv=[sys.argv[0],SPEC,"rule=k"]     #read by 21 at import (bleaching thresholds 10 / 30); its exposure columns are replaced below
 P21=importlib.import_module("21_plot_exceedance_FAFR")

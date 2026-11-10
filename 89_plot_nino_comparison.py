@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.lines import Line2D
-from coracle_utils import FORECAST_PROVINCES
+from coracle_utils import FORECAST_PROVINCES,NINO_INITS
 from skillplots import rlab
 from impact import Impact
 apply_figstyle()
@@ -32,7 +32,7 @@ TD,TB=(8,30) if HIGH else (4,10)
 N_REAL=1000
 
 #### Forecasts (19), as 85 ####
-inits=pd.period_range("2026-05","2026-10",freq="M")
+inits=pd.PeriodIndex(NINO_INITS,freq="M")
 T=pd.concat([pd.read_csv("data/region_timeseries_pixels_" + str(i) + "_dGMT2025_coraltemp_" + SPEC + ".csv",parse_dates=["month"]).assign(init=i)
 	for i in inits])
 T=T[(T.rule==RULE)&(T.scenario=="fact")]
@@ -104,7 +104,7 @@ def panel(ax,var,thr,reg):
 	for y in obs_years:
 		x=o[o.start==y].sort_values("month")
 		ax.plot(to_axis(x.month,y),x.pct,color=OCOL[y],lw=1.5,ls=(0,(3,1.5)) if y!=2026 else (0,(1,1)),zorder=4)
-	ax.set_xlim(pd.Timestamp("2026-04-15"),pd.Timestamp("2027-04-20"))
+	ax.set_xlim(pd.Timestamp("2026-04-15"),pd.Timestamp("2027-05-20"))     #to the last month of the 2026-11 init
 	ax.set_xticks(pd.date_range("2026-05-01","2027-04-01",freq="3MS"))
 	ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b"))
 	ax.spines[["top","right"]].set_visible(False)

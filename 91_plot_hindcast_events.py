@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.lines import Line2D
-from coracle_utils import FORECAST_PROVINCES
+from coracle_utils import FORECAST_PROVINCES,NINO_INITS
 from skillplots import rlab
 apply_figstyle()
 
@@ -39,7 +39,7 @@ for y in sorted({c[0] for c in COLS}-{2026}):
 	DATA[y]=(T[T.kind=="hindcast"],T[T.kind=="observed"])
 if 2026 in {c[0] for c in COLS}:
 	F=pd.concat([pd.read_csv("data/region_timeseries_pixels_" + i + "_dGMT2025_coraltemp_" + SPEC + ".csv").assign(init=i)
-		for i in [str(p) for p in pd.period_range("2026-05","2026-10",freq="M")]])
+		for i in NINO_INITS])
 	F=F[(F.rule==RULE)&(F.scenario=="fact")].rename(columns={"median":"pct"})
 	F["month"]=pd.to_datetime(F.month)
 	Ob=pd.read_csv("data/obs_nino_region_timeseries_" + SPEC + "_" + (RULE if VAR=="Bleaching" else "k") + ("_high" if HIGH else "") + ".csv",parse_dates=["month"])

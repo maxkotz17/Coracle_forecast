@@ -1,4 +1,5 @@
 import sys
+from coracle_utils import LATEST_INIT
 import os
 import numpy as np
 import pandas as pd
@@ -18,10 +19,10 @@ apply_figstyle()
 # c probability of DHW >= 4 (fraction of members reaching it in the stats window, lead months 2-7; 19 P_DHW4_fact)
 # d probability of heat-driven bleaching >= 30% (fraction of the 1000 realisations, window as c; 19 P_Bleaching30_fact)
 #Colours as 12's maps_combined: peak DHW OrRd, peak bleaching RdPu, probabilities Blues (same scale for c and d).
-#Usage: python 92_plot_maps_simple.py [tag, default 2026-10_dGMT2025_coraltemp] [spec, default v2_mixed]
+#Usage: python 92_plot_maps_simple.py [tag, default <coracle_utils.LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed]
 #-> figs/Nino_forecast/<spec>/maps_simple_pixels_<tag>.png
 
-tag=next((a for a in sys.argv[1:] if a.startswith("20")),"2026-10_dGMT2025_coraltemp")
+tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
 FIGDIR="figs/Nino_forecast/" + SPEC + "/"
 os.makedirs(FIGDIR,exist_ok=True)

@@ -3,7 +3,7 @@ import sys
 import subprocess
 import numpy as np
 import pandas as pd
-from coracle_utils import FORECAST_PROVINCES
+from coracle_utils import FORECAST_PROVINCES,LATEST_INIT
 from skillplots import rlab
 
 #Forecast exposure table (user 2026-11-04): % of forecast reef locations where DHW >= 4 / >= 8 and heat-driven bleaching
@@ -17,9 +17,9 @@ from skillplots import rlab
 #few bleaching surveys; Red Sea & Arabia: no bleaching response; Central Pacific: no bleaching skill above the climatology;
 #rows "not forecast" with their location counts) and the 1,274 locations with CoralTemp gaps as not exposed; product
 #"<k|p50>_all" in the csv.
-#Usage: python 83_forecast_exposure_table.py [init, default 2026-10] [spec, default v2_mixed]
+#Usage: python 83_forecast_exposure_table.py [init, default coracle_utils.LATEST_INIT] [spec, default v2_mixed]
 
-INIT=sys.argv[1] if len(sys.argv)>1 else "2026-10"
+INIT=sys.argv[1] if len(sys.argv)>1 else LATEST_INIT
 SPEC=sys.argv[2] if len(sys.argv)>2 else "v2_mixed"
 tag=INIT + "_dGMT2025_coraltemp"
 M=pd.read_csv("data/pixel_metrics_" + tag + "_" + SPEC + ".csv")
