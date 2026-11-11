@@ -11,6 +11,7 @@ from coracle_utils import hindcast_only
 
 NSH=1000
 rng=np.random.default_rng(13)
+rng_non=np.random.default_rng(14)
 T=pd.read_csv("data/skill/regional_pct_timeseries.csv",parse_dates=["init","target"])
 T=T[T.threshold==4]
 T=hindcast_only(T,"target")
@@ -30,13 +31,14 @@ for (r,l),g in T.groupby(["region","lead_month"]):
 	F[yi,mi]=g.fc_median_anom.values
 	Ob[yi,mi]=g.obs_pct_anom.values
 	#Strata by target month: all, and El Nino windows only (user 2026-10-30; anomalies as for all months)
-	for stratum,M in [("all",np.ones((Ny,12),bool)),("El Nino",EN)]:
+	#non-El Nino (user 2026-11-11, Figure 1b by stratum): own generator so the earlier strata keep their permutations
+	for stratum,M,rg in [("all",np.ones((Ny,12),bool),rng),("El Nino",EN,rng),("non El Nino",~EN,rng_non)]:
 		def corr(perm):
 			f=F[perm]
 			ok=np.isfinite(f)&np.isfinite(Ob)&M
 			return np.corrcoef(f[ok],Ob[ok])[0,1]
 		v=corr(np.arange(Ny))
-		nv=np.array([corr(rng.permutation(Ny)) for b in range(NSH)])
+		nv=np.array([corr(rg.permutation(Ny)) for b in range(NSH)])
 		q=np.nanquantile(nv,0.95)     #one-sided 5% (user 2026-11-01)
 		rows.append(dict(region=r,lead_month=l,stratum=stratum,anom_corr=v,null_median=np.nanmedian(nv),null_p975=q,
 			p_value=(np.sum(nv>=v)+1)/(np.isfinite(nv).sum()+1),significant=bool(v>q),max_obs_pct=g.obs_pct.max()))

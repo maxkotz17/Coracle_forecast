@@ -3,7 +3,8 @@
 # Before: download the daily CoralTemp hotspots up to the latest day on the internet login node (bsc400019@n4login0.bsc.es,
 # into CORALTEMP_DAILY_DIR), set coracle_utils.LATEST_INIT, commit and push to hpc.
 # HPC (chained with SLURM dependencies): 04 extract the new observed days (pixels + sites) -> 05 pixels (8 parts) + sites
-# (05/06/08/09) and 22 observed monthly DHW (8 parts) -> 19 / 20 / 61 for the new init, 88 observed El Nino windows.
+# (05/06/08/09) and 22 observed monthly DHW (8 parts) -> 19 / 20 / 61 for the new init, 88 observed El Nino windows;
+# 57 for the init's year + 22 -> 98 (Figure 1a series, 94).
 # Local: copy the outputs back, per-init figures of the new init, cross-init figures (GIFs, 85, 89, 91, 95), tables.
 # Hindcast validation is not rerun: it uses target months up to HINDCAST_END only.
 # Usage (local): nohup bash submission_scripts/run_new_init.sh 2026-11 > logs_v2/init_2026-11/driver.log 2>&1 &
@@ -51,12 +52,15 @@ done
 A="$A $(sub fcs 01:00:00 8 $XS submission_scripts/run_forecast_sites.sh $INIT)"
 A="$A $(py agg 00:40:00 8 ${P:1} 19_pixels_aggregate.py $TAG $SPEC) $(py exc 00:40:00 8 ${P:1} 20_exceedance_curves.py $TAG 2 7 $SPEC)"
 A="$A $(py mm 00:40:00 2 ${P:1} 61_monthly_map_data.py $TAG) $(py nino 00:20:00 2 ${O:1} 88_obs_nino_dhw.py)"
+CC=$(py cc 00:20:00 2 - 57_dhw_cell_counts.py ${INIT:0:4})     #Figure 1a beyond the hindcast period (98)
+A="$A $CC $(py gpct 00:20:00 2 $CC$O 98_global_pct_recent.py)"
 step "submitted HPC jobs: $A"
 wait_ok "$A"
 
 # 2. Outputs back
 scp -q "nord4:$FA/{pixel_metrics_${TAG}_$SPEC.csv,region_timeseries_pixels_${TAG}_$SPEC.csv,forecast_stats_pixels_${TAG}_leads2-7_$SPEC.csv,FAFR_curves_pixels_${TAG}_leads2-7_$SPEC.csv,exceedance_curves_pixels_${TAG}_leads2-7_$SPEC.csv,obs_dhw_nino_windows.parquet}" data/ || exit 1
 scp -q "nord4:$FA/monthly_maps/monthly_dhw_$TAG.csv.gz" data/monthly_maps/ || exit 1
+scp -q "nord4:$FA/skill/global_pct_recent.csv" data/skill/ || exit 1
 
 # 3. Figures and tables
 run $PY 09_plot_timeseries.py $TAG pixels $SPEC
@@ -77,6 +81,9 @@ for r in k p50 kn; do
 	done
 done
 run $PY 95_plot_attribution_timeseries.py bleaching $SPEC rule=kn high
-for a in "bleaching rule=kn" "bleaching rule=kn high" "dhw rule=k" "dhw rule=k high"; do run $PY 97_plot_nino_forecast_main.py $a $SPEC; done
+for a in "bleaching rule=kn" "bleaching rule=kn high" "dhw rule=k" "dhw rule=k high"; do
+	for u in "" uncertainty uncertainty=raw; do run $PY 97_plot_nino_forecast_main.py $a $SPEC $u; done
+done
+run $PY 94_plot_skill_figures.py $SPEC
 step "done ($FAILED local steps failed)"
 grep -l "Traceback" $L/*.log

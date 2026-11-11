@@ -2,6 +2,7 @@ import sys
 import numpy as np
 import pandas as pd
 import matplotlib
+import matplotlib.patches
 from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -16,8 +17,12 @@ apply_figstyle()
 #series, factual; dot = initialisation month). Dashed: observed 2015/16 (green) and 2023/24 (blue), shifted onto the 2026/27
 #calendar (same months since May of the onset year; 90's observed series, May of the onset year to the end of the
 #verification window), and 2026 so far (black; 89's file). Same rule for all series (observed: lead-0 k of 41 / 79).
-#Usage: python 97_plot_nino_forecast_main.py [bleaching|dhw] [spec, default v2_mixed] [rule=kn|k|p50, default kn] [high]
-#-> figs/Nino_forecast/<spec>/nino_forecast_<bleaching|dhw>_<rule>[_high].png
+#"uncertainty" (user 2026-11-11): red band (alpha 0.1) for the latest initialisation only = 5-95% range over the realisations
+#(bleaching: 1000 member x slope x impact-parameter draws; DHW: members) of the % of locations reaching the threshold (19's rule
+#"realisations"). That series is biased low for bleaching (realisation-wise frequency bias 0.45-0.8), so by default the range is
+#re-centred on the rule's value (rule + p05 - median ... rule + p95 - median, clipped to 0-100); "uncertainty=raw" draws p05-p95 as is.
+#Usage: python 97_plot_nino_forecast_main.py [bleaching|dhw] [spec, default v2_mixed] [rule=kn|k|p50, default kn] [high] [uncertainty[=raw]]
+#-> figs/Nino_forecast/<spec>/nino_forecast_<bleaching|dhw>_<rule>[_high][_unc|_uncraw].png
 
 MODE=next((a for a in sys.argv[1:] if a in ("dhw","bleaching")),"bleaching")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
@@ -25,13 +30,24 @@ RULE=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("rule=")),"kn")
 HIGH="high" in sys.argv[1:]
 TD,TB=(8,30) if HIGH else (4,10)
 VAR,THR=("DHW",TD) if MODE=="dhw" else ("Bleaching",TB)
+UNC=next((a.split("=")[1] if "=" in a else "centred" for a in sys.argv[1:] if a.startswith("uncertainty")),None)
 
 #Forecasts of the 2026/27 El Nino
 import os
 INITS=[i for i in NINO_INITS if os.path.exists("data/region_timeseries_pixels_" + i + "_dGMT2025_coraltemp_" + SPEC + ".csv")]
 F=pd.concat([pd.read_csv("data/region_timeseries_pixels_" + i + "_dGMT2025_coraltemp_" + SPEC + ".csv").assign(init=i) for i in INITS])
-F=F[(F.rule==RULE)&(F.scenario=="fact")&(F.variable==VAR)&(F.threshold==THR)].rename(columns={"median":"pct"})
+F=F[(F.scenario=="fact")&(F.variable==VAR)&(F.threshold==THR)].rename(columns={"median":"pct"})
 F["month"]=pd.to_datetime(F.month)
+R=F[(F.rule=="realisations")&(F.init==INITS[-1])].set_index(["region","month"])
+F=F[F.rule==RULE]
+if UNC:
+	U=F[F.init==INITS[-1]].set_index(["region","month"])[["pct"]].join(R[["pct","p05","p95"]],rsuffix="_r")
+	if UNC=="raw":
+		U["lo"],U["hi"]=U.p05,U.p95
+	else:
+		U["lo"]=(U.pct+U.p05-U.pct_r).clip(0,100)
+		U["hi"]=(U.pct+U.p95-U.pct_r).clip(0,100)
+	U=U.reset_index()
 #Observed: past events shifted to 2026/27, and 2026 so far
 OBS={}
 for y in (2015,2023):
@@ -58,6 +74,9 @@ for k,(ax,reg) in enumerate(zip(axs.flat,regions)):
 		x=d[d.init==i].sort_values("month")
 		ax.plot(x.month,x.pct,color=FCOL,lw=1.0,alpha=0.8,zorder=3)
 		ax.plot(x.month.iloc[:1],x.pct.iloc[:1],"o",color=FCOL,ms=2.5,mew=0,zorder=3)
+	if UNC:
+		u=U[U.region==reg].sort_values("month")
+		ax.fill_between(u.month,u.lo,u.hi,color=FCOL,alpha=0.1,lw=0,zorder=1)
 	for y,o in OBS.items():
 		o=o[o.region==reg].sort_values("month")
 		ax.plot(o.month,o.pct,color=OCOL[y],lw=1.5 if y==2026 else 1.2,ls=(0,(3,1.5)),zorder=4 if y==2026 else 2)
@@ -74,8 +93,10 @@ for k,(ax,reg) in enumerate(zip(axs.flat,regions)):
 fig.supylabel(ylab[VAR],fontsize=7,x=0.01)
 h=[Line2D([],[],color=FCOL,lw=1.0,marker="o",ms=2.5,label="Forecasts (initialisations " + pd.Period(INITS[0]).strftime("%b") + "–"
 	+ pd.Period(INITS[-1]).strftime("%b %Y") + "; dot = initialisation month)")]
+if UNC:
+	h+=[matplotlib.patches.Patch(color=FCOL,alpha=0.1,lw=0,label="5–95% range (" + pd.Period(INITS[-1]).strftime("%b %Y") + ")")]
 h+=[Line2D([],[],color=OCOL[y],lw=1.5 if y==2026 else 1.2,ls=(0,(3,1.5)),label=OLAB[y]) for y in (2026,2015,2023)]
-fig.legend(handles=h,loc="lower center",ncol=4,frameon=False,bbox_to_anchor=(0.53,0.0),handlelength=2.4,columnspacing=1.5)
-fn="figs/Nino_forecast/" + SPEC + "/nino_forecast_" + MODE + "_" + RULE + ("_high" if HIGH else "") + ".png"
+fig.legend(handles=h,loc="lower center",ncol=3 if UNC else 4,frameon=False,bbox_to_anchor=(0.53,0.0),handlelength=2.4,columnspacing=1.5)
+fn="figs/Nino_forecast/" + SPEC + "/nino_forecast_" + MODE + "_" + RULE + ("_high" if HIGH else "") + ({"centred":"_unc","raw":"_uncraw"}[UNC] if UNC else "") + ".png"
 fig.savefig(fn,dpi=300,bbox_inches="tight")
 print("Saved",fn)

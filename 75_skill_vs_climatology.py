@@ -318,7 +318,7 @@ if __name__=="__main__":
 	#### 2: timing, region-season anomaly correlation of % bleached (threshold-free: default threshold run only) ####
 	if TSUB=="":
 		cols=["s_" + str(l) for l in L]
-		D=pd.DataFrame({"region":reg,"season":season,"site":site,"obs":P.obs_adj.values,"clim":s_clim,
+		D=pd.DataFrame({"region":reg,"season":season,"site":site,"obs":P.obs_adj.values,"clim":s_clim,"el":el.astype(float),
 			**{c:P[c].values for c in cols}})
 		while True:
 			nrs=D.groupby(["region","season"]).obs.transform("size")
@@ -334,6 +334,8 @@ if __name__=="__main__":
 		RS=SS.groupby(level=["region","season"]).mean()
 		RS["n_sites"]=SS.groupby(level=["region","season"]).size()
 		RS["n_surveys"]=SSn.groupby(level=["region","season"]).sum()
+		#El Nino province-seasons (user 2026-11-11, Figure 1d by stratum): most of the season's surveys in the El Nino windows
+		RS["el_frac"]=D.groupby(["region","season"]).el.mean().reindex(RS.index)
 		RS=RS.reset_index()
 		RS.to_csv(OUT + "timing_series.csv",index=False)
 		si=np.searchsorted(useasons,RS.season.values)
@@ -343,6 +345,10 @@ if __name__=="__main__":
 			return np.average(a*b,weights=w)/np.sqrt(np.average(a*a,weights=w)*np.average(b*b,weights=w))
 		groups={r:(RS.region==r).values for r in RS.region.unique()}
 		groups["All"]=np.ones(len(RS),bool)
+		#Strata of the pooled score (after "All" so the earlier permutations are unchanged): same anomalies (region means over all
+		#seasons removed), correlation within the El Nino / non-El Nino province-seasons, permutations within region and stratum
+		groups["El Nino"]=(RS.el_frac>=0.5).values
+		groups["non-El Nino"]=~groups["El Nino"]
 		#Null: the predicted series permuted across seasons within each region (pooled: within every region separately)
 		prm=np.random.default_rng(15)
 		perms={}
@@ -360,7 +366,7 @@ if __name__=="__main__":
 		rows=[]
 		for g,m in groups.items():
 			#Pooled: region means removed (within-region temporal correlation)
-			dm=lambda v:(v-RS.groupby("region")[v.name].transform("mean")).values if g=="All" else v.values
+			dm=lambda v:(v-RS.groupby("region")[v.name].transform("mean")).values if g in ("All","El Nino","non-El Nino") else v.values
 			o=dm(RS.obs)[m]
 			c=dm(RS.clim)[m]
 			for l in L:
