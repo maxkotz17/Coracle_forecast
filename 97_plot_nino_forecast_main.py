@@ -21,6 +21,8 @@ apply_figstyle()
 #(bleaching: 1000 member x slope x impact-parameter draws; DHW: members) of the % of locations reaching the threshold (19's rule
 #"realisations"). That series is biased low for bleaching (realisation-wise frequency bias 0.45-0.8), so by default the range is
 #re-centred on the rule's value (rule + p05 - median ... rule + p95 - median, clipped to 0-100); "uncertainty=raw" draws p05-p95 as is.
+#"uncertainty=rules" (user 2026-11-11): band between the rule's value and the conservative 50% rule (p50) instead (DHW with rule=k:
+#k vs p50 as well).
 #Usage: python 97_plot_nino_forecast_main.py [bleaching|dhw] [spec, default v2_mixed] [rule=kn|k|p50, default kn] [high] [uncertainty[=raw]]
 #-> figs/Nino_forecast/<spec>/nino_forecast_<bleaching|dhw>_<rule>[_high][_unc|_uncraw].png
 
@@ -39,11 +41,16 @@ F=pd.concat([pd.read_csv("data/region_timeseries_pixels_" + i + "_dGMT2025_coral
 F=F[(F.scenario=="fact")&(F.variable==VAR)&(F.threshold==THR)].rename(columns={"median":"pct"})
 F["month"]=pd.to_datetime(F.month)
 R=F[(F.rule=="realisations")&(F.init==INITS[-1])].set_index(["region","month"])
+R50=F[(F.rule=="p50")&(F.init==INITS[-1])].set_index(["region","month"])
 F=F[F.rule==RULE]
 if UNC:
 	U=F[F.init==INITS[-1]].set_index(["region","month"])[["pct"]].join(R[["pct","p05","p95"]],rsuffix="_r")
 	if UNC=="raw":
 		U["lo"],U["hi"]=U.p05,U.p95
+	elif UNC=="rules":
+		U=U.join(R50[["pct"]],rsuffix="_50")
+		U["lo"]=U[["pct","pct_50"]].min(axis=1)
+		U["hi"]=U[["pct","pct_50"]].max(axis=1)
 	else:
 		U["lo"]=(U.pct+U.p05-U.pct_r).clip(0,100)
 		U["hi"]=(U.pct+U.p95-U.pct_r).clip(0,100)
@@ -94,9 +101,10 @@ fig.supylabel(ylab[VAR],fontsize=7,x=0.01)
 h=[Line2D([],[],color=FCOL,lw=1.0,marker="o",ms=2.5,label="Forecasts (initialisations " + pd.Period(INITS[0]).strftime("%b") + "–"
 	+ pd.Period(INITS[-1]).strftime("%b %Y") + "; dot = initialisation month)")]
 if UNC:
-	h+=[matplotlib.patches.Patch(color=FCOL,alpha=0.1,lw=0,label="5–95% range (" + pd.Period(INITS[-1]).strftime("%b %Y") + ")")]
+	h+=[matplotlib.patches.Patch(color=FCOL,alpha=0.1,lw=0,label=("Range to the 50% rule (" if UNC=="rules" else "5–95% range (")
+		+ pd.Period(INITS[-1]).strftime("%b %Y") + ")")]
 h+=[Line2D([],[],color=OCOL[y],lw=1.5 if y==2026 else 1.2,ls=(0,(3,1.5)),label=OLAB[y]) for y in (2026,2015,2023)]
 fig.legend(handles=h,loc="lower center",ncol=3 if UNC else 4,frameon=False,bbox_to_anchor=(0.53,0.0),handlelength=2.4,columnspacing=1.5)
-fn="figs/Nino_forecast/" + SPEC + "/nino_forecast_" + MODE + "_" + RULE + ("_high" if HIGH else "") + ({"centred":"_unc","raw":"_uncraw"}[UNC] if UNC else "") + ".png"
+fn="figs/Nino_forecast/" + SPEC + "/nino_forecast_" + MODE + "_" + RULE + ("_high" if HIGH else "") + ({"centred":"_unc","raw":"_uncraw","rules":"_uncrules"}[UNC] if UNC else "") + ".png"
 fig.savefig(fn,dpi=300,bbox_inches="tight")
 print("Saved",fn)

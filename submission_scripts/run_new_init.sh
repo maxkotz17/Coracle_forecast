@@ -82,7 +82,7 @@ for r in k p50 kn; do
 done
 run $PY 95_plot_attribution_timeseries.py bleaching $SPEC rule=kn high
 for a in "bleaching rule=kn" "bleaching rule=kn high" "dhw rule=k" "dhw rule=k high"; do
-	for u in "" uncertainty uncertainty=raw; do run $PY 97_plot_nino_forecast_main.py $a $SPEC $u; done
+	for u in "" uncertainty uncertainty=raw uncertainty=rules; do run $PY 97_plot_nino_forecast_main.py $a $SPEC $u; done
 done
 run $PY 94_plot_skill_figures.py $SPEC
 step "done ($FAILED local steps failed)"
