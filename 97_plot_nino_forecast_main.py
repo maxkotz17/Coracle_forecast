@@ -23,8 +23,12 @@ apply_figstyle()
 #re-centred on the rule's value (rule + p05 - median ... rule + p95 - median, clipped to 0-100); "uncertainty=raw" draws p05-p95 as is.
 #"uncertainty=rules" (user 2026-11-11): band between the rule's value and the conservative 50% rule (p50) instead (DHW with rule=k:
 #k vs p50 as well).
-#Usage: python 97_plot_nino_forecast_main.py [bleaching|dhw] [spec, default v2_mixed] [rule=kn|k|p50, default kn] [high] [uncertainty[=raw]]
-#-> figs/Nino_forecast/<spec>/nino_forecast_<bleaching|dhw>_<rule>[_high][_unc|_uncraw].png
+#"paper" (user 2026-11-13, Figure 2 of the main text, styled after figs/bleaching_forecast_redesign.pdf): panels Global, GBR, Coral
+#Triangle, Western Indian Ocean, Tropical Atlantic, NW Pacific; all inits solid red (no dots), the 50% rule of the latest init as a
+#dashed red lower bound (no shading), grey background = window of the latest init, observed series solid (2026/27 black, 2023/24
+#slate, 2015/16 light slate), month-only x ticks, no panel letters / n / notes, legend centred below.
+#Usage: python 97_plot_nino_forecast_main.py [bleaching|dhw] [spec, default v2_mixed] [rule=kn|k|p50, default kn] [high] [uncertainty[=raw]] [paper]
+#-> figs/Nino_forecast/<spec>/nino_forecast_<bleaching|dhw>_<rule>[_high][_unc|_uncraw|_paper].png
 
 MODE=next((a for a in sys.argv[1:] if a in ("dhw","bleaching")),"bleaching")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
@@ -65,6 +69,7 @@ for y in (2015,2023):
 O=pd.read_csv("data/obs_nino_region_timeseries_" + SPEC + "_" + (RULE if VAR=="Bleaching" else "k") + ("_high" if HIGH else "") + ".csv",parse_dates=["month"])
 OBS[2026]=O[(O.start==2026)&(O.variable==VAR)&(O.threshold==THR)]
 
+PAPER="paper" in sys.argv[1:]
 FCOL="#d62728"
 OCOL={2015:"#1a9850",2023:"#2a78d6",2026:"black"}
 OLAB={2015:"Observed 2015/16",2023:"Observed 2023/24",2026:"Observed 2026/27"}
@@ -73,6 +78,50 @@ X1=max(o.month.max() for o in OBS.values())     #end of the longest observed win
 regions=["Global"]+list(FORECAST_PROVINCES)
 lab=dict(rlab,Global="Global")
 ylab={"DHW":"Locations with DHW ≥ " + str(TD) + " (%)","Bleaching":"Locations with heat-driven bleaching ≥ " + str(TB) + "% (%)"}
+
+if PAPER:
+	FCOL="#d62828"
+	OCOL={2015:"#a3b8cc",2023:"#4f6d8a",2026:"#1a1a1a"}
+	regions=["Global","GBR","Coral_Triangle","Western_Indian_Ocean","Caribbean","NW_Pacific"]
+	L=F[(F.init==INITS[-1])].month
+	W0,W1=L.min(),L.max()
+	ylab={"DHW":"Share of reef cells experiencing DHW ≥ " + str(TD) + " °C-weeks (%)",
+		"Bleaching":"Share of reef cells experiencing " + ("severe " if HIGH else "") + "bleaching ≥ " + str(TB) + "% (%)"}
+	fig,axs=plt.subplots(2,3,figsize=(WIDTH,4.3),sharex=True,sharey=True,gridspec_kw=dict(hspace=0.32,wspace=0.1,left=0.075,right=0.99,top=0.95,bottom=0.12))
+	for ax,reg in zip(axs.flat,regions):
+		ax.axvspan(W0-pd.Timedelta(days=15),W1+pd.Timedelta(days=15),color="#f0f0f0",lw=0,zorder=0)
+		for y in (2015,2023,2026):
+			o=OBS[y][OBS[y].region==reg].sort_values("month")
+			ax.plot(o.month,o.pct,color=OCOL[y],lw=1.5 if y==2026 else 1.1,solid_capstyle="round",zorder=5 if y==2026 else 2)
+		d=F[F.region==reg]
+		for i in INITS:
+			x=d[d.init==i].sort_values("month")
+			ax.plot(x.month,x.pct,color=FCOL,lw=1.1,solid_capstyle="round",zorder=4)
+		x=R50.loc[reg].sort_index()
+		ax.plot(x.index,x.pct,color=FCOL,lw=1.1,ls=(0,(3,1.5)),zorder=3)
+		ax.set_title(lab[reg],loc="left",fontsize=8,fontweight="bold",pad=4)
+		ax.set_xlim(X0-pd.Timedelta(days=12),X1+pd.Timedelta(days=12))
+		ax.set_xticks(pd.date_range(X0,X1,freq="3MS"))
+		ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b"))
+		ax.set_ylim(-2,104)
+		ax.set_yticks([0,25,50,75,100])
+		ax.tick_params(axis="y",length=0)
+		ax.tick_params(axis="x",length=2.5,color="#bbbbbb")
+		ax.spines[["top","right","left"]].set_visible(False)
+		ax.spines["bottom"].set_color("#bbbbbb")
+		ax.grid(axis="y",color="#e3e3e3",lw=0.6,zorder=1)
+	fig.supylabel(ylab[VAR],fontsize=7,x=0.012)
+	h=[Line2D([],[],color=FCOL,lw=1.1,label="Forecasts 2026/27"),
+		Line2D([],[],color=FCOL,lw=1.1,ls=(0,(3,1.5)),label="Forecast lower bound (50% rule)"),
+		Line2D([],[],color=OCOL[2026],lw=1.5,label="Observed 2026/27"),
+		Line2D([],[],color=OCOL[2023],lw=1.1,label="Observed 2023/24"),
+		Line2D([],[],color=OCOL[2015],lw=1.1,label="Observed 2015/16")]
+	fig.legend(handles=h,loc="lower center",ncol=5,frameon=False,bbox_to_anchor=(0.53,0.01),handlelength=2.2,columnspacing=1.6)
+	fn="figs/Nino_forecast/" + SPEC + "/nino_forecast_" + MODE + "_" + RULE + ("_high" if HIGH else "") + "_paper.png"
+	fig.savefig(fn,dpi=300,bbox_inches="tight")
+	fig.savefig(fn.replace(".png",".pdf"),bbox_inches="tight")
+	print("Saved",fn)
+	sys.exit()
 
 fig,axs=plt.subplots(2,3,figsize=(WIDTH,4.2),sharex=True,sharey=True,gridspec_kw=dict(hspace=0.3,wspace=0.08,left=0.075,right=0.99,top=0.97,bottom=0.17))
 for k,(ax,reg) in enumerate(zip(axs.flat,regions)):

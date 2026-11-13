@@ -23,11 +23,16 @@ apply_figstyle()
 # c of the locations with a forecast risk of at least 10% (P_f >= 0.1 over the realisations, the locations where FAFR is defined and
 #   coloured in a; user 2026-11-05: a fixed share independent of the k / p50 products), the % with FAFR at or above each threshold, bleaching
 #   >= 10% and >= 30% (21's fafr_panel; values at FAFR 0.5 and 0.8, dashed)
-#Usage: python 93_plot_attribution_overview.py [tag, default <coracle_utils.LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed]
-#-> figs/Nino_forecast/<spec>/attribution_overview_<tag>.png
+#"ts" (trial, user 2026-11-13): an extra top row of three panels, % of locations with heat-driven bleaching >= 30% (nested k rule
+#kn, as Figure 2 = 97 paper) in the Western Indian Ocean, Coral Triangle and Great Barrier Reef, forecast (red) vs counterfactual
+#forecast (blue) of the latest initialisation (19's regional time series); the other panels shift to d-f.
+#Map centred on 160E with dark grey dots at the reefs of the provinces without a forecast (mapstyle.py, user 2026-11-13).
+#Usage: python 93_plot_attribution_overview.py [tag, default <coracle_utils.LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed] [ts]
+#-> figs/Nino_forecast/<spec>/attribution_overview_<tag>[_ts].png
 
 tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
+TS="ts" in sys.argv[1:]
 sys.argv=[sys.argv[0],SPEC,"rule=k"]     #read by 21 at import (bleaching thresholds 10 / 30); its exposure columns are replaced below
 P21=importlib.import_module("21_plot_exceedance_FAFR")
 M=pd.read_csv("data/pixel_metrics_" + tag + "_" + SPEC + ".csv")
@@ -41,22 +46,42 @@ G["lon"]=np.floor(G.lon/res)*res+res/2
 G["low"]=G.P_Bleaching30_fact<0.1
 B=G.groupby(["lat","lon"]).agg(fafr=("FAFR_Bleaching30","median"),low=("low","mean")).reset_index()
 B["low"]=B.low>0.5
-proj=ccrs.EqualEarth(central_longitude=180)
-data_crs=ccrs.PlateCarree()
-fig=plt.figure(figsize=(WIDTH,5.2))
-gs=gridspec.GridSpec(2,2,figure=fig,height_ratios=[1.3,1],hspace=0.3,wspace=0.25,left=0.08,right=0.98,top=0.985,bottom=0.1)
+from mapstyle import proj,data_crs,base_map,nonforecast_dots,NOFC_COLOR
+if TS:
+	fig=plt.figure(figsize=(WIDTH,7.0))
+	gs0=gridspec.GridSpec(3,1,figure=fig,height_ratios=[0.8,1.3,1],hspace=0.3,left=0.08,right=0.98,top=0.97,bottom=0.075)
+	gst=gridspec.GridSpecFromSubplotSpec(1,3,subplot_spec=gs0[0],wspace=0.12)
+	gs=gridspec.GridSpecFromSubplotSpec(2,2,subplot_spec=gs0[1:],height_ratios=[1.3,1],hspace=0.3,wspace=0.25)
+	letters="def"
+	from skillplots import rlab
+	T=pd.read_csv("data/region_timeseries_pixels_" + tag + "_" + SPEC + ".csv",parse_dates=["month"])
+	T=T[(T.variable=="Bleaching")&(T.threshold==30)&(T.rule=="kn")]
+	for k,reg in enumerate(["Western_Indian_Ocean","Coral_Triangle","GBR"]):
+		axt=fig.add_subplot(gst[k])
+		for sc,col,lab_ in [("fact","#d62828","Forecast"),("cf","black","Counterfactual forecast")]:
+			x=T[(T.region==reg)&(T.scenario==sc)].sort_values("month")
+			axt.plot(x.month,x["median"],color=col,lw=1.4,label=lab_,solid_capstyle="round")
+		axt.set_title(rlab[reg],loc="left",fontsize=7,pad=3)
+		axt.set_ylim(-2,104)
+		axt.set_yticks([0,25,50,75,100])
+		if k:
+			axt.set_yticklabels([])
+		else:
+			axt.set_ylabel("Locations with heat-driven\nbleaching ≥ 30% (%)")
+		axt.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b"))
+		axt.set_xticks(x.month)
+		axt.grid(axis="y",color="0.92",lw=0.5)
+		axt.spines[["top","right"]].set_visible(False)
+		axt.text(-0.02,1.04,"abc"[k],transform=axt.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+		if k==1:
+			axt.legend(frameon=False,loc="upper left",fontsize=6.5)
+else:
+	fig=plt.figure(figsize=(WIDTH,5.2))
+	gs=gridspec.GridSpec(2,2,figure=fig,height_ratios=[1.3,1],hspace=0.3,wspace=0.25,left=0.08,right=0.98,top=0.985,bottom=0.1)
+	letters="abc"
 ax=fig.add_subplot(gs[0,:],projection=proj)
-ax.set_global()
-ax.spines["geo"].set_visible(False)
-ax.add_feature(cfeature.LAND,facecolor="0.88",edgecolor="none",zorder=1)
-ax.add_feature(cfeature.COASTLINE,linewidth=0.3,zorder=1)
-ax.set_ylim(proj.transform_point(0,-40,data_crs)[1],proj.transform_point(0,40,data_crs)[1])
-lat=np.linspace(-40,40,200)
-lon=np.linspace(-179.999,179.999,400)
-xs=np.concatenate([lon,np.full(lat.size,179.999),lon[::-1],np.full(lat.size,-179.999)])
-ys=np.concatenate([np.full(lon.size,-40),lat,np.full(lon.size,40),lat[::-1]])
-pts=proj.transform_points(ccrs.PlateCarree(central_longitude=180),xs,ys)
-ax.plot(pts[:,0],pts[:,1],color="k",lw=0.6,zorder=10,clip_on=False)
+base_map(ax)
+nonforecast_dots(ax,s=0.6)
 p_bounds=[0,0.2,0.4,0.6,0.8,1.0]
 cmap=mcolors.ListedColormap(plt.get_cmap("Reds")(np.linspace(0.15,1,len(p_bounds)-1)))
 norm=mcolors.BoundaryNorm(p_bounds,cmap.N)
@@ -67,9 +92,10 @@ ax.scatter(H.lon,H.lat,c=cmap(norm(H.fafr.clip(0,1).values)),s=0.6,lw=0,transfor
 cb=fig.colorbar(plt.cm.ScalarMappable(cmap=cmap,norm=norm),ax=ax,orientation="horizontal",fraction=0.06,pad=0.03,aspect=40,shrink=0.5)
 cb.set_label("Fraction of attributable forecast risk, heat-driven bleaching ≥ 30%")
 cb.set_ticks(p_bounds)
-ax.legend(handles=[Line2D([],[],marker="o",ls="",color=(0.75,0.75,0.75,1),ms=3,label="P(bleaching ≥ 30%) < 0.1")],frameon=False,
-	loc="lower left",bbox_to_anchor=(0.53,0.025),borderaxespad=0,handletextpad=0.2,fontsize=5.5)
-ax.text(0.0,1.03,"a",transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
+ax.legend(handles=[Line2D([],[],marker="o",ls="",color=(0.75,0.75,0.75,1),ms=3,label="P(bleaching ≥ 30%) < 0.1"),
+	Line2D([],[],marker="o",ls="",color=NOFC_COLOR,ms=3,label="Reefs without a forecast")],frameon=False,
+	loc="lower left",bbox_to_anchor=(0.62,0.02),borderaxespad=0,handletextpad=0.2,fontsize=5.5)
+ax.text(0.0,1.03,letters[0],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
 
 #### b, c: curves (21's panels) ####
 axb=fig.add_subplot(gs[1,0])
@@ -86,11 +112,11 @@ P21.fafr_panel(axc,Mr,"Global","Bleaching",[10,30],lw=1.5,fontsize=6.5,marks=(0.
 axc.set_xlabel("Fraction of attributable forecast risk threshold")
 axc.set_ylabel("Locations at risk exceeding level (%)")
 axc.legend(frameon=False,loc="lower left")
-for a_,l_ in [(axb,"b"),(axc,"c")]:
+for a_,l_ in [(axb,letters[1]),(axc,letters[2])]:
 	a_.set_ylim(0,100)
 	a_.grid(axis="y",color="0.92",lw=0.5)
 	a_.spines[["top","right"]].set_visible(False)
 	a_.text(-0.02,1.04,l_,transform=a_.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-fn="figs/Nino_forecast/" + SPEC + "/attribution_overview_" + tag + ".png"
+fn="figs/Nino_forecast/" + SPEC + "/attribution_overview_" + tag + ("_ts" if TS else "") + ".png"
 fig.savefig(fn,dpi=300)
 print("Saved",fn)

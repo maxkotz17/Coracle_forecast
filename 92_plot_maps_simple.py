@@ -10,6 +10,7 @@ import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
+from matplotlib.lines import Line2D
 apply_figstyle()
 
 #Simplified forecast maps (user 2026-11-05), 2 x 2, DHW left | bleaching right, all forecast locations (19's pixel_metrics)
@@ -18,6 +19,8 @@ apply_figstyle()
 # b peak heat-driven bleaching (19 peak_bleach = impact model (central parameters) of that peak DHW)
 # c probability of DHW >= 4 (fraction of members reaching it in the stats window, lead months 2-7; 19 P_DHW4_fact)
 # d probability of heat-driven bleaching >= 30% (fraction of the 1000 realisations, window as c; 19 P_Bleaching30_fact)
+#Dark grey dots: reef locations of the provinces without a forecast (Red Sea & Arabia, Central Pacific, Tropical Eastern Pacific;
+#user 2026-11-13); map centred on 160E (mapstyle.py).
 #Colours as 12's maps_combined: peak DHW OrRd, peak bleaching RdPu, probabilities Blues (same scale for c and d).
 #Usage: python 92_plot_maps_simple.py [tag, default <coracle_utils.LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed]
 #-> figs/Nino_forecast/<spec>/maps_simple_pixels_<tag>.png
@@ -32,21 +35,7 @@ P["lat"]=np.floor(P.lat/res)*res+res/2
 P["lon"]=np.floor(P.lon/res)*res+res/2
 D=P.groupby(["lat","lon"])[["peak_DHW","peak_bleach","P_DHW4_fact","P_Bleaching30_fact"]].median().reset_index()
 
-proj=ccrs.EqualEarth(central_longitude=180)
-data_crs=ccrs.PlateCarree()
-def base_map(ax):
-	"""Coracle map convention (as 12): Equal Earth centred on 180, light grey land, cropped 40S-40N with an outline."""
-	ax.set_global()
-	ax.spines["geo"].set_visible(False)
-	ax.add_feature(cfeature.LAND,facecolor="0.88",edgecolor="none",zorder=1)
-	ax.add_feature(cfeature.COASTLINE,linewidth=0.3,zorder=1)
-	ax.set_ylim(proj.transform_point(0,-40,data_crs)[1],proj.transform_point(0,40,data_crs)[1])
-	lat=np.linspace(-40,40,200)
-	lon=np.linspace(-179.999,179.999,400)
-	xs=np.concatenate([lon,np.full(lat.size,179.999),lon[::-1],np.full(lat.size,-179.999)])
-	ys=np.concatenate([np.full(lon.size,-40),lat,np.full(lon.size,40),lat[::-1]])
-	pts=proj.transform_points(ccrs.PlateCarree(central_longitude=180),xs,ys)
-	ax.plot(pts[:,0],pts[:,1],color="k",lw=0.6,zorder=10,clip_on=False)
+from mapstyle import proj,data_crs,base_map,nonforecast_dots,NOFC_COLOR
 def scatter(ax,df,col,cmap,norm):
 	df=df[np.isfinite(df[col])].sort_values(col)
 	ax.scatter(df.lon,df.lat,c=cmap(norm(df[col].values)),s=0.5,lw=0,transform=data_crs,zorder=2)
@@ -69,6 +58,7 @@ p_norm=mcolors.BoundaryNorm(p_bounds,p_cmap.N)
 fig,axs=plt.subplots(2,2,figsize=(WIDTH,3.7),subplot_kw={"projection":proj},layout="constrained")
 for i,ax in enumerate(axs.ravel()):
 	base_map(ax)
+	nonforecast_dots(ax)
 	ax.text(0.0,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
 scatter(axs[0,0],D,"peak_DHW",dhw_cmap,dhw_norm)
 colorbar_h(fig,axs[0,0],dhw_cmap,dhw_norm,"Peak DHW (°C-weeks), ensemble median",dhw_bounds)
@@ -78,6 +68,8 @@ scatter(axs[1,0],D,"P_DHW4_fact",p_cmap,p_norm)
 colorbar_h(fig,axs[1,0],p_cmap,p_norm,"Probability of DHW ≥ 4 °C-weeks",p_bounds)
 scatter(axs[1,1],D,"P_Bleaching30_fact",p_cmap,p_norm)
 colorbar_h(fig,axs[1,1],p_cmap,p_norm,"Probability of heat-driven bleaching ≥ 30%",p_bounds)
+fig.legend(handles=[Line2D([],[],marker="o",ls="",color=NOFC_COLOR,ms=2.5,label="Reefs without a forecast")],frameon=False,
+	loc="lower center",bbox_to_anchor=(0.5,-0.075),handletextpad=0.2)
 fn=FIGDIR + "maps_simple_pixels_" + tag + ".png"
-fig.savefig(fn,dpi=300)
+fig.savefig(fn,dpi=300,bbox_inches="tight")
 print("Saved",fn)
