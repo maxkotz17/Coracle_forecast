@@ -25,7 +25,9 @@ apply_figstyle()
 #   >= 10% and >= 30% (21's fafr_panel; values at FAFR 0.5 and 0.8, dashed)
 #"ts" (trial, user 2026-11-13): an extra top row of three panels, % of locations with heat-driven bleaching >= 30% (nested k rule
 #kn, as Figure 2 = 97 paper) in the Western Indian Ocean, Coral Triangle and Great Barrier Reef, forecast (red) vs counterfactual
-#forecast (blue) of the latest initialisation (19's regional time series); the other panels shift to d-f.
+#forecast (black) of the latest initialisation (19's regional time series): solid = nested k rule, dashed = 50% rule, shading = 5-95%
+#over the realisations of the % of locations reaching 30% (19 rule "realisations", as the bands of e; user 2026-11-13); the other
+#panels shift to d-f.
 #Map centred on 160E with dark grey dots at the reefs of the provinces without a forecast (mapstyle.py, user 2026-11-13).
 #Usage: python 93_plot_attribution_overview.py [tag, default <coracle_utils.LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed] [ts]
 #-> figs/Nino_forecast/<spec>/attribution_overview_<tag>[_ts].png
@@ -55,12 +57,15 @@ if TS:
 	letters="def"
 	from skillplots import rlab
 	T=pd.read_csv("data/region_timeseries_pixels_" + tag + "_" + SPEC + ".csv",parse_dates=["month"])
-	T=T[(T.variable=="Bleaching")&(T.threshold==30)&(T.rule=="kn")]
+	T=T[(T.variable=="Bleaching")&(T.threshold==30)]
 	for k,reg in enumerate(["Western_Indian_Ocean","Coral_Triangle","GBR"]):
 		axt=fig.add_subplot(gst[k])
-		for sc,col,lab_ in [("fact","#d62828","Forecast"),("cf","black","Counterfactual forecast")]:
-			x=T[(T.region==reg)&(T.scenario==sc)].sort_values("month")
-			axt.plot(x.month,x["median"],color=col,lw=1.4,label=lab_,solid_capstyle="round")
+		for sc,col,al in [("cf","black",0.2),("fact","#d62828",0.18)]:
+			d=T[(T.region==reg)&(T.scenario==sc)]
+			x,r,p50=[d[d.rule==ru].sort_values("month") for ru in ("kn","realisations","p50")]
+			axt.fill_between(r.month,r.p05,r.p95,color=col,alpha=al,lw=0)
+			axt.plot(p50.month,p50["median"],color=col,lw=1.1,ls=(0,(3,1.5)))
+			axt.plot(x.month,x["median"],color=col,lw=1.4,solid_capstyle="round")
 		axt.set_title(rlab[reg],loc="left",fontsize=7,pad=3)
 		axt.set_ylim(-2,104)
 		axt.set_yticks([0,25,50,75,100])
@@ -73,8 +78,11 @@ if TS:
 		axt.grid(axis="y",color="0.92",lw=0.5)
 		axt.spines[["top","right"]].set_visible(False)
 		axt.text(-0.02,1.04,"abc"[k],transform=axt.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-		if k==1:
-			axt.legend(frameon=False,loc="upper left",fontsize=6.5)
+		if k==0:
+			from matplotlib.patches import Patch
+			axt.legend(handles=[Line2D([],[],color="#d62828",lw=1.4,label="Forecast"),Line2D([],[],color="black",lw=1.4,label="Counterfactual forecast"),
+				Line2D([],[],color="0.4",lw=1.4,label="Tuned k rule"),Line2D([],[],color="0.4",lw=1.1,ls=(0,(3,1.5)),label="50% rule"),
+				Patch(color="0.4",alpha=0.25,lw=0,label="5–95% over realisations")],frameon=True,facecolor="white",edgecolor="none",framealpha=0.85,loc="upper left",fontsize=6,handlelength=1.8,borderpad=0.3)
 else:
 	fig=plt.figure(figsize=(WIDTH,5.2))
 	gs=gridspec.GridSpec(2,2,figure=fig,height_ratios=[1.3,1],hspace=0.3,wspace=0.25,left=0.08,right=0.98,top=0.985,bottom=0.1)

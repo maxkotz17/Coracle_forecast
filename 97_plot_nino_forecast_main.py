@@ -24,7 +24,8 @@ apply_figstyle()
 #"uncertainty=rules" (user 2026-11-11): band between the rule's value and the conservative 50% rule (p50) instead (DHW with rule=k:
 #k vs p50 as well).
 #"paper" (user 2026-11-13, Figure 2 of the main text, styled after figs/bleaching_forecast_redesign.pdf): panels Global, GBR, Coral
-#Triangle, Western Indian Ocean, Tropical Atlantic, NW Pacific; all inits solid red (no dots), the 50% rule of the latest init as a
+#Triangle, Western Indian Ocean, Tropical Atlantic, NW Pacific (since 2026-11-13: Global, Tropical Atlantic, NW Pacific | Western Indian
+#Ocean, Coral Triangle, GBR, as Figure 1; black x / y axes, dashed grey gridlines); all inits solid red (no dots), the 50% rule of the latest init as a
 #dashed red lower bound (no shading), grey background = window of the latest init, observed series solid (2026/27 black, 2023/24
 #slate, 2015/16 light slate), month-only x ticks, no panel letters / n / notes, legend centred below.
 #Usage: python 97_plot_nino_forecast_main.py [bleaching|dhw] [spec, default v2_mixed] [rule=kn|k|p50, default kn] [high] [uncertainty[=raw]] [paper]
@@ -82,7 +83,7 @@ ylab={"DHW":"Locations with DHW ≥ " + str(TD) + " (%)","Bleaching":"Locations 
 if PAPER:
 	FCOL="#d62828"
 	OCOL={2015:"#a3b8cc",2023:"#4f6d8a",2026:"#1a1a1a"}
-	regions=["Global","GBR","Coral_Triangle","Western_Indian_Ocean","Caribbean","NW_Pacific"]
+	regions=["Global","Caribbean","NW_Pacific","Western_Indian_Ocean","Coral_Triangle","GBR"]
 	L=F[(F.init==INITS[-1])].month
 	W0,W1=L.min(),L.max()
 	ylab={"DHW":"Share of reef cells experiencing DHW ≥ " + str(TD) + " °C-weeks (%)",
@@ -105,11 +106,11 @@ if PAPER:
 		ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b"))
 		ax.set_ylim(-2,104)
 		ax.set_yticks([0,25,50,75,100])
-		ax.tick_params(axis="y",length=0)
-		ax.tick_params(axis="x",length=2.5,color="#bbbbbb")
-		ax.spines[["top","right","left"]].set_visible(False)
-		ax.spines["bottom"].set_color("#bbbbbb")
-		ax.grid(axis="y",color="#e3e3e3",lw=0.6,zorder=1)
+		ax.tick_params(length=2.5,width=0.6,color="black")
+		ax.spines[["top","right"]].set_visible(False)
+		ax.spines[["left","bottom"]].set_color("black")
+		ax.spines[["left","bottom"]].set_linewidth(0.6)
+		ax.grid(axis="y",color="0.75",lw=0.5,ls=(0,(3,3)),zorder=1)
 	fig.supylabel(ylab[VAR],fontsize=7,x=0.012)
 	h=[Line2D([],[],color=FCOL,lw=1.1,label="Forecasts 2026/27"),
 		Line2D([],[],color=FCOL,lw=1.1,ls=(0,(3,1.5)),label="Forecast lower bound (50% rule)"),
