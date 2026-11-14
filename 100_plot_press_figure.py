@@ -28,7 +28,9 @@ from skillplots import rlab
 tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
 FOCUS=["Western_Indian_Ocean","Coral_Triangle","GBR"]
-ANCHOR={"Western_Indian_Ocean":(47,-16),"Coral_Triangle":(122,2),"GBR":(149,-19)}
+#Outline boxes (lon0, lon1, lat0, lat1) around the core of each province (provinces extend further: WIO to the Indian shelf and Bay
+#of Bengal, Coral Triangle to NW Australia), leader lines to the middle of the lower edge
+BOX={"Western_Indian_Ocean":(30,76,-28,12),"Coral_Triangle":(93,163,-10,19.5),"GBR":(141,156,-27.5,-10)}
 EXTENT=[-20,165,-36,26]
 FCOL="#d62828"
 CCOL="#2a78d6"
@@ -65,24 +67,35 @@ S0=T[T.lead_month==2].month.min()      #stats window of the map probabilities: l
 fig=plt.figure(figsize=(WIDTH,5.0))
 proj=ccrs.EqualEarth(central_longitude=72)
 axm=fig.add_axes([0.02,0.43,0.96,0.55],projection=proj)
-axm.set_extent(EXTENT,crs=ccrs.PlateCarree())
-axm.add_feature(cfeature.LAND,facecolor="0.9",edgecolor="none",zorder=1)
-axm.add_feature(cfeature.COASTLINE,linewidth=0.3,color="0.5",zorder=1)
-axm.spines["geo"].set_edgecolor("0.6")
-axm.spines["geo"].set_linewidth(0.5)
+#Equal Earth as the other maps, clipped to EXTENT along a meridian / parallel outline (curved sides; user 2026-11-14)
+import matplotlib.path as mpath
+def lonlat_path(lo0,lo1,la0,la1,n=100):
+	lo=np.linspace(lo0,lo1,n)
+	la=np.linspace(la0,la1,n)
+	return np.concatenate([np.c_[lo,np.full(n,la0)],np.c_[np.full(n,lo1),la],np.c_[lo[::-1],np.full(n,la1)],np.c_[np.full(n,lo0),la[::-1]]])
+xy=proj.transform_points(ccrs.PlateCarree(),*lonlat_path(*EXTENT).T)[:,:2]
+axm.set_xlim(xy[:,0].min(),xy[:,0].max())
+axm.set_ylim(xy[:,1].min(),xy[:,1].max())
+axm.set_boundary(mpath.Path(xy),transform=axm.transData)
+#Background as Coracle's maps (../Coracle/10_plot_Fig2.py): stock image ocean, dark grey land
+axm.stock_img()
+axm.add_feature(cfeature.LAND,facecolor="darkgray",zorder=10)
+axm.add_feature(cfeature.COASTLINE,linewidth=0.4,zorder=11)
+axm.spines["geo"].set_edgecolor("0.2")
+axm.spines["geo"].set_linewidth(0.6)
 bounds=[0,0.2,0.4,0.6,0.8,1.0]
 cmap=mcolors.ListedColormap(plt.get_cmap("OrRd")(np.linspace(0.2,1,len(bounds)-1)))
 norm=mcolors.BoundaryNorm(bounds,cmap.N)
-axm.scatter(L.lon,L.lat,color="0.55",s=1.2,lw=0,transform=ccrs.PlateCarree(),zorder=2)
-axm.scatter(M.lon,M.lat,c=cmap(norm(M.P_Bleaching30_fact.values)),s=1.6,lw=0,transform=ccrs.PlateCarree(),zorder=3)
-cax=fig.add_axes([0.105,0.47,0.15,0.014])
+axm.scatter(L.lon,L.lat,color="0.3",s=1.2,lw=0,transform=ccrs.PlateCarree(),zorder=20)
+axm.scatter(M.lon,M.lat,c=cmap(norm(M.P_Bleaching30_fact.values)),s=1.6,lw=0,transform=ccrs.PlateCarree(),zorder=21)
+cax=fig.add_axes([0.11,0.47,0.13,0.014])
 cb=fig.colorbar(plt.cm.ScalarMappable(cmap=cmap,norm=norm),cax=cax,orientation="horizontal")
 cb.set_ticks(bounds)
 cb.set_ticklabels(["0","20","40","60","80","100"])
 cb.outline.set_linewidth(0.4)
 cax.tick_params(length=2,width=0.4,labelsize=6.5)
 cax.set_title("Chance (%) of mass bleaching\n(≥ 30% of corals),\n" + S0.strftime("%b %Y") + "–" + W1.strftime("%b %Y"),fontsize=7,loc="left",pad=3)
-fig.legend(handles=[Line2D([],[],marker="o",ls="",color="0.55",ms=3,label="Other reefs")],frameon=False,loc="lower left",
+fig.legend(handles=[Line2D([],[],marker="o",ls="",color="0.3",ms=3,label="Other reefs")],frameon=False,loc="lower left",
 	bbox_to_anchor=(0.095,0.555),handletextpad=0.1,fontsize=6.5)
 
 #Pop-out panels
@@ -92,10 +105,13 @@ for k,reg in enumerate(FOCUS):
 	ax.axvspan(W0-pd.Timedelta(days=15),W1+pd.Timedelta(days=15),color="#f0f0f0",lw=0,zorder=0)
 	for sc,col in [("cf",CCOL),("fact",FCOL)]:
 		d=T[(T.region==reg)&(T.scenario==sc)]
+		o=O[(O.region==reg)&(O.scenario==sc)].sort_values("month")
 		for rule,ls,lw in [("p50",(0,(3,1.5)),1.1),("kn","-",1.5)]:
 			x=d[d.rule==rule].sort_values("month")
-			ax.plot(x.month,x["median"],color=col,lw=lw,ls=ls,solid_capstyle="round",zorder=4 if sc=="fact" else 3)
-		o=O[(O.region==reg)&(O.scenario==sc)].sort_values("month")
+			#bridge from the last observed month to the first forecast month, in the forecast's colour (no gap: Oct observed, Nov forecast)
+			xm=pd.concat([o.month.iloc[-1:],x.month])
+			xv=np.r_[o.pct.iloc[-1:].values,x["median"].values]
+			ax.plot(xm,xv,color=col,lw=lw,ls=ls,solid_capstyle="round",zorder=4 if sc=="fact" else 3)
 		ax.plot(o.month,o.pct,color=OCOL if sc=="fact" else CCOL,lw=1.5,solid_capstyle="round",zorder=5)
 	f=T[(T.region==reg)&(T.scenario=="fact")&(T.rule=="kn")]["median"].max()
 	c=T[(T.region==reg)&(T.scenario=="cf")&(T.rule=="kn")]["median"].max()
@@ -115,10 +131,12 @@ for k,reg in enumerate(FOCUS):
 	ax.spines[["left","bottom"]].set_linewidth(0.6)
 	ax.grid(axis="y",color="0.75",lw=0.5,ls=(0,(3,3)),zorder=1)
 	#leader line from the panel to its province on the map
-	xy=proj.transform_point(*ANCHOR[reg],ccrs.PlateCarree())
-	con=ConnectionPatch(xyA=(0.5,1.3),coordsA=ax.transAxes,xyB=xy,coordsB=axm.transData,color="0.35",lw=0.6,zorder=10)
+	b=BOX[reg]
+	bx=proj.transform_points(ccrs.PlateCarree(),*lonlat_path(*b).T)[:,:2]
+	axm.plot(bx[:,0],bx[:,1],color="black",lw=0.8,zorder=30)
+	xy=proj.transform_point((b[0]+b[1])/2,b[2],ccrs.PlateCarree())
+	con=ConnectionPatch(xyA=(0.5,1.3),coordsA=ax.transAxes,xyB=xy,coordsB=axm.transData,color="black",lw=0.6,zorder=10)
 	fig.add_artist(con)
-	axm.plot(*xy,"o",ms=3,mfc="none",mec="0.2",mew=0.7,zorder=6)
 h=[Line2D([],[],color=OCOL,lw=1.5,label="Observed"),
 	Line2D([],[],color=FCOL,lw=1.5,label="Forecast"),
 	Line2D([],[],color=FCOL,lw=1.1,ls=(0,(3,1.5)),label="Forecast, lower bound"),
