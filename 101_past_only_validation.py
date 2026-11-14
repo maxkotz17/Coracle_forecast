@@ -36,7 +36,10 @@ EXPS=[("2015/16",2015,[2015,2016],PROV),("2023/24",2023,[2023,2024],["Caribbean"
 	#2023 and 2024 scored separately (user 2026-11-14; same pre-2023 fit and k): pooled, the long-lead scores mix in the between-season
 	#ranking (forecasts for the 2023 surveys fall to the level of the far milder 2024 at leads >= 4)
 	("2023",2023,[2023],["Caribbean"]),("2024",2023,[2024],["Caribbean"])]
-FIGEXPS=["2015/16","2023","2024"]
+#Figure and table: 2015/16 only (user 2026-11-14: all provinces, most data; the 2023 / 2024 Caribbean surveys are saturated and 2024 likely
+#holds post-mortality surveys after the 2023 event that the half-of-6-month post-peak rule cannot catch (peaks ~8+ months apart));
+#2023/24, 2023 and 2024 stay in scores.csv
+FIGEXPS=["2015/16"]
 kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
 
 #### Surveys (as 47) ####
@@ -247,7 +250,7 @@ for i,(e,t) in enumerate(panels):
 	axs[i,0].text(-0.55,1.04,"abcdef"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h=[Line2D([],[],color=c,lw=0.9,marker="o",ms=2.5) for _,_,c,_ in VAR]+[Line2D([],[],color="0.3",ls="--",lw=0.6)]
 fig.legend(h,[l for _,_,_,l in VAR]+["Climatology of each model (same rule)"],loc="upper center",ncol=2,frameon=False,fontsize=6.5)
-fig.tight_layout(rect=(0,0,1,0.93),h_pad=0.5,w_pad=0.3)
+fig.tight_layout(rect=(0,0,1,1-0.32/fig.get_figheight()),h_pad=0.5,w_pad=0.3)
 fn="figs/hindcast_validation/v2_mixed/past_only_skill.png"
 fig.savefig(fn,dpi=300)
 print("Saved",fn)
@@ -264,10 +267,9 @@ for e,t in panels:
 			body.append(" & ".join([first,lab.split(" (")[0].replace("v2_mixed","v2\\_mixed") if mm=="roc" else "",ml]+[f(d.get(str(l))) for l in [0,1,4,7]]+[f(cv)]) + " \\\\")
 	body.append("\\hline")
 caption=("``No future data'' bleaching validation (exploratory): linear coral reef province impact models fitted only on surveys before the event "
-	"(before 2015 for the 2015/16 event, before 2023 for 2023 and 2024, scored separately) with the yes/no k tuned on the same pre-event surveys, against the "
-	"leave-one-year-out linear and v2\\_mixed models, on the event surveys (2015--2016: all five forecast provinces; 2023 and 2024: Tropical "
-	"Atlantic). Tuned rule (k at 10\\%, nested k at 30\\%); lead 0 = observed DHW; last column: the model's climatology (past-only: "
-	"observed DHW of the pre-event years only). Target: observed heat-driven bleaching. No significance tests (one event each).")
+	"(before 2015) with the yes/no k tuned on the same pre-event surveys, against the "
+	"leave-one-year-out linear and v2\\_mixed models, on the surveys of the 2015/16 event (2015--2016, all five forecast provinces). Tuned rule (k at 10\\%, nested k at 30\\%); lead 0 = observed DHW; last column: the model's climatology (past-only: "
+	"observed DHW of the pre-event years only). Target: observed heat-driven bleaching. No significance tests (one event).")
 tex=(r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{caption}
