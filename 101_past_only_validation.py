@@ -32,7 +32,11 @@ nmem=25
 L=[0]+list(leads)
 THRS=[10,30]
 PROV=["Caribbean","GBR","NW_Pacific","Coral_Triangle","Western_Indian_Ocean"]
-EXPS=[("2015/16",2015,[2015,2016],PROV),("2023/24",2023,[2023,2024],["Caribbean"])]
+EXPS=[("2015/16",2015,[2015,2016],PROV),("2023/24",2023,[2023,2024],["Caribbean"]),
+	#2023 and 2024 scored separately (user 2026-11-14; same pre-2023 fit and k): pooled, the long-lead scores mix in the between-season
+	#ranking (forecasts for the 2023 surveys fall to the level of the far milder 2024 at leads >= 4)
+	("2023",2023,[2023],["Caribbean"]),("2024",2023,[2024],["Caribbean"])]
+FIGEXPS=["2015/16","2023","2024"]
 kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
 
 #### Surveys (as 47) ####
@@ -204,9 +208,9 @@ ylims={"roc":(0.3,1),"sedi":(-0.6,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"
 VAR=[("Past-only linear","Past-only clim","#d62828","Past-only linear (fitted and tuned before the event)"),
 	("LOYO linear","LOYO linear clim","#eb9534","Leave-one-year-out linear"),
 	("LOYO mixed (main)","LOYO mixed clim","0.15","Leave-one-year-out v2_mixed (main)")]
-panels=[(e,t) for e,_,_,_ in EXPS for t in THRS]
-plab={("2015/16",10):"2015/16, all provinces\nbleaching ≥ 10%",("2015/16",30):"2015/16, all provinces\nbleaching ≥ 30%",
-	("2023/24",10):"2023/24, Tropical Atlantic\nbleaching ≥ 10%",("2023/24",30):"2023/24, Tropical Atlantic\nbleaching ≥ 30%"}
+#2024 >= 30%: only 2 events (not shown; in the csv)
+panels=[(e,t) for e in FIGEXPS for t in THRS if (e,t)!=("2024",30)]
+plab={(e,t):e + (", all provinces" if e=="2015/16" else ", Tropical Atlantic") + "\nbleaching ≥ " + str(t) + "%" for e,_,_,_ in EXPS for t in THRS}
 A=R[(R.stratum=="All")&(R.rule=="k")].copy()
 A["lead"]=A.lead.astype(str)
 X=np.arange(0,8)
@@ -224,7 +228,11 @@ for i,(e,t) in enumerate(panels):
 			if len(cv):
 				ax.axhline(cv.iloc[0],color=c,ls="--",lw=0.6,zorder=0)
 		ax.axhline({"sedi":0,"freq_bias":1,"roc":0.5}.get(mm,np.nan),color="0.6",lw=0.5)
-		ax.set_ylim(*ylims[mm])
+		yl=ylims[mm]
+		if mm=="freq_bias":
+			top=A[(A.experiment==e)&(A.threshold==t)&A.variant.isin([v for v,_,_,_ in VAR])].freq_bias.max()
+			yl=(0,max(2.5,np.ceil(top)+0.5))
+		ax.set_ylim(*yl)
 		ax.set_xticks(X)
 		ax.set_xticklabels(["Obs." if x==0 else str(x) for x in X],fontsize=5.5)
 		ax.tick_params(labelsize=6)
@@ -236,7 +244,7 @@ for i,(e,t) in enumerate(panels):
 			ax.set_xlabel("Forecast lead month",fontsize=6.5)
 	nn=A[(A.experiment==e)&(A.threshold==t)].iloc[0]
 	axs[i,0].set_ylabel(plab[(e,t)] + "\nn = " + format(int(nn.n),",") + " (" + format(int(nn.n_events),",") + " events)",fontsize=5.8)
-	axs[i,0].text(-0.55,1.04,"abcd"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
+	axs[i,0].text(-0.55,1.04,"abcdef"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h=[Line2D([],[],color=c,lw=0.9,marker="o",ms=2.5) for _,_,c,_ in VAR]+[Line2D([],[],color="0.3",ls="--",lw=0.6)]
 fig.legend(h,[l for _,_,_,l in VAR]+["Climatology of each model (same rule)"],loc="upper center",ncol=2,frameon=False,fontsize=6.5)
 fig.tight_layout(rect=(0,0,1,0.93),h_pad=0.5,w_pad=0.3)
@@ -256,8 +264,8 @@ for e,t in panels:
 			body.append(" & ".join([first,lab.split(" (")[0].replace("v2_mixed","v2\\_mixed") if mm=="roc" else "",ml]+[f(d.get(str(l))) for l in [0,1,4,7]]+[f(cv)]) + " \\\\")
 	body.append("\\hline")
 caption=("``No future data'' bleaching validation (exploratory): linear coral reef province impact models fitted only on surveys before the event "
-	"(before 2015 for the 2015/16 event, before 2023 for 2023/24) with the yes/no k tuned on the same pre-event surveys, against the "
-	"leave-one-year-out linear and v2\\_mixed models, on the event surveys (2015--2016: all five forecast provinces; 2023--2024: Tropical "
+	"(before 2015 for the 2015/16 event, before 2023 for 2023 and 2024, scored separately) with the yes/no k tuned on the same pre-event surveys, against the "
+	"leave-one-year-out linear and v2\\_mixed models, on the event surveys (2015--2016: all five forecast provinces; 2023 and 2024: Tropical "
 	"Atlantic). Tuned rule (k at 10\\%, nested k at 30\\%); lead 0 = observed DHW; last column: the model's climatology (past-only: "
 	"observed DHW of the pre-event years only). Target: observed heat-driven bleaching. No significance tests (one event each).")
 tex=(r"""\documentclass[border=12pt]{standalone}
