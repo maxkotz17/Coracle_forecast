@@ -88,7 +88,7 @@ cmap=mcolors.ListedColormap(plt.get_cmap("OrRd")(np.linspace(0.2,1,len(bounds)-1
 norm=mcolors.BoundaryNorm(bounds,cmap.N)
 axm.scatter(L.lon,L.lat,color="0.3",s=1.2,lw=0,transform=ccrs.PlateCarree(),zorder=20)
 axm.scatter(M.lon,M.lat,c=cmap(norm(M.P_Bleaching30_fact.values)),s=1.6,lw=0,transform=ccrs.PlateCarree(),zorder=21)
-cax=fig.add_axes([0.12,0.86,0.13,0.014])
+cax=fig.add_axes([0.112,0.885,0.13,0.014])
 cb=fig.colorbar(plt.cm.ScalarMappable(cmap=cmap,norm=norm),cax=cax,orientation="horizontal")
 cb.set_ticks(bounds)
 cb.set_ticklabels(["0","20","40","60","80","100"])
@@ -96,7 +96,7 @@ cb.outline.set_linewidth(0.4)
 cax.tick_params(length=2,width=0.4,labelsize=6.5)
 cax.set_title("Chance (%) of mass bleaching\n(≥ 30% of corals),\n" + S0.strftime("%b %Y") + "–" + W1.strftime("%b %Y"),fontsize=7,loc="left",pad=3)
 fig.legend(handles=[Line2D([],[],marker="o",ls="",color="0.3",ms=3,label="Other reefs")],frameon=False,loc="lower left",
-	bbox_to_anchor=(0.105,0.792),handletextpad=0.1,fontsize=6.5)
+	bbox_to_anchor=(0.097,0.817),handletextpad=0.1,fontsize=6.5)
 
 #Pop-out panels
 pw,ph,py=0.26,0.24,0.1
