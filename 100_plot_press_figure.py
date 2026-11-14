@@ -28,9 +28,10 @@ from skillplots import rlab
 tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
 FOCUS=["Western_Indian_Ocean","Coral_Triangle","GBR"]
-#Outline boxes (lon0, lon1, lat0, lat1) around the core of each province (provinces extend further: WIO to the Indian shelf and Bay
-#of Bengal, Coral Triangle to NW Australia), leader lines to the middle of the lower edge
-BOX={"Western_Indian_Ocean":(30,76,-28,12),"Coral_Triangle":(93,163,-10,19.5),"GBR":(141,156,-27.5,-10)}
+#Province outlines (user 2026-11-14, instead of boxes): smoothed envelope of all reef locations of each province (buffer BUF deg,
+#closing with CLOSE deg, simplified), so they follow the provinces exactly (WIO incl. South India / Sri Lanka and the Bay of Bengal,
+#Coral Triangle incl. north and west Australia); leader lines to the outline point nearest to each panel
+BUF,CLOSE=2,6
 EXTENT=[-20,165,-36,26]
 FCOL="#d62828"
 CCOL="#2a78d6"
@@ -98,6 +99,23 @@ cax.set_title("Chance (%) of mass bleaching\n(≥ 30% of corals),\n" + S0.strfti
 fig.legend(handles=[Line2D([],[],marker="o",ls="",color="0.3",ms=3,label="Other reefs")],frameon=False,loc="lower left",
 	bbox_to_anchor=(0.097,0.817),handletextpad=0.1,fontsize=6.5)
 
+#Province outlines
+import shapely
+from shapely.geometry import MultiPoint
+LA=pd.read_csv("data/location_regions.csv")
+def envelope(reg):
+	x=LA[LA.region==reg]
+	p=np.unique(np.round(np.c_[x.lon,x.lat]*2)/2,axis=0)       #0.5 deg grid first (fast)
+	g=shapely.union_all(shapely.buffer(shapely.points(p),BUF,quad_segs=4)).buffer(CLOSE).buffer(-CLOSE).simplify(0.2)
+	return g.intersection(shapely.box(EXTENT[0],EXTENT[2],EXTENT[1],EXTENT[3]))
+ENV={reg:envelope(reg) for reg in FOCUS}
+#Coral Triangle minus its neighbours, so outlines meet instead of crossing (Torres Strait, Andaman Sea / Bay of Bengal)
+ENV["Coral_Triangle"]=ENV["Coral_Triangle"].difference(shapely.union_all([ENV["GBR"],ENV["Western_Indian_Ocean"]]))
+def outline(reg,min_area=2):
+	g=ENV[reg]
+	g=g.intersection(shapely.box(EXTENT[0],EXTENT[2],EXTENT[1],EXTENT[3]))
+	return [p for p in getattr(g,"geoms",[g]) if p.area>=min_area]
+
 #Pop-out panels
 pw,ph,py=0.26,0.24,0.1
 for k,reg in enumerate(FOCUS):
@@ -131,10 +149,16 @@ for k,reg in enumerate(FOCUS):
 	ax.spines[["left","bottom"]].set_linewidth(0.6)
 	ax.grid(axis="y",color="0.75",lw=0.5,ls=(0,(3,3)),zorder=1)
 	#leader line from the panel to its province on the map
-	b=BOX[reg]
-	bx=proj.transform_points(ccrs.PlateCarree(),*lonlat_path(*b).T)[:,:2]
-	axm.plot(bx[:,0],bx[:,1],color="black",lw=0.8,zorder=30)
-	xy=proj.transform_point((b[0]+b[1])/2,b[2],ccrs.PlateCarree())
+	pts=[]
+	for poly in outline(reg):
+		lo,la=np.asarray(poly.exterior.coords).T
+		bx=proj.transform_points(ccrs.PlateCarree(),lo,la)[:,:2]
+		axm.plot(bx[:,0],bx[:,1],color="black",lw=0.8,zorder=30)
+		pts.append(bx)
+	pts=np.concatenate(pts)
+	top=ax.transAxes.transform((0.5,1.3))
+	i=np.argmin(((axm.transData.transform(pts)-top)**2).sum(1))
+	xy=pts[i]
 	con=ConnectionPatch(xyA=(0.5,1.3),coordsA=ax.transAxes,xyB=xy,coordsB=axm.transData,color="black",lw=0.6,zorder=10)
 	fig.add_artist(con)
 h=[Line2D([],[],color=OCOL,lw=1.5,label="Observed"),
