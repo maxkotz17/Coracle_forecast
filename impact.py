@@ -50,7 +50,7 @@ def logistic(D,A,x0,s):
 
 class Impact:
 	def __init__(self,spec,root="model_outputs/"):
-		assert spec in SPECS,spec
+		assert spec in SPECS or spec.startswith("past_"),spec      #past_<cutoff>: past-only linear fits of 101
 		self.spec=spec
 		if spec=="coracle_v1":
 			c=pd.read_csv(root + "global_linear_lat_coefs.csv",index_col=0).x
