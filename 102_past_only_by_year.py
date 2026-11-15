@@ -18,8 +18,11 @@ apply_figstyle()
 #provinces, bleaching >= 30% with the nested k rule (forecast product). Reference: the leave-one-year-out v2_mixed validation (47 / 41
 #t30, LOYO k) and its LOYO climatology on the same surveys. Realisations as 47 / 101. Years with fewer than MIN_EV observed events
 #(heat-driven bleaching >= 30%, target of the main validation) are flagged "insufficient data" and not scored. No significance tests.
-#Outputs: model_outputs/past_only/scores_by_year.csv, figs/hindcast_validation/v2_mixed/past_only_skill_by_year.png,
-#tables/past_only_skill_by_year.{tex,pdf,jpg}
+#Mode "after" (user 2026-11-15): test on ALL surveys from year Y onwards (Y-2024; expanding test windows, so the rows overlap and are
+#not independent), same training / tuning on years < Y; rows Y = 2010, 2012, ..., 2022 (outputs with suffix _after).
+#Usage: python 102_past_only_by_year.py [after]
+#Outputs: model_outputs/past_only/scores_by_year[_after].csv, figs/hindcast_validation/v2_mixed/past_only_skill_by_year[_after].png,
+#tables/past_only_skill_by_year[_after].{tex,pdf,jpg}
 
 OUT="model_outputs/past_only/"
 os.makedirs(OUT,exist_ok=True)
@@ -29,7 +32,10 @@ L=[0]+list(leads)
 THRS=[10,30]
 T=30
 MIN_EV=30
-YEARS=list(range(2010,2024))
+import sys
+AFTER="after" in sys.argv[1:]
+SUF="_after" if AFTER else ""
+YEARS=list(range(2010,2024,2)) if AFTER else list(range(2010,2024))
 PROV=["Caribbean","GBR","NW_Pacific","Coral_Triangle","Western_Indian_Ocean"]
 kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
 
@@ -141,7 +147,7 @@ TRAIN={c:dict(train_n=int((BP.Date_Year<c).sum()),train_dhw4=int(((BP.Date_Year<
 rows=[]
 slopes=[]
 for cut in YEARS:
-	test=yr==cut
+	test=(yr>=cut) if AFTER else (yr==cut)
 	ev=int(Y[T][test].sum())
 	base=dict(year=cut,n=int(test.sum()),n_events=ev,sufficient=ev>=MIN_EV,**TRAIN[cut],
 		event_provinces=";".join(r + ":" + str(int((Y[T]&test&(reg==r)).sum())) for r in PROV if (Y[T]&test&(reg==r)).any()))
@@ -172,9 +178,9 @@ for cut in YEARS:
 	print(cut,":",ev,"events; SEDI leads 1/4/7 past-only",r[r.variant=="Past-only linear"].sedi.round(2).tolist(),
 		"main",r[r.variant=="LOYO mixed (main)"].sedi.round(2).tolist(),flush=True)
 R=pd.DataFrame(rows)
-R.to_csv(OUT + "scores_by_year.csv",index=False)
+R.to_csv(OUT + "scores_by_year" + SUF + ".csv",index=False)
 pd.DataFrame(slopes).to_csv(OUT + "slopes_by_cutoff.csv",index=False)
-print("Saved",OUT + "scores_by_year.csv")
+print("Saved",OUT + "scores_by_year" + SUF + ".csv")
 
 #### Figure: one row per test year (insufficient years flagged), columns as 78; past-only (red) vs LOYO main (black), dashed =
 #climatologies; nested k at 30% ####
@@ -220,10 +226,10 @@ fig.tight_layout(rect=(0.115,0,1,1-0.3/fig.get_figheight()),h_pad=0.4,w_pad=0.3)
 for i,cut in enumerate(FY):
 	b=R[R.year==cut].iloc[0]
 	p=axs[i,0].get_position()
-	fig.text(0.008,(p.y0+p.y1)/2,str(cut),fontsize=7,fontweight="bold",ha="left",va="bottom")
+	fig.text(0.008,(p.y0+p.y1)/2,str(cut) + ("–" + str(int(yr.max())) if AFTER else ""),fontsize=7,fontweight="bold",ha="left",va="bottom")
 	fig.text(0.008,(p.y0+p.y1)/2-0.003,"Train: " + format(int(b.train_n),",") + "\n  (" + format(int(b.train_dhw4),",") + " DHW ≥ 4)\nTest: "
 		+ format(int(b.n),",") + "\n  (" + format(int(b.n_events),",") + " ≥ 30%)",fontsize=5.3,ha="left",va="top",linespacing=1.15)
-fn="figs/hindcast_validation/v2_mixed/past_only_skill_by_year.png"
+fn="figs/hindcast_validation/v2_mixed/past_only_skill_by_year" + SUF + ".png"
 fig.savefig(fn,dpi=300)
 print("Saved",fn)
 
@@ -247,7 +253,7 @@ for cut in YEARS:
 		cells+=[f(d.sedi.get(l)) for l in [1,4,7]]+[f(d0[d0.variant==vc].sedi.iloc[0])]
 	body.append(" & ".join([str(cut)]+tr+[format(int(b.n),","),str(int(b.n_events)),sl]+cells) + " \\\\")
 caption=("``No future data'' bleaching skill by test year (exploratory): for each year, linear coral reef province impact models fitted "
-	"and the yes/no k tuned only on surveys of earlier years, scored on that year's surveys (five forecast provinces pooled; heat-driven "
+	"and the yes/no k tuned only on surveys of earlier years, scored on " + ("all surveys from that year to " + str(int(yr.max())) + " (expanding windows: rows overlap)" if AFTER else "that year's surveys") + " (five forecast provinces pooled; heat-driven "
 	"bleaching $\\geq$ 30\\%, nested k rule), against the leave-one-year-out v2\\_mixed validation on the same surveys. SEDI at leads 1, 4 "
 	"and 7 and of each model's climatology (past-only: earlier years only). Slopes of the past-only fits (\\% per DHW): Tropical Atlantic / "
 	"GBR / NW Pacific / Coral Triangle / Western Indian Ocean. Training: surveys of the fitting sample before the year (five provinces), "
@@ -273,7 +279,7 @@ Year & Surveys & DHW $\geq$ 4 & $\geq$ 30\% & Surveys & Events & Past-only slope
 \end{minipage}
 \end{document}
 """)
-name="tables/past_only_skill_by_year"
+name="tables/past_only_skill_by_year" + SUF
 open(name + ".tex","w").write(tex)
 subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
 subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)
