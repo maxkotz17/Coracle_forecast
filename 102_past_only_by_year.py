@@ -132,12 +132,18 @@ C30=pd.read_parquet("model_outputs/v2_mixed/t30/clim_loyo_survey.parquet").set_i
 main_cyes=(C30.p_clim.values>=k_loyo(C30.p_clim.values,Y[30]))&(C10.p_clim.values>=k_loyo(C10.p_clim.values,Y[10]))
 main_cs=C30.s_clim.values
 
+#Training data of the past-only fits (benchmark panel = 53's sample, five provinces, years < Y): surveys, surveys at DHW >= 4 and with
+#>= 30% bleached (total, as fitted)
+BP=pd.read_csv("data/benchmark_bleaching_panel_v2.csv",low_memory=False)
+BP=BP[BP.region.isin(PROV)]
+TRAIN={c:dict(train_n=int((BP.Date_Year<c).sum()),train_dhw4=int(((BP.Date_Year<c)&(BP.DHW>=4)).sum()),
+	train_b30=int(((BP.Date_Year<c)&(BP.Percent_Bleached>=30)).sum())) for c in YEARS}
 rows=[]
 slopes=[]
 for cut in YEARS:
 	test=yr==cut
 	ev=int(Y[T][test].sum())
-	base=dict(year=cut,n=int(test.sum()),n_events=ev,sufficient=ev>=MIN_EV,
+	base=dict(year=cut,n=int(test.sum()),n_events=ev,sufficient=ev>=MIN_EV,**TRAIN[cut],
 		event_provinces=";".join(r + ":" + str(int((Y[T]&test&(reg==r)).sum())) for r in PROV if (Y[T]&test&(reg==r)).any()))
 	IM=Impact("past_" + str(cut))
 	slopes.append(dict(year=cut,**{m:float(IM.full[m][0]) for m in PROV}))
@@ -179,8 +185,10 @@ ylims={"roc":(0.3,1),"sedi":(-0.5,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"
 VAR=[("Past-only linear","Past-only clim","#d62828","Past-only linear (fitted and tuned on earlier years)"),
 	("LOYO mixed (main)","LOYO mixed clim","0.15","Leave-one-year-out v2_mixed (main)")]
 X=np.arange(0,8)
-fig,axs=plt.subplots(len(YEARS),len(cols),figsize=(WIDTH,0.78*len(YEARS)+0.5),sharex=True)
-for i,cut in enumerate(YEARS):
+#Only years with enough events (user 2026-11-15: insufficient years dropped from the figure; listed in the table)
+FY=[c for c in YEARS if R[R.year==c].sufficient.iloc[0]]
+fig,axs=plt.subplots(len(FY),len(cols),figsize=(WIDTH,0.95*len(FY)+0.5),sharex=True)
+for i,cut in enumerate(FY):
 	d0=R[R.year==cut]
 	b=d0.iloc[0]
 	for j,(mm,ml) in enumerate(cols):
@@ -192,13 +200,8 @@ for i,cut in enumerate(YEARS):
 		ax.spines[["top","right"]].set_visible(False)
 		if i==0:
 			ax.set_title(ml,fontsize=6.5,pad=4)
-		if i==len(YEARS)-1:
+		if i==len(FY)-1:
 			ax.set_xlabel("Forecast lead month",fontsize=6)
-		if not b.sufficient:
-			ax.set_yticks([])
-			ax.spines[["left","bottom"]].set_visible(False)
-			ax.tick_params(axis="x",length=0,labelbottom=i==len(YEARS)-1)
-			continue
 		ax.grid(axis="y",color="0.92",lw=0.5)
 		ax.axhline({"sedi":0,"freq_bias":1,"roc":0.5}.get(mm,np.nan),color="0.6",lw=0.5)
 		for v,vc,c,_ in VAR:
@@ -209,16 +212,17 @@ for i,cut in enumerate(YEARS):
 			cv=d0[d0.variant==vc][mm]
 			if len(cv) and np.isfinite(cv.iloc[0]):
 				ax.axhline(cv.iloc[0],color=c,ls="--",lw=0.6,zorder=0)
-	axs[i,0].set_ylabel(str(cut) + "\nn = " + format(int(b.n),",") + "\n(" + str(int(b.n_events)) + " events)",fontsize=5.5)
+
 fig.legend([Line2D([],[],color=c,lw=0.8,marker="o",ms=2.5) for _,_,c,_ in VAR]+[Line2D([],[],color="0.3",ls="--",lw=0.6)],
 	[l for _,_,_,l in VAR]+["Climatology of each model (same rule)"],loc="upper center",ncol=3,frameon=False,fontsize=6.3)
-fig.tight_layout(rect=(0,0,1,1-0.3/fig.get_figheight()),h_pad=0.15,w_pad=0.3)
-for i,cut in enumerate(YEARS):
+fig.tight_layout(rect=(0.115,0,1,1-0.3/fig.get_figheight()),h_pad=0.4,w_pad=0.3)
+#Row labels (horizontal, left margin): year, training data (surveys, at DHW >= 4) and test data (surveys, events)
+for i,cut in enumerate(FY):
 	b=R[R.year==cut].iloc[0]
-	if not b.sufficient:
-		p0,p1=axs[i,0].get_position(),axs[i,-1].get_position()
-		fig.text((p0.x0+p1.x1)/2,(p0.y0+p0.y1)/2,"Insufficient data (" + str(int(b.n_events)) + " surveys with bleaching ≥ 30%)",
-			ha="center",va="center",fontsize=6,color="0.45")
+	p=axs[i,0].get_position()
+	fig.text(0.008,(p.y0+p.y1)/2,str(cut),fontsize=7,fontweight="bold",ha="left",va="bottom")
+	fig.text(0.008,(p.y0+p.y1)/2-0.003,"Train: " + format(int(b.train_n),",") + "\n  (" + format(int(b.train_dhw4),",") + " DHW ≥ 4)\nTest: "
+		+ format(int(b.n),",") + "\n  (" + format(int(b.n_events),",") + " ≥ 30%)",fontsize=5.3,ha="left",va="top",linespacing=1.15)
 fn="figs/hindcast_validation/v2_mixed/past_only_skill_by_year.png"
 fig.savefig(fn,dpi=300)
 print("Saved",fn)
@@ -231,8 +235,9 @@ for cut in YEARS:
 	d0=R[R.year==cut]
 	b=d0.iloc[0]
 	sl=" / ".join(format(SL.loc[cut,m],".1f") for m in PROV)
+	tr=[format(int(b.train_n),","),format(int(b.train_dhw4),","),format(int(b.train_b30),",")]
 	if not b.sufficient:
-		body.append(" & ".join([str(cut),format(int(b.n),","),str(int(b.n_events)),sl,"\\multicolumn{8}{l}{insufficient data}"]) + " \\\\")
+		body.append(" & ".join([str(cut)]+tr+[format(int(b.n),","),str(int(b.n_events)),sl,"\\multicolumn{8}{l}{insufficient data}"]) + " \\\\")
 		continue
 	cells=[]
 	for v,vc in [("Past-only linear","Past-only clim"),("LOYO mixed (main)","LOYO mixed clim")]:
@@ -240,25 +245,27 @@ for cut in YEARS:
 		d["lead"]=d.lead.astype(int)
 		d=d.set_index("lead")
 		cells+=[f(d.sedi.get(l)) for l in [1,4,7]]+[f(d0[d0.variant==vc].sedi.iloc[0])]
-	body.append(" & ".join([str(cut),format(int(b.n),","),str(int(b.n_events)),sl]+cells) + " \\\\")
+	body.append(" & ".join([str(cut)]+tr+[format(int(b.n),","),str(int(b.n_events)),sl]+cells) + " \\\\")
 caption=("``No future data'' bleaching skill by test year (exploratory): for each year, linear coral reef province impact models fitted "
 	"and the yes/no k tuned only on surveys of earlier years, scored on that year's surveys (five forecast provinces pooled; heat-driven "
 	"bleaching $\\geq$ 30\\%, nested k rule), against the leave-one-year-out v2\\_mixed validation on the same surveys. SEDI at leads 1, 4 "
 	"and 7 and of each model's climatology (past-only: earlier years only). Slopes of the past-only fits (\\% per DHW): Tropical Atlantic / "
-	"GBR / NW Pacific / Coral Triangle / Western Indian Ocean. Years with fewer than " + str(MIN_EV) + " events are not scored.")
+	"GBR / NW Pacific / Coral Triangle / Western Indian Ocean. Training: surveys of the fitting sample before the year (five provinces), "
+	"those at DHW $\\geq$ 4 and with $\\geq$ 30\\% bleached (total); test events: heat-driven bleaching $\\geq$ 30\\%. Years with fewer "
+	"than " + str(MIN_EV) + " events are not scored.")
 tex=(r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{caption}
 \captionsetup{font=small,labelfont=bf}
 \begin{document}
-\begin{minipage}{21cm}
+\begin{minipage}{25cm}
 \captionof{table}{""" + caption + r"""}
 \centering
 \footnotesize
-\begin{tabular}{rrrlrrrrrrrr}
+\begin{tabular}{rrrrrrlrrrrrrrr}
 \hline
- & & & & \multicolumn{4}{c}{Past-only linear} & \multicolumn{4}{c}{Leave-one-year-out v2\_mixed} \\
-Year & Surveys & Events & Past-only slopes & L1 & L4 & L7 & Clim. & L1 & L4 & L7 & Clim. \\
+ & \multicolumn{3}{c}{Training (years before)} & \multicolumn{2}{c}{Test (year)} & & \multicolumn{4}{c}{Past-only linear} & \multicolumn{4}{c}{Leave-one-year-out v2\_mixed} \\
+Year & Surveys & DHW $\geq$ 4 & $\geq$ 30\% & Surveys & Events & Past-only slopes & L1 & L4 & L7 & Clim. & L1 & L4 & L7 & Clim. \\
 \hline
 """ + "\n".join(body) + r"""
 \hline
