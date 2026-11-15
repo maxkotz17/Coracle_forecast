@@ -34,7 +34,10 @@ T=30
 MIN_EV=30
 import sys
 AFTER="after" in sys.argv[1:]
-SUF="_after" if AFTER else ""
+#"p50" (user 2026-11-15): the conservative 50% rule (yes where >= 50% of realisations reach 30%) instead of the nested k, for all
+#models and climatologies (no tuning); outputs with suffix _p50
+P50="p50" in sys.argv[1:]
+SUF=("_after" if AFTER else "") + ("_p50" if P50 else "")
 YEARS=list(range(2010,2024,2)) if AFTER else list(range(2010,2024))
 PROV=["Caribbean","GBR","NW_Pacific","Coral_Triangle","Western_Indian_Ocean"]
 kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
@@ -131,11 +134,11 @@ P30=pd.read_parquet("model_outputs/v2_mixed/t30/survey_prob.parquet").set_index(
 K10=pd.read_csv("model_outputs/v2_mixed/bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
 K30=pd.read_csv("model_outputs/v2_mixed/t30/bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
 kk=lambda K,l:K.reindex(list(zip(reg,np.full(n,l),yr))).values
-main_yes={l:(P30["p_" + str(l)].values>=kk(K30,l))&(P10["p_" + str(l)].values>=kk(K10,l)) for l in L}
+main_yes={l:(P30["p_" + str(l)].values>=0.5) if P50 else (P30["p_" + str(l)].values>=kk(K30,l))&(P10["p_" + str(l)].values>=kk(K10,l)) for l in L}
 main_s={l:P30["s_" + str(l)].values for l in L}
 C10=pd.read_parquet("model_outputs/v2_mixed/clim_loyo_survey.parquet").set_index("survey").reindex(S.survey)
 C30=pd.read_parquet("model_outputs/v2_mixed/t30/clim_loyo_survey.parquet").set_index("survey").reindex(S.survey)
-main_cyes=(C30.p_clim.values>=k_loyo(C30.p_clim.values,Y[30]))&(C10.p_clim.values>=k_loyo(C10.p_clim.values,Y[10]))
+main_cyes=(C30.p_clim.values>=0.5) if P50 else (C30.p_clim.values>=k_loyo(C30.p_clim.values,Y[30]))&(C10.p_clim.values>=k_loyo(C10.p_clim.values,Y[10]))
 main_cs=C30.s_clim.values
 
 #Training data of the past-only fits (benchmark panel = 53's sample, five provinces, years < Y): surveys, surveys at DHW >= 4 and with
@@ -167,10 +170,10 @@ for cut in YEARS:
 	kc={t:k_train(pc[t],Y[t][m],g,tr) for t in THRS}
 	yy=Y[T][test]
 	for l in L:
-		yes=(p[30][l]>=k[30][l])&(p[10][l]>=k[10][l])
+		yes=(p[30][l]>=0.5) if P50 else (p[30][l]>=k[30][l])&(p[10][l]>=k[10][l])
 		rows.append(dict(base,variant="Past-only linear",lead=l,**scores(yes[te],s[l][te],yy)))
 		rows.append(dict(base,variant="LOYO mixed (main)",lead=l,**scores(main_yes[l][test],main_s[l][test],yy)))
-	yesc=(pc[30]>=kc[30])&(pc[10]>=kc[10])
+	yesc=(pc[30]>=0.5) if P50 else (pc[30]>=kc[30])&(pc[10]>=kc[10])
 	rows.append(dict(base,variant="Past-only clim",lead="clim",**scores(yesc[te],sc[te],yy)))
 	rows.append(dict(base,variant="LOYO mixed clim",lead="clim",**scores(main_cyes[test],main_cs[test],yy)))
 	r=pd.DataFrame(rows)
@@ -188,7 +191,7 @@ import subprocess
 cols=[("roc","ROC area"),("sedi","SEDI"),("hit_rate","Hit rate H"),("false_alarm_rate","False alarm rate F"),
 	("false_alarm_ratio","False alarm ratio"),("freq_bias","Frequency bias")]
 ylims={"roc":(0.3,1),"sedi":(-0.5,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,3)}
-VAR=[("Past-only linear","Past-only clim","#d62828","Past-only linear (fitted and tuned on earlier years)"),
+VAR=[("Past-only linear","Past-only clim","#d62828","Past-only linear (fitted " + ("" if P50 else "and tuned ") + "on earlier years)"),
 	("LOYO mixed (main)","LOYO mixed clim","0.15","Leave-one-year-out v2_mixed (main)")]
 X=np.arange(0,8)
 #Only years with enough events (user 2026-11-15: insufficient years dropped from the figure; listed in the table)
@@ -254,7 +257,7 @@ for cut in YEARS:
 	body.append(" & ".join([str(cut)]+tr+[format(int(b.n),","),str(int(b.n_events)),sl]+cells) + " \\\\")
 caption=("``No future data'' bleaching skill by test year (exploratory): for each year, linear coral reef province impact models fitted "
 	"and the yes/no k tuned only on surveys of earlier years, scored on " + ("all surveys from that year to " + str(int(yr.max())) + " (expanding windows: rows overlap)" if AFTER else "that year's surveys") + " (five forecast provinces pooled; heat-driven "
-	"bleaching $\\geq$ 30\\%, nested k rule), against the leave-one-year-out v2\\_mixed validation on the same surveys. SEDI at leads 1, 4 "
+	"bleaching $\\geq$ 30\\%, " + ("50\\% rule: $\\geq$ 50\\% of realisations, no tuning" if P50 else "nested k rule") + "), against the leave-one-year-out v2\\_mixed validation on the same surveys. SEDI at leads 1, 4 "
 	"and 7 and of each model's climatology (past-only: earlier years only). Slopes of the past-only fits (\\% per DHW): Tropical Atlantic / "
 	"GBR / NW Pacific / Coral Triangle / Western Indian Ocean. Training: surveys of the fitting sample before the year (five provinces), "
 	"those at DHW $\\geq$ 4 and with $\\geq$ 30\\% bleached (total); test events: heat-driven bleaching $\\geq$ 30\\%. Years with fewer "
