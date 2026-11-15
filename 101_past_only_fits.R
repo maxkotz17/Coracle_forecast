@@ -21,7 +21,8 @@ vc <- function(m, model) {
   cat("  ", model, ": Conley vcov failed, year clusters\n")
   vcov(m, cluster = ~Date_Year)
 }
-for (cutoff in c(2015, 2023)) {
+# cutoffs 2010-2023: one test year each in 102_past_only_by_year.py (user 2026-11-15); 2015 and 2023 also for 101
+for (cutoff in 2010:2023) {
   od <- paste0(pr, "model_outputs/past_", cutoff, "/")
   dir.create(od, showWarnings = FALSE)
   P <- list(); FE <- list(); S <- list()
