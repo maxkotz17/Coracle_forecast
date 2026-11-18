@@ -1,0 +1,159 @@
+import sys
+import os
+import glob
+import numpy as np
+import pandas as pd
+import xarray as xr
+from coracle_utils import *
+from skillplots import yesno_metrics
+
+#Past-only ("no future data") DHW skill (user 2026-11-18; DHW counterpart of 106, same structure as 102 after). For each start
+#year Y0 with an expanding-window bias adjustment fit_2002-(Y0-1) (Andreas; frozen rule: this one fit for every forecast of the
+#row): forecast probability = members 0-24 >= threshold / 25 (57 fit=<end> cell counts); k tuned per coral reef province and lead
+#to frequency bias 1 on the training target months (< Y0-01, all hindcast years from 1985: the reforecasts of the same fit, as an
+#operational centre would tune); past-only climatology = calendar-month frequency of observed DHW >= threshold per cell over the
+#years before Y0 (for training years without the year itself, as 102); its k tuned the same way. Test = forecasts of the
+#expanding window from Y0 (coracle_utils.PAST_ONLY_TEST: "init" -> initialised from Y0-01, so the window of lead l starts at
+#Y0-01 + l - 1; "target" -> target months from Y0-01) to HINDCAST_END, forecast coral reef provinces, cells and months valid in
+#all systems. Reference on the same cell-months: the main product (bias adjustment 2002-2025, 57's counts) with the
+#leave-one-year-out k (as 79 / 76 sedi_k) and the LOYO climatology (as 76) with its LOYO k. Scores per lead: ROC area of the
+#probability, and H / F / false alarm ratio / frequency bias / SEDI of the tuned rule; pooled over the provinces (group
+#"Global", province-specific k) and per province. No significance tests (overlapping expanding windows, few events).
+#Usage: python 104_dhw_past_only.py [t8] (HPC, after 57 fit=<end> for every fit and year; 4 CPUs, ~20 min)
+#Output: OUT_DIR/skill/expanding/dhw_past_only[_t8].csv (copy to data/skill/expanding/), plotted by 107.
+THR=8 if "t8" in sys.argv[1:] else 4
+TSX="" if THR==4 else "_t" + str(THR)
+NB=1001          #probability bins of 1/1000 (members: count x 40)
+FITS=expanding_fits()
+print("Fits:",FITS,"; test rule:",PAST_ONLY_TEST,flush=True)
+
+O=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".nc")[["obs"]] for p in range(1,9)],dim="coord_id")
+ids=O.coord_id.values
+PM=pd.read_csv("data/pixel_map.csv",usecols=["coord_id","region"]).drop_duplicates("coord_id").set_index("coord_id").region
+rnames,rcode=np.unique(PM.reindex(ids).fillna("none").values,return_inverse=True)
+inprov=np.isin(rnames[rcode],FORECAST_PROVINCES)
+R_=len(rnames)
+PROV=[r for r in range(R_) if rnames[r] in FORECAST_PROVINCES]
+months=pd.DatetimeIndex(O.month.values).to_period("M")
+years=np.arange(1985,HINDCAST_END.year+1)
+Ny,nc=len(years),len(ids)
+ob=np.full((Ny,12,nc),-1,np.int8)
+for i,m in enumerate(months):
+	if m.year in years and m<=HINDCAST_END:
+		v=O.obs.isel(month=i).values
+		ob[m.year-years[0],m.month-1]=np.where(np.isfinite(v)&inprov,(v>=THR).astype(np.int8),-1)
+del O
+tidx=(np.arange(Ny)[:,None]*12+np.arange(12)[None])           #target month index from 1985-01
+end_idx=(HINDCAST_END.year-years[0])*12+HINDCAST_END.month-1
+
+def load_counts(d):
+	"""57's member counts -> (lead, year, month, cell) by TARGET month (255 = missing)."""
+	C=np.full((7,Ny,12,nc),255,np.uint8)
+	fs=sorted(glob.glob(d + "cell_counts" + str(THR) + "_*.npz"))
+	assert fs,d
+	for f in fs:
+		z=np.load(f)
+		assert (z["coord_id"]==ids).all()
+		for init,c in zip(z["inits"],z["counts"]):
+			init=pd.Period(init,"M")
+			for l in range(7):
+				t=init+l
+				if t.year in years and t<=HINDCAST_END:
+					C[l,t.year-years[0],t.month-1]=c[l]
+	return C
+def clim_key(ev,nv,own_e=None,own_v=None):
+	with np.errstate(invalid="ignore",divide="ignore"):
+		p=(ev-own_e)/(nv-own_v) if own_e is not None else ev/nv
+	return np.where(np.isfinite(p),np.rint(p*1000),-1).astype(np.int16)
+#Main LOYO climatology (as 76)
+EV,NV=(ob==1).sum(0),(ob>=0).sum(0)
+ckey_loyo=np.stack([clim_key(EV,NV,(ob[y]==1),(ob[y]>=0)) for y in range(Ny)])
+C_main=load_counts(OUT_DIR + "skill/cell_counts/")
+print("Main counts loaded",flush=True)
+
+def hist(key,valid,obs):
+	"""(month, cell) arrays -> histogram (month, region, bin, obs)."""
+	mk=(np.arange(12,dtype=np.int64)[:,None]*R_+rcode[None].astype(np.int64))*NB*2
+	return np.bincount((mk+key.astype(np.int64)*2+obs)[valid],minlength=12*R_*NB*2).reshape(12,R_,NB,2)
+def rcum(h):
+	return np.flip(np.cumsum(np.flip(h,-2),-2),-2)
+def tune(h):
+	"""h (..., region, bin, obs) -> bin index per region with frequency bias closest to 1 (yes = score >= bin)."""
+	yes=rcum(h.sum(-1,keepdims=True))[...,0]
+	bias=yes/np.maximum(h[...,1].sum(-1,keepdims=True),1)
+	return np.argmin(np.abs(bias-1),-1)
+def apply_k(h,b):
+	"""h (region, bin, obs), b (region,) -> contingency (region, 2: hits/misses... as [yes_event, no_event, yes_non, no_non])."""
+	cs=rcum(h)
+	yes=np.take_along_axis(cs,b[:,None,None],1)[:,0,:]        #(region, obs) at or above the threshold
+	tot=h.sum(1)
+	return np.stack([yes[:,1],tot[:,1]-yes[:,1],yes[:,0],tot[:,0]-yes[:,0]],1)
+def auc(h):
+	"""h (bin, obs) -> ROC area (ties count half)."""
+	pos,neg=h[:,1].astype(float),h[:,0].astype(float)
+	if pos.sum()==0 or neg.sum()==0:
+		return np.nan
+	below=np.cumsum(neg)-neg
+	return float((pos*(below+0.5*neg)).sum()/(pos.sum()*neg.sum()))
+def score_rows(base,system,lead,tab,te):
+	"""tab (region, 4) contingency, te (region, bin, obs) test histogram -> rows for Global (provinces pooled) and each province."""
+	out=[]
+	for g,rs in [("Global",PROV)]+[(rnames[r],[r]) for r in PROV]:
+		c=tab[rs].sum(0)
+		if c[0]+c[1]==0:
+			continue
+		s=yesno_metrics(*c)
+		out.append(dict(base,group=g,system=system,lead=lead,n=int(c.sum()),n_events=int(c[0]+c[1]),roc=auc(te[rs].sum(0)),
+			**{k:float(v) for k,v in s.items()}))
+	return out
+
+rows=[]
+for fit in FITS:
+	Y0=fit+1
+	if Y0>HINDCAST_END.year:
+		continue
+	y0=(Y0-years[0])*12
+	C_fit=load_counts(OUT_DIR + "skill/expanding/fit_2002-" + str(fit) + "/cell_counts/")
+	#Past-only climatology: years < Y0 (training years without their own year)
+	past=years<Y0
+	ev,nv=(ob[past]==1).sum(0),(ob[past]>=0).sum(0)
+	ckey_past=np.stack([clim_key(ev,nv,(ob[y]==1),(ob[y]>=0)) if past[y] else clim_key(ev,nv) for y in range(Ny)])
+	train=tidx<y0
+	for l in range(7):
+		start=y0+(l if PAST_ONLY_TEST=="init" else 0)
+		test=(tidx>=start)&(tidx<=end_idx)
+		H={k:np.zeros((Ny,12,R_,NB,2),np.int64) for k in ["fit","main","cp","cl"]}
+		for yi in range(Ny):
+			valid=(C_fit[l,yi]!=255)&(C_main[l,yi]!=255)&(ob[yi]>=0)&(ckey_past[yi]>=0)&(ckey_loyo[yi]>=0)
+			H["fit"][yi]=hist(C_fit[l,yi].astype(np.int64)*40,valid,ob[yi])
+			H["main"][yi]=hist(C_main[l,yi].astype(np.int64)*40,valid,ob[yi])
+			H["cp"][yi]=hist(ckey_past[yi],valid,ob[yi])
+			H["cl"][yi]=hist(ckey_loyo[yi],valid,ob[yi])
+		trm,tem=train.astype(np.int64),test.astype(np.int64)
+		base=dict(start_year=Y0,fit="2002-" + str(fit),threshold=THR,test_rule=PAST_ONLY_TEST,
+			test_start=str(pd.Period("1985-01","M")+int(start)),train_n=int(np.einsum("ym,ymrbo->",trm,H["fit"])),
+			train_events=int(np.einsum("ym,ymrb->",trm,H["fit"][...,1])))
+		#Past-only: k and climatology k tuned on the training months
+		for sys_,key in [("Past-only","fit"),("Past-only clim","cp")]:
+			tr=np.einsum("ym,ymrbo->rbo",trm,H[key])
+			te=np.einsum("ym,ymrbo->rbo",tem,H[key])
+			rows+=score_rows(base,sys_,l+1,apply_k(te,tune(tr)),te)
+		#Main: leave-one-year-out k (all hindcast months of the other years)
+		for sys_,key in [("Main (LOYO)","main"),("Main clim (LOYO)","cl")]:
+			Hy=H[key].sum(1)                                        #(year, region, bin, obs)
+			b=tune(Hy.sum(0)[None]-Hy)                               #(year, region)
+			tab=np.zeros((R_,4),np.int64)
+			te=np.einsum("ym,ymrbo->rbo",tem,H[key])
+			for yi in np.flatnonzero(test.any(1)):
+				hy=np.einsum("m,mrbo->rbo",test[yi].astype(np.int64),H[key][yi])
+				tab+=apply_k(hy,b[yi])
+			rows+=score_rows(base,sys_,l+1,tab,te)
+		print(Y0,"lead",l+1,flush=True)
+	R=pd.DataFrame(rows)
+	r=R[(R.start_year==Y0)&(R.group=="Global")]
+	print(Y0,"SEDI by lead:",{s:g.sedi.round(2).tolist() for s,g in r.groupby("system")},flush=True)
+	del C_fit
+od=OUT_DIR + "skill/expanding/"
+os.makedirs(od,exist_ok=True)
+pd.DataFrame(rows).to_csv(od + "dhw_past_only" + TSX + ".csv",index=False)
+print("Saved",od + "dhw_past_only" + TSX + ".csv")

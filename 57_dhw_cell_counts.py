@@ -10,19 +10,22 @@ from coracle_utils import *
 #forecast location (the 73,064 cells of 22/23, same order), the number of members 0-24 with forecast DHW (monthly max)
 #>= 4 and >= 8 (255 = missing: fewer than 25 members or any NaN). Forecast DHW read as in 23_hindcast_counts.py.
 #Output: OUT_DIR/skill/cell_counts/cell_counts<4|8>_<year>.npz (inits, counts (init, lead, cell) uint8, coord_id).
-#Usage: python 57_dhw_cell_counts.py <year> (HPC, one job per year, as 23)
+#Usage: python 57_dhw_cell_counts.py <year> [fit=<end year>] (HPC, one job per year, as 23). fit=<end>: the expanding-window
+#bias adjustment fit_2002-<end> (coracle_utils.dhw_dir; past-only validation 104) -> OUT_DIR/skill/expanding/fit_2002-<end>/cell_counts/
 
 year=int(sys.argv[1])
+fit=fit_arg(sys.argv[2:])
+DDIR=dhw_dir(fit)
 inits=pd.period_range(str(year) + "-01",str(year) + "-12",freq="M")
 ids=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".nc").coord_id for p in range(1,9)],dim="coord_id").values
-available=set(f.split("=")[1] for f in os.listdir(FORECAST_DIR + "dhw"))
-out=OUT_DIR + "skill/cell_counts/"
+available=set(f.split("=")[1] for f in os.listdir(DDIR))
+out=OUT_DIR + ("skill/cell_counts/" if fit is None else "skill/expanding/fit_2002-" + str(fit) + "/cell_counts/")
 os.makedirs(out,exist_ok=True)
 done,counts=[],{4:[],8:[]}
 for init in inits:
 	if init.strftime("%Y-%m") not in available:
 		continue
-	F=ds.dataset(FORECAST_DIR + "dhw/initialization=" + init.strftime("%Y-%m")).to_table(
+	F=ds.dataset(DDIR + "initialization=" + init.strftime("%Y-%m")).to_table(
 		columns=["coord_id","member","lead_month","dhw"],filter=ds.field("member")<=24).to_pandas()
 	cols=np.searchsorted(ids,F.coord_id.values)
 	keep=cols<len(ids)

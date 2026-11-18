@@ -29,6 +29,28 @@ def hindcast_only(df,col="target"):
 	"""Rows whose target month is up to HINDCAST_END."""
 	return df[pd.DatetimeIndex(df[col]).to_period("M")<=HINDCAST_END]
 
+#Past-only ("no future data") validation (user 2026-11-18): Andreas's expanding-window bias adjustments, one folder per fitting
+#period fit_2002-<end> with forecast DHW for EVERY initialization 1985-2026 (same format and method as dhw/). A start year Y0 uses
+#fit_2002-(Y0-1) for all its forecasts (frozen rule, user 2026-11-18), training (k, impact models, climatology) on years < Y0.
+#PAST_ONLY_TEST: which forecasts count as out of sample for Y0. "init" (default until Andreas confirms whether the fitting
+#period refers to initialisations or target months): only forecasts initialised from Y0-01, so at lead l the test window starts
+#at target month Y0-01 + (l - 1) (an init in Y0 - 1 lies inside the fitting period if it is defined by initialisation year);
+#"target": every target month from Y0-01 (valid if the fit only used target months up to Y0 - 1).
+EXPANDING_DIR=FORECAST_DIR + "expanding_window/dhw/"
+PAST_ONLY_TEST="init"
+def expanding_fits():
+	"""End years of the available expanding-window fits (fit_2002-<end>), sorted."""
+	if not os.path.isdir(EXPANDING_DIR):
+		return []
+	return sorted(int(f.split("-")[1]) for f in os.listdir(EXPANDING_DIR) if f.startswith("fit_2002-"))
+def dhw_dir(fit=None):
+	"""Forecast DHW folder (containing initialization=YYYY-MM/): the main product, or the expanding-window fit ending in <fit>."""
+	return FORECAST_DIR + "dhw/" if fit in (None,"main") else EXPANDING_DIR + "fit_2002-" + str(fit) + "/"
+def fit_arg(argv):
+	"""Expanding-window fit from a "fit=<end year>" argument (None = main product)."""
+	a=next((x for x in argv if x.startswith("fit=")),None)
+	return None if a is None or a[4:]=="main" else int(a[4:])
+
 #Number of realisations combining independent uncertainty sources (ensemble member, GMT-slope
 #bootstrap sample, impact-model coefficient draw), instead of fully crossing them
 N_REAL=1000
