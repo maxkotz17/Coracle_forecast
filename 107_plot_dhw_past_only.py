@@ -28,6 +28,7 @@ if a:
 	ROWS=[y for y in ROWS if y=="All" or y in a[5:].split(",")]
 END="2026-04"
 VAR=[("Past-only","Past-only clim","#d62828","Past-only (DHW bias adjustment, k " + ("from earlier years)" if FROZEN else "up to the year before)")),
+	("Past-only (50%)",None,"#f4a261","Past-only, 50% rule (≥ 13 of 25 members)"),
 	("Main (LOYO)","Main clim (LOYO)","0.15","Main (bias adj. 2002–2025, LOYO k)")]
 def b_of(c,l=1):
 	return R[(R.row==c)&(R.variant=="Past-only")&(R.lead==l)].iloc[0]

@@ -152,6 +152,14 @@ for fit in FITS:
 				tab=apply_k(te,b)
 				rows+=score_rows(rbase,sys_,l+1,tab,te)
 				ROLL.setdefault((sys_,l+1),[]).append((tab,te))
+		#Past-only 50% rule (user 2026-11-18): >= 13 of 25 members (bin 13 x 40), no tuning; same score as the k rule, so no ROC area
+		b50=np.full(R_,13*40)
+		for d_,bs,msk in [(base,"frozen",tem)]+([(rbase,"rolling",rym)] if ry.any() else []):
+			te=np.einsum("ym,ymrbo->rbo",msk,H["fit"])
+			tab=apply_k(te,b50)
+			rows+=[dict(r,roc=np.nan) for r in score_rows(d_,"Past-only (50%)",l+1,tab,te)]
+			if bs=="rolling":
+				ROLL.setdefault(("Past-only (50%)",l+1),[]).append((tab,te))
 		#Main: leave-one-year-out k (all hindcast months of the other years)
 		for sys_,key in [("Main (LOYO)","main"),("Main clim (LOYO)","cl")]:
 			Hy=H[key].sum(1)                                        #(year, region, bin, obs)
@@ -176,8 +184,9 @@ for fit in FITS:
 #Rolling, pooled over all test years (contingency tables and histograms summed; start_year = "All")
 TY=sorted(f+1 for f in FITS if f+1<=HINDCAST_END.year)
 for (sys_,l),v in ROLL.items():
-	rows+=score_rows(dict(design="rolling",start_year="All",fit="rolling",threshold=THR,test_rule=PAST_ONLY_TEST,
+	new=score_rows(dict(design="rolling",start_year="All",fit="rolling",threshold=THR,test_rule=PAST_ONLY_TEST,
 		test_start=str(TY[0]) + "-01"),sys_,l,sum(t for t,_ in v),sum(h for _,h in v))
+	rows+=[dict(r,roc=np.nan) if sys_=="Past-only (50%)" else r for r in new]
 od=OUT_DIR + "skill/expanding/"
 os.makedirs(od,exist_ok=True)
 pd.DataFrame(rows).to_csv(od + "dhw_past_only" + TSX + ".csv",index=False)
