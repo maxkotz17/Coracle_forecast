@@ -19,6 +19,9 @@ from skillplots import yesno_metrics
 #leave-one-year-out k (as 79 / 76 sedi_k) and the LOYO climatology (as 76) with its LOYO k. Scores per lead: ROC area of the
 #probability, and H / F / false alarm ratio / frequency bias / SEDI of the tuned rule; pooled over the provinces (group
 #"Global", province-specific k) and per province. No significance tests (overlapping expanding windows, few events).
+#Rolling design (user 2026-11-18, MAIN: closest to the operational product): every test year Y is forecast with fit_2002-(Y-1),
+#k and climatology from years < Y, scored on the target months of Y only (design "rolling", one row per year, and "All" = contingency
+#tables and histograms summed over the test years); "frozen" rows (design column) = the expanding windows above.
 #Usage: python 104_dhw_past_only.py [t8] (HPC, after 57 fit=<end> for every fit and year; 4 CPUs, ~20 min)
 #Output: OUT_DIR/skill/expanding/dhw_past_only[_t8].csv (copy to data/skill/expanding/), plotted by 107.
 THR=8 if "t8" in sys.argv[1:] else 4
@@ -108,6 +111,7 @@ def score_rows(base,system,lead,tab,te):
 	return out
 
 rows=[]
+ROLL={}
 for fit in FITS:
 	Y0=fit+1
 	if Y0>HINDCAST_END.year:
@@ -130,14 +134,24 @@ for fit in FITS:
 			H["cp"][yi]=hist(ckey_past[yi],valid,ob[yi])
 			H["cl"][yi]=hist(ckey_loyo[yi],valid,ob[yi])
 		trm,tem=train.astype(np.int64),test.astype(np.int64)
-		base=dict(start_year=Y0,fit="2002-" + str(fit),threshold=THR,test_rule=PAST_ONLY_TEST,
+		base=dict(design="frozen",start_year=Y0,fit="2002-" + str(fit),threshold=THR,test_rule=PAST_ONLY_TEST,
 			test_start=str(pd.Period("1985-01","M")+int(start)),train_n=int(np.einsum("ym,ymrbo->",trm,H["fit"])),
 			train_events=int(np.einsum("ym,ymrb->",trm,H["fit"][...,1])))
+		#Rolling (user 2026-11-18): test = the target months of year Y0 only, same fit, k and climatology
+		ry=(tidx//12==Y0-years[0])&(tidx<=end_idx)
+		rym=ry.astype(np.int64)
+		rbase=dict(base,design="rolling",test_start=str(Y0) + "-01")
 		#Past-only: k and climatology k tuned on the training months
 		for sys_,key in [("Past-only","fit"),("Past-only clim","cp")]:
 			tr=np.einsum("ym,ymrbo->rbo",trm,H[key])
+			b=tune(tr)
 			te=np.einsum("ym,ymrbo->rbo",tem,H[key])
-			rows+=score_rows(base,sys_,l+1,apply_k(te,tune(tr)),te)
+			rows+=score_rows(base,sys_,l+1,apply_k(te,b),te)
+			if ry.any():
+				te=np.einsum("ym,ymrbo->rbo",rym,H[key])
+				tab=apply_k(te,b)
+				rows+=score_rows(rbase,sys_,l+1,tab,te)
+				ROLL.setdefault((sys_,l+1),[]).append((tab,te))
 		#Main: leave-one-year-out k (all hindcast months of the other years)
 		for sys_,key in [("Main (LOYO)","main"),("Main clim (LOYO)","cl")]:
 			Hy=H[key].sum(1)                                        #(year, region, bin, obs)
@@ -148,11 +162,22 @@ for fit in FITS:
 				hy=np.einsum("m,mrbo->rbo",test[yi].astype(np.int64),H[key][yi])
 				tab+=apply_k(hy,b[yi])
 			rows+=score_rows(base,sys_,l+1,tab,te)
+			if ry.any():
+				yi=Y0-years[0]
+				te=np.einsum("m,mrbo->rbo",ry[yi].astype(np.int64),H[key][yi])
+				tab=apply_k(te,b[yi])
+				rows+=score_rows(rbase,sys_,l+1,tab,te)
+				ROLL.setdefault((sys_,l+1),[]).append((tab,te))
 		print(Y0,"lead",l+1,flush=True)
 	R=pd.DataFrame(rows)
-	r=R[(R.start_year==Y0)&(R.group=="Global")]
+	r=R[(R.start_year==Y0)&(R.group=="Global")&(R.design=="frozen")]
 	print(Y0,"SEDI by lead:",{s:g.sedi.round(2).tolist() for s,g in r.groupby("system")},flush=True)
 	del C_fit
+#Rolling, pooled over all test years (contingency tables and histograms summed; start_year = "All")
+TY=sorted(f+1 for f in FITS if f+1<=HINDCAST_END.year)
+for (sys_,l),v in ROLL.items():
+	rows+=score_rows(dict(design="rolling",start_year="All",fit="rolling",threshold=THR,test_rule=PAST_ONLY_TEST,
+		test_start=str(TY[0]) + "-01"),sys_,l,sum(t for t,_ in v),sum(h for _,h in v))
 od=OUT_DIR + "skill/expanding/"
 os.makedirs(od,exist_ok=True)
 pd.DataFrame(rows).to_csv(od + "dhw_past_only" + TSX + ".csv",index=False)

@@ -21,12 +21,19 @@ from pastonly_plot import row_figure,latex_table,fmt
 #initialised from Y0-01 (survey month - (l - 1) >= Y0-01), so early-Y0 surveys drop out at long leads and every system and
 #climatology is scored on each lead's sample. Reference: the leave-one-year-out v2_mixed validation (47 / 41, LOYO k) and its LOYO
 #climatology on the same surveys. Rows with fewer than MIN_EV events (all leads) are not scored. No significance tests.
-#Usage: python 106_bleaching_past_only.py [linear] [plot] [rows=2017,2019,...]
+#Usage: python 106_bleaching_past_only.py [linear] [frozen] [plot] [rows=2017,2019,...]
+#Rolling outputs: model_outputs/past_only/bleaching_rolling[_linear].csv (scores), bleaching_rolling_surveys[_linear].parquet (per-survey
+#predictions), figs/hindcast_validation/v2_mixed/past_only_rolling_bleaching[_linear].png, tables/past_only_rolling_bleaching[_linear].{tex,pdf,jpg}
 #Inputs: data/bleach_validation/expanding/survey_forecast_dhw_fit_2002-<end>.parquet (103, from the HPC), model_outputs/pastmix_*/
 #Outputs: model_outputs/past_only/bleaching_expanding[_linear].csv, figs/hindcast_validation/v2_mixed/past_only_expanding_bleaching[_linear].png,
 #tables/past_only_expanding_bleaching[_linear].{tex,pdf,jpg}
 
 LINEAR="linear" in sys.argv[1:]
+#Design (user 2026-11-18): "rolling" (default, MAIN: closest to the operational product) = every test year Y is forecast with the DHW of
+#fit_2002-(Y-1), impact models fitted on surveys < Y (pastmix_<Y>), k and climatology from surveys / years < Y, scored on the surveys
+#of Y only; skill pooled over all test years ("All": one contingency table / ROC over every test survey) and per year. Argument "frozen":
+#the expanding windows (one fit and training set per start year, test on all surveys from it to 2024), outputs as before.
+FROZEN="frozen" in sys.argv[1:]
 PLOT_ONLY="plot" in sys.argv[1:]      #figure and table from the saved csv
 SUF="_linear" if LINEAR else ""
 OUT="model_outputs/past_only/"
@@ -162,6 +169,118 @@ main_cs=C30.s_clim.values
 BP=pd.read_csv("data/benchmark_bleaching_panel_v2.csv",low_memory=False)
 BP=BP[BP.region.isin(PROV)]
 VAR_P="Past-only " + ("linear" if LINEAR else "mixed")
+if not FROZEN:
+	assert PAST_ONLY_TEST=="target","rolling design: survey year Y is out of sample for fit_2002-(Y-1) at every lead"
+	TY=[c for c in ROWS]                 #test years (fit of the year before available, surveys up to 2024)
+	ab={"Caribbean":"TA","GBR":"GBR","NW_Pacific":"NWP","Coral_Triangle":"CT","Western_Indian_Ocean":"WIO"}
+	VC=["LOYO mixed (main)","LOYO mixed clim"]
+	if PLOT_ONLY:
+		R=pd.read_csv(OUT + "bleaching_rolling" + SUF + ".csv",dtype={"row":str})
+		M=pd.read_csv(OUT + "bleaching_rolling_models" + SUF + ".csv").set_index("row")
+	else:
+		PY={l:np.zeros(n,bool) for l in L}
+		PS={l:np.full(n,np.nan) for l in L}
+		CY,CS=np.zeros(n,bool),np.full(n,np.nan)
+		models=[]
+		for Y0 in TY:
+			IM=Impact(("past_" if LINEAR else "pastmix_") + str(Y0))
+			models.append(dict(row=Y0,**{mm + "_form":IM.form[mm] for mm in PROV}))
+			m=yr<=Y0                         #training (< Y0) and test (= Y0) surveys
+			if not (yr==Y0).any():
+				continue
+			DHW=fit_dhw(Y0-1)
+			p,s=realise(IM,DHW,m)
+			pc,sc=clim(IM,m,Y0)
+			tr,te,g=(yr<Y0)[m],(yr==Y0)[m],reg[m]
+			k={t:{l:k_train(p[t][l],Y[t][m],g,tr) for l in L} for t in THRS}
+			kc={t:k_train(pc[t],Y[t][m],g,tr) for t in THRS}
+			sel=yr==Y0
+			for l in L:
+				PY[l][sel]=((p[30][l]>=k[30][l])&(p[10][l]>=k[10][l]))[te]
+				PS[l][sel]=s[l][te]
+			CY[sel]=((pc[30]>=kc[30])&(pc[10]>=kc[10]))[te]
+			CS[sel]=sc[te]
+			print(Y0,":",int(Y[T][sel].sum()),"events of",int(sel.sum()),"surveys",flush=True)
+		M=pd.DataFrame(models).set_index("row")
+		M.reset_index().to_csv(OUT + "bleaching_rolling_models" + SUF + ".csv",index=False)
+		tested=np.isin(yr,TY)
+		pd.DataFrame(dict(survey=S.survey.values[tested],year=yr[tested],region=reg[tested],obs_heat_driven=obs_adj[tested],
+			**{"yes_" + str(l):PY[l][tested] for l in L},**{"s_" + str(l):PS[l][tested] for l in L},yes_clim=CY[tested],
+			s_clim=CS[tested])).to_parquet(OUT + "bleaching_rolling_surveys" + SUF + ".parquet",index=False)
+		rows=[]
+		for rk,sel in [("All",tested)]+[(str(Y0),yr==Y0) for Y0 in TY]:
+			ev=int(Y[T][sel].sum())
+			if rk=="All":
+				tn=dict(train_n=int((BP.Date_Year<TY[0]).sum()),train_n_last=int((BP.Date_Year<TY[-1]).sum()))
+			else:
+				c=int(rk)
+				tn=dict(train_n=int((BP.Date_Year<c).sum()),train_dhw4=int(((BP.Date_Year<c)&(BP.DHW>=4)).sum()),
+					train_b30=int(((BP.Date_Year<c)&(BP.Percent_Bleached>=30)).sum()))
+			base=dict(row=rk,design="rolling",n=int(sel.sum()),n_events=ev,sufficient=ev>=MIN_EV,**tn,
+				event_provinces=";".join(r + ":" + str(int((Y[T]&sel&(reg==r)).sum())) for r in PROV if (Y[T]&sel&(reg==r)).any()))
+			if ev<MIN_EV:
+				rows.append(dict(base,variant="insufficient"))
+				continue
+			yy=Y[T][sel]
+			for l in L:
+				rows.append(dict(base,variant=VAR_P,lead=l,**scores(PY[l][sel],PS[l][sel],yy)))
+				rows.append(dict(base,variant=VC[0],lead=l,**scores(main_yes[l][sel],main_s[l][sel],yy)))
+				rows.append(dict(base,variant="Past-only clim",lead=l,**scores(CY[sel],CS[sel],yy)))
+				rows.append(dict(base,variant=VC[1],lead=l,**scores(main_cyes[sel],main_cs[sel],yy)))
+		R=pd.DataFrame(rows)
+		R.to_csv(OUT + "bleaching_rolling" + SUF + ".csv",index=False)
+		print("Saved",OUT + "bleaching_rolling" + SUF + ".csv")
+		r=R[R.lead.isin([1,4,7])&R.variant.isin([VAR_P,VC[0]])]
+		print(r.pivot_table(index="row",columns=["variant","lead"],values="sedi").round(2).to_string())
+	#Figure: pooled row first, then the years with enough events
+	FY=["All"]+[str(c) for c in TY if str(c) in set(R[R.sufficient.astype(bool)].row)]
+	FY=[c for c in FY if c in set(R[R.sufficient.astype(bool)].row)]
+	VAR=[(VAR_P,"Past-only clim","#d62828","Past-only (DHW, impact model, k up to the year before)"),
+		(VC[0],VC[1],"0.15","Leave-one-year-out (main)")]
+	def label(c):
+		b=R[R.row==c].iloc[0]
+		test="Test: " + format(int(b.n),",") + "\n  (" + format(int(b.n_events),",") + " ≥ 30%)"
+		if c=="All":
+			return (str(TY[0]) + "–" + str(TY[-1]),"All test years\nTrain: " + format(int(b.train_n),",") + "–\n  " + format(int(b.train_n_last),",") + "\n" + test)
+		return (c,"Train: " + format(int(b.train_n),",") + "\n  (" + format(int(b.train_dhw4),",") + " DHW ≥ 4)\n" + test)
+	row_figure(R,FY,VAR,list(range(8)),label,"figs/hindcast_validation/v2_mixed/past_only_rolling_bleaching" + SUF + ".png",
+		xticklabels=["Obs." if x==0 else str(x) for x in range(8)])
+	body=[]
+	for rk in ["All"]+[str(c) for c in TY]:
+		d0=R[R.row==rk]
+		b=d0.iloc[0]
+		if rk=="All":
+			head=[str(TY[0]) + "--" + str(TY[-1]),"rolling",format(int(b.train_n),",") + "--" + format(int(b.train_n_last),","),"","",
+				format(int(b.n),","),str(int(b.n_events)),"rolling"]
+		else:
+			forms=" ".join(ab[mm] + ("$^s$" if M.loc[int(rk),mm + "_form"]=="sigmoid" else "") for mm in PROV)
+			head=[rk,"2002--" + str(int(rk)-1),format(int(b.train_n),","),format(int(b.train_dhw4),","),format(int(b.train_b30),","),
+				format(int(b.n),","),str(int(b.n_events)),forms]
+		if not b.sufficient:
+			body.append(" & ".join(head+["\\multicolumn{8}{l}{fewer than " + str(MIN_EV) + " events: in the pooled row only}"]) + " \\\\")
+			continue
+		cells=[]
+		for v,vc in [(VAR_P,"Past-only clim"),(VC[0],VC[1])]:
+			d=d0[d0.variant==v].copy()
+			d["lead"]=d.lead.astype(int)
+			c=d0[d0.variant==vc].copy()
+			c["lead"]=c.lead.astype(int)
+			cells+=[fmt(d.set_index("lead").sedi.get(l)) for l in [1,4,7]]+[fmt(c.set_index("lead").sedi.get(1))]
+		body.append(" & ".join(head+cells) + " \\\\")
+		if rk=="All":
+			body.append("\\hline")
+	caption=("``No future data'' bleaching skill, rolling design: every year is forecast with the forecast DHW of the expanding-window "
+		"bias adjustment fitted on CoralTemp 2002 to the year before, coral reef province impact models " + ("(linear) " if LINEAR else "(sigmoid or linear by $\\Delta$BIC on the training surveys; $^s$ = sigmoid) ")
+		+ "fitted and the yes/no k tuned on the surveys of earlier years only, and a climatology of earlier years; scored on that year's "
+		"surveys (five forecast provinces pooled; heat-driven bleaching $\\geq$ 30\\%, nested k rule) and pooled over all test years "
+		"(first row), against the leave-one-year-out v2\\_mixed validation on the same surveys. SEDI at leads 1, 4 and 7 and of each "
+		"system's climatology. Training: surveys of the fitting sample before the year (five provinces), those at DHW $\\geq$ 4 and with "
+		"$\\geq$ 30\\% bleached (total); test events: heat-driven bleaching $\\geq$ 30\\%. Years with fewer than " + str(MIN_EV)
+		+ " events are scored only in the pooled row.")
+	latex_table("tables/past_only_rolling_bleaching" + SUF,caption,"rlrrrrrlrrrrrrrr",
+		r""" & & \multicolumn{3}{c}{Training (years before)} & \multicolumn{2}{c}{Test} & & \multicolumn{4}{c}{""" + VAR_P + r"""} & \multicolumn{4}{c}{Leave-one-year-out v2\_mixed} \\
+Year & DHW fit & Surveys & DHW $\geq$ 4 & $\geq$ 30\% & Surveys & Events & Models & L1 & L4 & L7 & Clim. & L1 & L4 & L7 & Clim. \\""",body)
+	sys.exit(0)
 if PLOT_ONLY:
 	R=pd.read_csv(OUT + "bleaching_expanding" + SUF + ".csv")
 	slopes=pd.read_csv(OUT + "bleaching_expanding_models" + SUF + ".csv").to_dict("records")
