@@ -215,6 +215,12 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   ΔBIC on the training surveys (105). Target stays heat_driven_obs (full-fit baseline). Members 0-24 throughout. Open (asked Andreas
   2026-11-18): does "fit 2002-2016" mean inits or target months up to 2016 (`coracle_utils.PAST_ONLY_TEST`: "init" until answered,
   "target" if target months), and fits 2002-2015/17/19/21/23 to start rows at 2016, 2018, 2020, 2022, 2024 (more bleaching surveys).
+  First results (2026-11-18, "init" rule, fits 2016-2024): DHW >= 4 past-only ~ main, SEDI leads 1 / 4 / 7 0.97 / 0.77-0.83 / 0.71-0.80 vs main
+  0.97-0.98 / 0.78-0.85 / 0.72-0.83 (past-only 0.01-0.05 lower from lead 3; bias 0.95-1.13), far above the past-only climatology (0.40-0.51;
+  the LOYO climatology is higher, 0.43-0.49, as it sees later warming); 103 fit=main reproduces 26's survey DHW exactly. Bleaching >= 30%:
+  past-only ~ main at leads 0-2, lower at lead 4 for start years 2017-2019 (0.48-0.63 vs 0.61-0.72), higher at lead 7 (0.21-0.39 vs
+  -0.07-0.26); long leads low for both after 2021 (saturated 2023/24 Caribbean, bias ~1.5-2); the "init" rule drops early-year surveys at
+  long leads (2017 row: 1,500 -> 1,021 events by lead 7, 2020 row 782 -> 330 from lead 4: GBR Feb-Apr surveys).
 - Out of scope: validating forecast SST/DHW (colleague) and validating bleaching forecasts.
 - Impact model aim (user): Coracle models PEAK bleaching. Post-peak follow-up surveys of an event (recovery /
   mortality rounds, where % bleached is low because the event ended while DHW is still high) are excluded from any
