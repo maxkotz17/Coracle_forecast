@@ -216,6 +216,17 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   2026-11-18): "fit 2002-2016" uses the CoralTemp observations of 2002-2016 and bias-adjusts all years, so every target month from Y0-01
   is out of sample at every lead (`coracle_utils.PAST_ONLY_TEST = "target"`; "init" = stricter variant). Open (asked Andreas): fits
   2002-2015/17/19/21/23 to start rows at 2016, 2018, 2020, 2022, 2024 (more bleaching surveys).
+  ROLLING design (user 2026-11-18, MAIN, closest to the operational product; replaces frozen as the main presentation): every test year
+  Y forecast with fit_2002-(Y-1), pastmix_Y impact models, k and climatology from years < Y, scored on year Y only; pooled row (one
+  contingency table over all test years) + one row per year (bleaching: years with < 30 events only in the pooled row) → 104 `design`
+  column, 106 default (`frozen` = old expanding windows), 107 default; `past_only_rolling_{dhw,bleaching}[...].png`, per-survey
+  predictions `model_outputs/past_only/bleaching_rolling_surveys.parquet`. Rolling results (2026-11-18, fits 2016-2024): DHW >= 4 pooled
+  2017-2025 SEDI leads 1 / 4 / 7 past-only 0.97 / 0.79 / 0.77 vs main 0.97 / 0.81 / 0.78 (climatologies 0.47), per year at most ~0.07
+  below main; bleaching >= 30% pooled 2017-2024 (5,918 surveys, 1,500 events; 2017: 689, 2020: 454, 2023: 263, 2024: 48, other years
+  < 30) past-only 0.79 / 0.38 / 0.39 vs main 0.67 / 0.42 / 0.35 at leads 1 / 4 / 7 (climatologies ~0.15-0.2), ROC past-only >= main at
+  most leads; per year within-year scores (which sites): 2017 both collapse at leads 3-5 (GBR Feb-Apr surveys from Oct-Jan inits, hit
+  rate ~0.1), 2023 saturated (86% of surveys events, ROC ~ climatology), 2024 past-only ROC 0.67-0.88 vs main 0.35-0.77; linear
+  sensitivity ~ identical.
   Results (2026-11-18, "target" rule, fits 2016-2024; "init" outputs in `data/skill/expanding/init_rule/`, `model_outputs/past_only/init_rule/`):
   DHW >= 4 SEDI leads 1 / 4 / 7 past-only 0.97 / 0.76-0.83 / 0.73-0.80 vs main 0.97-0.98 / 0.81-0.85 / 0.77-0.82 (bias ~1), climatologies
   0.40-0.51; bleaching >= 30%: past-only ~ main at leads 0-2, lower at leads 3-5 for start years 2017-2020 (lead 4: 0.29-0.62 vs
