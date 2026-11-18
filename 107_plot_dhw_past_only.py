@@ -20,8 +20,8 @@ a=next((x for x in sys.argv[1:] if x.startswith("rows=")),None)
 if a:
 	ROWS=[y for y in map(int,a[5:].split(",")) if y in ROWS]
 END="2026-04"
-VAR=[("Past-only","Past-only clim","#d62828","Past-only (DHW bias adjustment and k from earlier years)"),
-	("Main (LOYO)","Main clim (LOYO)","0.15","Main product (bias adjustment 2002–2025, leave-one-year-out k)")]
+VAR=[("Past-only","Past-only clim","#d62828","Past-only (DHW bias adjustment, k from earlier years)"),
+	("Main (LOYO)","Main clim (LOYO)","0.15","Main (bias adj. 2002–2025, LOYO k)")]
 def label(c):
 	b=R[(R.row==c)&(R.variant=="Past-only")&(R.lead==1)].iloc[0]
 	b7=R[(R.row==c)&(R.variant=="Past-only")&(R.lead==7)].iloc[0]

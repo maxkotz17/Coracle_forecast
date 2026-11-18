@@ -17,7 +17,7 @@ COLS=[("roc","ROC area"),("sedi","SEDI"),("hit_rate","Hit rate H"),("false_alarm
 	("false_alarm_ratio","False alarm ratio"),("freq_bias","Frequency bias")]
 YLIMS={"roc":(0.3,1),"sedi":(-0.5,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,3)}
 
-def row_figure(R,rows,variants,X,row_label,fn,xticklabels=None,clim_label="Climatology of each system (same rule)"):
+def row_figure(R,rows,variants,X,row_label,fn,xticklabels=None,clim_label="Climatology (same rule)"):
 	"""R: scores (columns row, variant, lead, metrics); rows: row keys in order; variants: (variant, clim variant, colour, label);
 	X: leads on the x axis; row_label(row) -> (bold title, detail text)."""
 	fig,axs=plt.subplots(len(rows),len(COLS),figsize=(WIDTH,0.95*len(rows)+0.5),sharex=True,squeeze=False)

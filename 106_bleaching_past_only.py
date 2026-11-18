@@ -21,12 +21,13 @@ from pastonly_plot import row_figure,latex_table,fmt
 #initialised from Y0-01 (survey month - (l - 1) >= Y0-01), so early-Y0 surveys drop out at long leads and every system and
 #climatology is scored on each lead's sample. Reference: the leave-one-year-out v2_mixed validation (47 / 41, LOYO k) and its LOYO
 #climatology on the same surveys. Rows with fewer than MIN_EV events (all leads) are not scored. No significance tests.
-#Usage: python 106_bleaching_past_only.py [linear] [rows=2017,2019,...]
+#Usage: python 106_bleaching_past_only.py [linear] [plot] [rows=2017,2019,...]
 #Inputs: data/bleach_validation/expanding/survey_forecast_dhw_fit_2002-<end>.parquet (103, from the HPC), model_outputs/pastmix_*/
 #Outputs: model_outputs/past_only/bleaching_expanding[_linear].csv, figs/hindcast_validation/v2_mixed/past_only_expanding_bleaching[_linear].png,
 #tables/past_only_expanding_bleaching[_linear].{tex,pdf,jpg}
 
 LINEAR="linear" in sys.argv[1:]
+PLOT_ONLY="plot" in sys.argv[1:]      #figure and table from the saved csv
 SUF="_linear" if LINEAR else ""
 OUT="model_outputs/past_only/"
 os.makedirs(OUT,exist_ok=True)
@@ -161,55 +162,62 @@ main_cs=C30.s_clim.values
 BP=pd.read_csv("data/benchmark_bleaching_panel_v2.csv",low_memory=False)
 BP=BP[BP.region.isin(PROV)]
 VAR_P="Past-only " + ("linear" if LINEAR else "mixed")
-rows,slopes=[],[]
-for cut in ROWS:
-	test=yr>=cut
-	ev=int(Y[T][test].sum())
-	base=dict(row=cut,fit="2002-" + str(cut-1),test_rule=PAST_ONLY_TEST,n=int(test.sum()),n_events=ev,sufficient=ev>=MIN_EV,
-		train_n=int((BP.Date_Year<cut).sum()),train_dhw4=int(((BP.Date_Year<cut)&(BP.DHW>=4)).sum()),
-		train_b30=int(((BP.Date_Year<cut)&(BP.Percent_Bleached>=30)).sum()),
-		event_provinces=";".join(r + ":" + str(int((Y[T]&test&(reg==r)).sum())) for r in PROV if (Y[T]&test&(reg==r)).any()))
-	IM=Impact(("past_" if LINEAR else "pastmix_") + str(cut))
-	slopes.append(dict(row=cut,**{m + "_form":IM.form[m] for m in PROV},**{m + "_f8":float(IM.bleach(np.array([8.0]),np.array([m]))[0]) for m in PROV}))
-	if ev<MIN_EV:
-		rows.append(dict(base,variant="insufficient"))
-		print(cut,": insufficient data,",ev,"events",flush=True)
-		continue
-	DHW=fit_dhw(cut-1)
-	m=np.ones(n,bool)                    #training (< cut) and test (>= cut) surveys
-	p,s=realise(IM,DHW,m)
-	pc,sc=clim(IM,m,cut)
-	tr=yr<cut
-	k={t:{l:k_train(p[t][l],Y[t],reg,tr) for l in L} for t in THRS}
-	kc={t:k_train(pc[t],Y[t],reg,tr) for t in THRS}
-	yesc=(pc[30]>=kc[30])&(pc[10]>=kc[10])
-	for l in L:
-		te=test_mask(cut,l)
-		yy=Y[T][te]
-		yes=(p[30][l]>=k[30][l])&(p[10][l]>=k[10][l])
-		rows.append(dict(base,variant=VAR_P,lead=l,**scores(yes[te],s[l][te],yy)))
-		rows.append(dict(base,variant="LOYO mixed (main)",lead=l,**scores(main_yes[l][te],main_s[l][te],yy)))
-		rows.append(dict(base,variant="Past-only clim",lead=l,**scores(yesc[te],sc[te],yy)))
-		rows.append(dict(base,variant="LOYO mixed clim",lead=l,**scores(main_cyes[te],main_cs[te],yy)))
-	r=pd.DataFrame(rows)
-	r=r[(r.row==cut)&(r.lead.isin([1,4,7]))]
-	print(cut,":",ev,"events; SEDI leads 1/4/7 past-only",r[r.variant==VAR_P].sedi.round(2).tolist(),
-		"main",r[r.variant=="LOYO mixed (main)"].sedi.round(2).tolist(),flush=True)
-R=pd.DataFrame(rows)
-R.to_csv(OUT + "bleaching_expanding" + SUF + ".csv",index=False)
-pd.DataFrame(slopes).to_csv(OUT + "bleaching_expanding_models" + SUF + ".csv",index=False)
-print("Saved",OUT + "bleaching_expanding" + SUF + ".csv")
+if PLOT_ONLY:
+	R=pd.read_csv(OUT + "bleaching_expanding" + SUF + ".csv")
+	slopes=pd.read_csv(OUT + "bleaching_expanding_models" + SUF + ".csv").to_dict("records")
+else:
+	rows,slopes=[],[]
+	for cut in ROWS:
+		test=yr>=cut
+		ev=int(Y[T][test].sum())
+		base=dict(row=cut,fit="2002-" + str(cut-1),test_rule=PAST_ONLY_TEST,n=int(test.sum()),n_events=ev,sufficient=ev>=MIN_EV,
+			train_n=int((BP.Date_Year<cut).sum()),train_dhw4=int(((BP.Date_Year<cut)&(BP.DHW>=4)).sum()),
+			train_b30=int(((BP.Date_Year<cut)&(BP.Percent_Bleached>=30)).sum()),
+			event_provinces=";".join(r + ":" + str(int((Y[T]&test&(reg==r)).sum())) for r in PROV if (Y[T]&test&(reg==r)).any()))
+		IM=Impact(("past_" if LINEAR else "pastmix_") + str(cut))
+		slopes.append(dict(row=cut,**{m + "_form":IM.form[m] for m in PROV},**{m + "_f8":float(IM.bleach(np.array([8.0]),np.array([m]))[0]) for m in PROV}))
+		if ev<MIN_EV:
+			rows.append(dict(base,variant="insufficient"))
+			print(cut,": insufficient data,",ev,"events",flush=True)
+			continue
+		DHW=fit_dhw(cut-1)
+		m=np.ones(n,bool)                    #training (< cut) and test (>= cut) surveys
+		p,s=realise(IM,DHW,m)
+		pc,sc=clim(IM,m,cut)
+		tr=yr<cut
+		k={t:{l:k_train(p[t][l],Y[t],reg,tr) for l in L} for t in THRS}
+		kc={t:k_train(pc[t],Y[t],reg,tr) for t in THRS}
+		yesc=(pc[30]>=kc[30])&(pc[10]>=kc[10])
+		for l in L:
+			te=test_mask(cut,l)
+			yy=Y[T][te]
+			yes=(p[30][l]>=k[30][l])&(p[10][l]>=k[10][l])
+			rows.append(dict(base,variant=VAR_P,lead=l,**scores(yes[te],s[l][te],yy)))
+			rows.append(dict(base,variant="LOYO mixed (main)",lead=l,**scores(main_yes[l][te],main_s[l][te],yy)))
+			rows.append(dict(base,variant="Past-only clim",lead=l,**scores(yesc[te],sc[te],yy)))
+			rows.append(dict(base,variant="LOYO mixed clim",lead=l,**scores(main_cyes[te],main_cs[te],yy)))
+		r=pd.DataFrame(rows)
+		r=r[(r.row==cut)&(r.lead.isin([1,4,7]))]
+		print(cut,":",ev,"events; SEDI leads 1/4/7 past-only",r[r.variant==VAR_P].sedi.round(2).tolist(),
+			"main",r[r.variant=="LOYO mixed (main)"].sedi.round(2).tolist(),flush=True)
+	R=pd.DataFrame(rows)
+	R.to_csv(OUT + "bleaching_expanding" + SUF + ".csv",index=False)
+	pd.DataFrame(slopes).to_csv(OUT + "bleaching_expanding_models" + SUF + ".csv",index=False)
+	print("Saved",OUT + "bleaching_expanding" + SUF + ".csv")
 
 #### Figure (layout of 102 after) and table ####
 FY=[c for c in ROWS if R[R.row==c].sufficient.iloc[0]]
-VAR=[(VAR_P,"Past-only clim","#d62828",VAR_P + " (DHW bias adjustment, impact model and k from earlier years)"),
-	("LOYO mixed (main)","LOYO mixed clim","0.15","Leave-one-year-out v2_mixed (main)")]
+VAR=[(VAR_P,"Past-only clim","#d62828","Past-only (DHW, impact model, k from earlier years)"),
+	("LOYO mixed (main)","LOYO mixed clim","0.15","Leave-one-year-out (main)")]
 def label(c):
 	b=R[R.row==c].iloc[0]
-	return (str(c) + "–" + str(YEND),"Train: " + format(int(b.train_n),",") + "\n  (" + format(int(b.train_dhw4),",") + " DHW ≥ 4)\nTest: "
+	return (str(c) + ("–" + str(YEND) if c<YEND else ""),"Train: " + format(int(b.train_n),",") + "\n  (" + format(int(b.train_dhw4),",") + " DHW ≥ 4)\nTest: "
 		+ format(int(b.n),",") + "\n  (" + format(int(b.n_events),",") + " ≥ 30%)")
+#Lead points with fewer than MIN_EV events in that lead's test sample are blanked (PAST_ONLY_TEST "init": e.g. 2024 at long leads)
+RF=R.copy()
+RF.loc[RF.events_lead<MIN_EV,["roc","sedi","hit_rate","false_alarm_rate","false_alarm_ratio","freq_bias"]]=np.nan
 if FY:
-	row_figure(R,FY,VAR,list(range(8)),label,"figs/hindcast_validation/v2_mixed/past_only_expanding_bleaching" + SUF + ".png",
+	row_figure(RF,FY,VAR,list(range(8)),label,"figs/hindcast_validation/v2_mixed/past_only_expanding_bleaching" + SUF + ".png",
 		xticklabels=["Obs." if x==0 else str(x) for x in range(8)])
 SL=pd.DataFrame(slopes).set_index("row")
 ab={"Caribbean":"TA","GBR":"GBR","NW_Pacific":"NWP","Coral_Triangle":"CT","Western_Indian_Ocean":"WIO"}
