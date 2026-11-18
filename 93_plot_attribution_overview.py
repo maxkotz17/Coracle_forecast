@@ -26,8 +26,8 @@ apply_figstyle()
 #"ts" (trial, user 2026-11-13): an extra top row of three panels, % of locations with heat-driven bleaching >= 30% (nested k rule
 #kn, as Figure 2 = 97 paper) in the Western Indian Ocean, Coral Triangle and Great Barrier Reef, forecast (red) vs counterfactual
 #forecast (black) of the latest initialisation (19's regional time series): solid = nested k rule (upper bound), dashed = 50% rule
-#(lower bound), shading = the range between them (user 2026-11-18, replacing the 5-95% over realisations: the rolling past-only
-#validation 106 shows the k rule over-calls by ~20-50% at short leads and the 50% rule under-calls increasingly with lead); the other
+#(lower bound), no shading (user 2026-11-18, replacing the 5-95% over realisations: the rolling past-only validation 106 shows
+#the k rule over-calls by ~20-50% at short leads and the 50% rule under-calls increasingly with lead); the other
 #panels shift to d-f.
 #Map centred on 160E with dark grey dots at the reefs of the provinces without a forecast (mapstyle.py, user 2026-11-13).
 #Usage: python 93_plot_attribution_overview.py [tag, default <coracle_utils.LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed] [ts]
@@ -65,9 +65,7 @@ if TS:
 			d=T[(T.region==reg)&(T.scenario==sc)]
 			x,p50=[d[d.rule==ru].sort_values("month").set_index("month")["median"] for ru in ("kn","p50")]
 			p50=p50.reindex(x.index)
-			#Range between the two products (user 2026-11-18, after the rolling past-only validation 106): 50% rule = lower bound
-			#(under-calls increasingly with lead), tuned nested k = upper bound (over-calls by ~20-50% at short leads)
-			axt.fill_between(x.index,np.minimum(x,p50),np.maximum(x,p50),color=col,alpha=al,lw=0)
+			#Two curves, no shading (user 2026-11-18): 50% rule = lower bound, tuned nested k = upper bound
 			x=x.reset_index()
 			p50=p50.reset_index()
 			axt.plot(p50.month,p50["median"],color=col,lw=1.1,ls=(0,(3,1.5)))
@@ -87,8 +85,7 @@ if TS:
 		if k==0:
 			from matplotlib.patches import Patch
 			axt.legend(handles=[Line2D([],[],color="#d62828",lw=1.4,label="Forecast"),Line2D([],[],color="black",lw=1.4,label="Counterfactual forecast"),
-				Line2D([],[],color="0.4",lw=1.4,label="Tuned k rule"),Line2D([],[],color="0.4",lw=1.1,ls=(0,(3,1.5)),label="50% rule"),
-				Patch(color="0.4",alpha=0.25,lw=0,label="Range between the rules")],frameon=True,facecolor="white",edgecolor="none",framealpha=0.85,loc="upper left",fontsize=6,handlelength=1.8,borderpad=0.3)
+				Line2D([],[],color="0.4",lw=1.4,label="Tuned k rule"),Line2D([],[],color="0.4",lw=1.1,ls=(0,(3,1.5)),label="50% rule")],frameon=False,loc="upper left",fontsize=6,handlelength=1.8,borderpad=0.3)
 else:
 	fig=plt.figure(figsize=(WIDTH,5.2))
 	gs=gridspec.GridSpec(2,2,figure=fig,height_ratios=[1.3,1],hspace=0.3,wspace=0.25,left=0.08,right=0.98,top=0.985,bottom=0.1)
