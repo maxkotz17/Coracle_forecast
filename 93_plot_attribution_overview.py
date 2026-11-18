@@ -25,8 +25,9 @@ apply_figstyle()
 #   >= 10% and >= 30% (21's fafr_panel; values at FAFR 0.5 and 0.8, dashed)
 #"ts" (trial, user 2026-11-13): an extra top row of three panels, % of locations with heat-driven bleaching >= 30% (nested k rule
 #kn, as Figure 2 = 97 paper) in the Western Indian Ocean, Coral Triangle and Great Barrier Reef, forecast (red) vs counterfactual
-#forecast (black) of the latest initialisation (19's regional time series): solid = nested k rule, dashed = 50% rule, shading = 5-95%
-#over the realisations of the % of locations reaching 30% (19 rule "realisations", as the bands of e; user 2026-11-13); the other
+#forecast (black) of the latest initialisation (19's regional time series): solid = nested k rule (upper bound), dashed = 50% rule
+#(lower bound), shading = the range between them (user 2026-11-18, replacing the 5-95% over realisations: the rolling past-only
+#validation 106 shows the k rule over-calls by ~20-50% at short leads and the 50% rule under-calls increasingly with lead); the other
 #panels shift to d-f.
 #Map centred on 160E with dark grey dots at the reefs of the provinces without a forecast (mapstyle.py, user 2026-11-13).
 #Usage: python 93_plot_attribution_overview.py [tag, default <coracle_utils.LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed] [ts]
@@ -62,8 +63,13 @@ if TS:
 		axt=fig.add_subplot(gst[k])
 		for sc,col,al in [("cf","black",0.2),("fact","#d62828",0.18)]:
 			d=T[(T.region==reg)&(T.scenario==sc)]
-			x,r,p50=[d[d.rule==ru].sort_values("month") for ru in ("kn","realisations","p50")]
-			axt.fill_between(r.month,r.p05,r.p95,color=col,alpha=al,lw=0)
+			x,p50=[d[d.rule==ru].sort_values("month").set_index("month")["median"] for ru in ("kn","p50")]
+			p50=p50.reindex(x.index)
+			#Range between the two products (user 2026-11-18, after the rolling past-only validation 106): 50% rule = lower bound
+			#(under-calls increasingly with lead), tuned nested k = upper bound (over-calls by ~20-50% at short leads)
+			axt.fill_between(x.index,np.minimum(x,p50),np.maximum(x,p50),color=col,alpha=al,lw=0)
+			x=x.reset_index()
+			p50=p50.reset_index()
 			axt.plot(p50.month,p50["median"],color=col,lw=1.1,ls=(0,(3,1.5)))
 			axt.plot(x.month,x["median"],color=col,lw=1.4,solid_capstyle="round")
 		axt.set_title(rlab[reg],loc="left",fontsize=7,pad=3)
@@ -82,7 +88,7 @@ if TS:
 			from matplotlib.patches import Patch
 			axt.legend(handles=[Line2D([],[],color="#d62828",lw=1.4,label="Forecast"),Line2D([],[],color="black",lw=1.4,label="Counterfactual forecast"),
 				Line2D([],[],color="0.4",lw=1.4,label="Tuned k rule"),Line2D([],[],color="0.4",lw=1.1,ls=(0,(3,1.5)),label="50% rule"),
-				Patch(color="0.4",alpha=0.25,lw=0,label="5–95% over realisations")],frameon=True,facecolor="white",edgecolor="none",framealpha=0.85,loc="upper left",fontsize=6,handlelength=1.8,borderpad=0.3)
+				Patch(color="0.4",alpha=0.25,lw=0,label="Range between the rules")],frameon=True,facecolor="white",edgecolor="none",framealpha=0.85,loc="upper left",fontsize=6,handlelength=1.8,borderpad=0.3)
 else:
 	fig=plt.figure(figsize=(WIDTH,5.2))
 	gs=gridspec.GridSpec(2,2,figure=fig,height_ratios=[1.3,1],hspace=0.3,wspace=0.25,left=0.08,right=0.98,top=0.985,bottom=0.1)
