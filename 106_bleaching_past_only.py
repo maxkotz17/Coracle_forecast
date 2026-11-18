@@ -179,6 +179,7 @@ if not FROZEN:
 		M=pd.read_csv(OUT + "bleaching_rolling_models" + SUF + ".csv").set_index("row")
 	else:
 		PY={l:np.zeros(n,bool) for l in L}
+		PP={t:{l:np.full(n,np.nan) for l in L} for t in THRS}      #fraction of realisations >= t (50% rule, user 2026-11-18)
 		PS={l:np.full(n,np.nan) for l in L}
 		CY,CS=np.zeros(n,bool),np.full(n,np.nan)
 		models=[]
@@ -198,6 +199,8 @@ if not FROZEN:
 			for l in L:
 				PY[l][sel]=((p[30][l]>=k[30][l])&(p[10][l]>=k[10][l]))[te]
 				PS[l][sel]=s[l][te]
+				for t in THRS:
+					PP[t][l][sel]=p[t][l][te]
 			CY[sel]=((pc[30]>=kc[30])&(pc[10]>=kc[10]))[te]
 			CS[sel]=sc[te]
 			print(Y0,":",int(Y[T][sel].sum()),"events of",int(sel.sum()),"surveys",flush=True)
@@ -205,7 +208,8 @@ if not FROZEN:
 		M.reset_index().to_csv(OUT + "bleaching_rolling_models" + SUF + ".csv",index=False)
 		tested=np.isin(yr,TY)
 		pd.DataFrame(dict(survey=S.survey.values[tested],year=yr[tested],region=reg[tested],obs_heat_driven=obs_adj[tested],
-			**{"yes_" + str(l):PY[l][tested] for l in L},**{"s_" + str(l):PS[l][tested] for l in L},yes_clim=CY[tested],
+			**{"yes_" + str(l):PY[l][tested] for l in L},**{"s_" + str(l):PS[l][tested] for l in L},
+			**{"p" + str(t) + "_" + str(l):PP[t][l][tested] for t in THRS for l in L},yes_clim=CY[tested],
 			s_clim=CS[tested])).to_parquet(OUT + "bleaching_rolling_surveys" + SUF + ".parquet",index=False)
 		rows=[]
 		for rk,sel in [("All",tested)]+[(str(Y0),yr==Y0) for Y0 in TY]:
@@ -224,6 +228,8 @@ if not FROZEN:
 			yy=Y[T][sel]
 			for l in L:
 				rows.append(dict(base,variant=VAR_P,lead=l,**scores(PY[l][sel],PS[l][sel],yy)))
+				#50% rule (no tuning): >= 50% of realisations reach 30%; same score, so its ROC area is not repeated
+				rows.append(dict(base,variant=VAR_P + " (50%)",lead=l,**dict(scores(PP[30][l][sel]>=0.5,PS[l][sel],yy),roc=np.nan)))
 				rows.append(dict(base,variant=VC[0],lead=l,**scores(main_yes[l][sel],main_s[l][sel],yy)))
 				rows.append(dict(base,variant="Past-only clim",lead=l,**scores(CY[sel],CS[sel],yy)))
 				rows.append(dict(base,variant=VC[1],lead=l,**scores(main_cyes[sel],main_cs[sel],yy)))
@@ -235,8 +241,9 @@ if not FROZEN:
 	#Figure: pooled row first, then the years with enough events
 	FY=["All"]+[str(c) for c in TY if str(c) in set(R[R.sufficient.astype(bool)].row)]
 	FY=[c for c in FY if c in set(R[R.sufficient.astype(bool)].row)]
-	VAR=[(VAR_P,"Past-only clim","#d62828","Past-only (DHW, impact model, k up to the year before)"),
-		(VC[0],VC[1],"0.15","Leave-one-year-out (main)")]
+	VAR=[(VAR_P,"Past-only clim","#d62828","Past-only, tuned k (DHW, impact model, k up to the year before)"),
+		(VAR_P + " (50%)",None,"#f4a261","Past-only, 50% rule"),
+		(VC[0],VC[1],"0.15","Leave-one-year-out (main), tuned k")]
 	def label(c):
 		b=R[R.row==c].iloc[0]
 		test="Test: " + format(int(b.n),",") + "\n  (" + format(int(b.n_events),",") + " ≥ 30%)"

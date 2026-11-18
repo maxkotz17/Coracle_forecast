@@ -37,7 +37,7 @@ def row_figure(R,rows,variants,X,row_label,fn,xticklabels=None,clim_label="Clima
 			ax.grid(axis="y",color="0.92",lw=0.5)
 			ax.axhline({"sedi":0,"freq_bias":1,"roc":0.5}.get(mm,np.nan),color="0.6",lw=0.5)
 			for v,vc,c,_ in variants:
-				for vv,ls,mk in [(v,"-","o"),(vc,"--",None)]:
+				for vv,ls,mk in [(v,"-","o")]+([(vc,"--",None)] if vc else []):
 					d=d0[d0.variant==vv].copy()
 					if not len(d):
 						continue
@@ -45,8 +45,9 @@ def row_figure(R,rows,variants,X,row_label,fn,xticklabels=None,clim_label="Clima
 					d=d.set_index("lead").reindex(X)
 					ax.plot(X,d[mm],ls,color=c,lw=0.8 if mk else 0.6,marker=mk,ms=1.8,zorder=2 if mk else 1)
 	fig.legend([Line2D([],[],color=c,lw=0.8,marker="o",ms=2.5) for _,_,c,_ in variants]+[Line2D([],[],color="0.3",ls="--",lw=0.6)],
-		[l for _,_,_,l in variants]+[clim_label],loc="upper center",ncol=3,frameon=False,fontsize=6.3)
-	fig.tight_layout(rect=(0.115,0,1,1-0.3/fig.get_figheight()),h_pad=0.4,w_pad=0.3)
+		[l for _,_,_,l in variants]+[clim_label],loc="upper center",ncol=min(len(variants)+1,3),frameon=False,fontsize=6.3)
+	top=0.3+0.12*((len(variants)+1+2)//3-1)
+	fig.tight_layout(rect=(0.115,0,1,1-top/fig.get_figheight()),h_pad=0.4,w_pad=0.3)
 	for i,rk in enumerate(rows):
 		title,detail=row_label(rk)
 		p=axs[i,0].get_position()
