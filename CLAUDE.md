@@ -212,10 +212,11 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
 - Past-only validation (user 2026-11-18, 103-107): Andreas's expanding-window bias adjustments `/esarchive/Coracle/forecast_sst/expanding_window/dhw/fit_2002-<end>/`
   (end 2016-2024; every fit holds every init 1985-2026, same method and reference observations as the main product). Frozen rule: one
   fit per start year (Y0 uses `fit_2002-(Y0-1)` for training reforecasts and test forecasts), not rolling. Impact-model form re-selected by
-  ΔBIC on the training surveys (105). Target stays heat_driven_obs (full-fit baseline). Members 0-24 throughout. Open (asked Andreas
-  2026-11-18): does "fit 2002-2016" mean inits or target months up to 2016 (`coracle_utils.PAST_ONLY_TEST`: "init" until answered,
-  "target" if target months), and fits 2002-2015/17/19/21/23 to start rows at 2016, 2018, 2020, 2022, 2024 (more bleaching surveys).
-  First results (2026-11-18, "init" rule, fits 2016-2024): DHW >= 4 past-only ~ main, SEDI leads 1 / 4 / 7 0.97 / 0.77-0.83 / 0.71-0.80 vs main
+  ΔBIC on the training surveys (105). Target stays heat_driven_obs (full-fit baseline). Members 0-24 throughout. Fit boundary (Andreas
+  2026-11-18): "fit 2002-2016" uses the CoralTemp observations of 2002-2016 and bias-adjusts all years, so every target month from Y0-01
+  is out of sample at every lead (`coracle_utils.PAST_ONLY_TEST = "target"`; "init" = stricter variant). Open (asked Andreas): fits
+  2002-2015/17/19/21/23 to start rows at 2016, 2018, 2020, 2022, 2024 (more bleaching surveys).
+  First results (2026-11-18, superseded "init" rule, fits 2016-2024): DHW >= 4 past-only ~ main, SEDI leads 1 / 4 / 7 0.97 / 0.77-0.83 / 0.71-0.80 vs main
   0.97-0.98 / 0.78-0.85 / 0.72-0.83 (past-only 0.01-0.05 lower from lead 3; bias 0.95-1.13), far above the past-only climatology (0.40-0.51;
   the LOYO climatology is higher, 0.43-0.49, as it sees later warming); 103 fit=main reproduces 26's survey DHW exactly. Bleaching >= 30%:
   past-only ~ main at leads 0-2, lower at lead 4 for start years 2017-2019 (0.48-0.63 vs 0.61-0.72), higher at lead 7 (0.21-0.39 vs

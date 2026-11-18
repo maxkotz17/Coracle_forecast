@@ -32,12 +32,12 @@ def hindcast_only(df,col="target"):
 #Past-only ("no future data") validation (user 2026-11-18): Andreas's expanding-window bias adjustments, one folder per fitting
 #period fit_2002-<end> with forecast DHW for EVERY initialization 1985-2026 (same format and method as dhw/). A start year Y0 uses
 #fit_2002-(Y0-1) for all its forecasts (frozen rule, user 2026-11-18), training (k, impact models, climatology) on years < Y0.
-#PAST_ONLY_TEST: which forecasts count as out of sample for Y0. "init" (default until Andreas confirms whether the fitting
-#period refers to initialisations or target months): only forecasts initialised from Y0-01, so at lead l the test window starts
-#at target month Y0-01 + (l - 1) (an init in Y0 - 1 lies inside the fitting period if it is defined by initialisation year);
-#"target": every target month from Y0-01 (valid if the fit only used target months up to Y0 - 1).
+#PAST_ONLY_TEST: which forecasts count as out of sample for Y0. "target" (Andreas 2026-11-18: fit 2002-2016 uses the CoralTemp
+#observations of 2002-2016, then bias-adjusts every year): every target month from Y0-01 at every lead (a forecast initialised in
+#Y0 - 1 for a target in Y0 was adjusted without that target's observations). "init" (stricter, used before his answer): only
+#forecasts initialised from Y0-01, so at lead l the test window starts at target month Y0-01 + (l - 1).
 EXPANDING_DIR=FORECAST_DIR + "expanding_window/dhw/"
-PAST_ONLY_TEST="init"
+PAST_ONLY_TEST="target"
 def expanding_fits():
 	"""End years of the available expanding-window fits (fit_2002-<end>), sorted."""
 	if not os.path.isdir(EXPANDING_DIR):
