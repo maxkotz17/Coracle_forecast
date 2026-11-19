@@ -210,13 +210,13 @@ def brace(x0,x1,y,h,label):
 	xx=x0+np.r_[xh,w-xh[::-1]]/fig.get_figwidth()
 	fig.add_artist(Line2D(xx,y+h*yy,color="k",lw=0.6,transform=fig.transFigure))
 	fig.text((x0+x1)/2,y+h+0.03/H,label,ha="center",va="bottom",fontsize=6)
-#Row titles (one line, user 2026-11-19) and braces over the static (c-d, g-h) and rolling (e, i) panels
+#Row titles (one line, user 2026-11-19) and braces over the static (b-d, f-h; user 2026-11-19) and rolling (e, i) panels
 for i,(t,lab) in enumerate([("Heat exposure validation (DHW ≥ 4 °C-weeks)","Static bias adjustment"),
 		("Mass bleaching validation (≥ 30% of coral colonies bleached)","Leave-one-year-out bleaching models")]):
 	pb,pc,pd_,pe=[axs[i,k].get_position() for k in range(4)]
 	yb=pb.y1+0.2/H                                               #brace base, above the panel letters
 	hb=0.06/H
-	brace(pc.x0,pd_.x1,yb,hb,lab)
+	brace(pb.x0,pd_.x1,yb,hb,lab)
 	brace(pe.x0,pe.x1,yb,hb,"Rolling past-only")
 	fig.text((pb.x0+pe.x1)/2,yb+hb+0.2/H,t,ha="center",va="bottom",fontsize=7)
 fn=FIG + "skill_overview_LOYO+pastonly.png"
