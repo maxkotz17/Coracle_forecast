@@ -210,17 +210,21 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   (user 2026-10-30; ratio of medians per 0.25° cell, grey where peak < 1 DHW / 2% bleaching); coracle_v1 maps keep absolute values.
   Bleaching levels use a zero-DHW baseline (state this in captions).
 - Past-only validation (user 2026-11-18, 103-107): Andreas's expanding-window bias adjustments `/esarchive/Coracle/forecast_sst/expanding_window/dhw/fit_2002-<end>/`
-  (end 2016-2024; every fit holds every init 1985-2026, same method and reference observations as the main product). Frozen rule: one
+  (end 2015-2024, fit 2002-2015 added 2026-11-19 for test year 2016; every fit holds every init 1985-2026, same method and reference observations as the main product). Frozen rule: one
   fit per start year (Y0 uses `fit_2002-(Y0-1)` for training reforecasts and test forecasts), not rolling. Impact-model form re-selected by
   ΔBIC on the training surveys (105). Target stays heat_driven_obs (full-fit baseline). Members 0-24 throughout. Fit boundary (Andreas
   2026-11-18): "fit 2002-2016" uses the CoralTemp observations of 2002-2016 and bias-adjusts all years, so every target month from Y0-01
-  is out of sample at every lead (`coracle_utils.PAST_ONLY_TEST = "target"`; "init" = stricter variant). Open (asked Andreas): fits
-  2002-2015/17/19/21/23 to start rows at 2016, 2018, 2020, 2022, 2024 (more bleaching surveys).
+  is out of sample at every lead (`coracle_utils.PAST_ONLY_TEST = "target"`; "init" = stricter variant). Fit 2002-2015 delivered
+  2026-11-19 (rolling test year 2016); open (asked Andreas): fits 2002-2017/19/21/23 for the frozen start rows 2018, 2020, 2022, 2024.
   ROLLING design (user 2026-11-18, MAIN, closest to the operational product; replaces frozen as the main presentation): every test year
   Y forecast with fit_2002-(Y-1), pastmix_Y impact models, k and climatology from years < Y, scored on year Y only; pooled row (one
   contingency table over all test years) + one row per year (bleaching: years with < 30 events only in the pooled row) → 104 `design`
   column, 106 default (`frozen` = old expanding windows), 107 default; `past_only_rolling_{dhw,bleaching}[...].png`, per-survey
-  predictions `model_outputs/past_only/bleaching_rolling_surveys.parquet`. Rolling results (2026-11-18, fits 2016-2024): DHW >= 4 pooled
+  predictions `model_outputs/past_only/bleaching_rolling_surveys.parquet`. Update 2026-11-19 with fit 2002-2015 (test year 2016 added): DHW >= 4 pooled
+  2016-2025 SEDI leads 1 / 4 / 7 past-only 0.97 / 0.79 / 0.77 vs main 0.97 / 0.81 / 0.78; 2016 alone 0.95 / 0.81 / 0.82 vs 0.96 / 0.84 / 0.81
+  (DHW >= 8: 0.97 / 0.63 / 0.64 vs 0.98 / 0.71 / 0.65); bleaching >= 30% pooled 2016-2024 (8,316 surveys, 2,348 events; 2016: 848 events of
+  2,398) past-only 0.78 / 0.44 / 0.44 vs main 0.69 / 0.50 / 0.42, 2016 alone 0.77 / 0.51 / 0.46 vs 0.76 / 0.61 / 0.51 (past-only bias up
+  to ~1.5 at leads 4-7). Rolling results (2026-11-18, fits 2016-2024): DHW >= 4 pooled
   2017-2025 SEDI leads 1 / 4 / 7 past-only 0.97 / 0.79 / 0.77 vs main 0.97 / 0.81 / 0.78 (climatologies 0.47), per year at most ~0.07
   below main; bleaching >= 30% pooled 2017-2024 (5,918 surveys, 1,500 events; 2017: 689, 2020: 454, 2023: 263, 2024: 48, other years
   < 30) past-only 0.79 / 0.38 / 0.39 vs main 0.67 / 0.42 / 0.35 at leads 1 / 4 / 7 (climatologies ~0.15-0.2), ROC past-only >= main at
