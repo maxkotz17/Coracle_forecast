@@ -81,6 +81,12 @@ AS=AS[AS.region=="Global"].set_index(["stratum","lead_month"])
 DS=pd.read_csv(D + "dhw_vs_clim.csv")
 BB30=pd.read_csv(OUT + "t30/skill_vs_clim.csv")
 TT=pd.read_csv(OUT + "timing_anomcorr.csv")
+TS=pd.read_csv(OUT + "timing_series.csv")                  #region-seasons of the bleaching anomaly correlation (75)
+TT_Y0,TT_Y1=int(TS.season.min()),int(TS.season.max())
+from coracle_utils import FORECAST_PROVINCES
+SP=pd.read_parquet(OUT + "survey_prob.parquet",columns=["Date_Year","region"])       #validation surveys (47 -> 75)
+SP=SP[SP.region.isin(FORECAST_PROVINCES)]
+BY0,BY1=int(SP.Date_Year.min()),int(SP.Date_Year.max())
 #DHW rolling past-only (104): pool the per-year contingency counts of the test years P0-P1
 R=pd.read_csv(D + "expanding/dhw_past_only.csv",dtype={"start_year":str})
 R=R[(R.group=="Global")&(R.design=="rolling")&(R.start_year!="All")]
@@ -104,8 +110,8 @@ BL_ROLL={"static_k":"LOYO mixed (main)","roll_50":"Past-only mixed (50%)","roll_
 BL_CLIM={"static_k":"LOYO mixed clim","roll_k":"Past-only clim"}
 
 #### Figure ####
-fig=plt.figure(figsize=(WIDTH,6.3))
-gs=gridspec.GridSpec(4,4,figure=fig,height_ratios=[1.2,1,1,0.12],hspace=0.62,wspace=0.55,left=0.09,right=0.95,top=0.97,bottom=0.03)
+fig=plt.figure(figsize=(WIDTH,6.5))
+gs=gridspec.GridSpec(3,4,figure=fig,height_ratios=[1.2,1,1],hspace=1.0,wspace=0.55,left=0.09,right=0.95,top=0.97,bottom=0.115)
 axa=fig.add_subplot(gs[0,:])
 t0,t1=pd.Timestamp("2005-01-01"),G.target.max()
 axa.axvspan(pd.Timestamp("2026-05-01"),t1+pd.Timedelta(days=20),color="0.93",lw=0,zorder=0)     #2026/27 forecast period
@@ -136,19 +142,19 @@ for k,st in [("El Nino","El Nino"),("non-El Nino","non El Nino"),("All","all")]:
 	d=AS.loc[st].sort_index()
 	line(ax,d.index,d.anom_corr,scol[k],d.significant.values.astype(bool),lw=1.8 if k=="All" else 1.2,zorder=3 if k=="All" else 2)
 xaxis(ax,False)
-ax.set_ylabel("DHW ≥ 4\nanomaly correlation")
+ax.set_ylabel("Anomaly correlation\n(1985–2026)")
 for prod,met in [("static_50","sedi"),("static_k","sedi_k")]:
 	static_panel(axs[0,1],DS,met,prod,True,False)
-axs[0,1].set_ylabel("DHW ≥ 4\nSEDI (1985–2026)")
+axs[0,1].set_ylabel("SEDI\n(1985–2026)")
 for prod,met in [("static_50","hit_rate_P1"),("static_k","hit_rate_P2")]:
 	static_panel(axs[0,2],DS,met,prod,False,False)
-axs[0,2].set_ylabel("DHW ≥ 4\nhit rate (1985–2026)")
+axs[0,2].set_ylabel("Hit rate\n(1985–2026)")
 ax=axs[0,3]
 for prod in ["static_k","roll_50","roll_k"]:
 	line(ax,RD.index,RD[DHW_ROLL[prod]].values,PROD[prod][0],lw=1.6 if prod=="static_k" else 1.2,zorder=3 if prod=="roll_k" else 2)
 for prod,v in DHW_CLIM.items():
 	ax.axhline(RD.loc[1,v],color=PROD[prod][0],ls="--",lw=0.7,zorder=0)
-ax.set_ylabel("DHW ≥ 4\nSEDI (" + str(P0) + "–" + str(P1) + ")")
+ax.set_ylabel("SEDI\n(" + str(P0) + "–" + str(P1) + ")")
 for ax in axs[0,1:]:
 	xaxis(ax,False)
 
@@ -159,19 +165,19 @@ for k in ["El Nino","non-El Nino"]:     #strata without markers (too few El Nino
 	line(ax,xpos(d.index),d.value.values,scol[k])
 d=TT[TT.region=="All"].set_index("lead").sort_index()
 line(ax,xpos(d.index),d.value.values,"k",d.significant.astype("boolean").fillna(False).values.astype(bool),lw=1.8,zorder=3)
-ax.set_ylabel("Bleaching\nanomaly correlation")
+ax.set_ylabel("Anomaly correlation\n(" + str(TT_Y0) + "–" + str(TT_Y1) + ")")
 for prod,met in [("static_50","sedi_P1"),("static_k","sedi_P3")]:
 	static_panel(axs[1,1],BB30,met,prod,True,True)
-axs[1,1].set_ylabel("Bleaching ≥ 30%\nSEDI (1986–2024)")
+axs[1,1].set_ylabel("SEDI\n(" + str(BY0) + "–" + str(BY1) + ")")
 for prod,met in [("static_50","hit_rate_P1"),("static_k","hit_rate_P3")]:
 	static_panel(axs[1,2],BB30,met,prod,False,True)
-axs[1,2].set_ylabel("Bleaching ≥ 30%\nhit rate (1986–2024)")
+axs[1,2].set_ylabel("Hit rate\n(" + str(BY0) + "–" + str(BY1) + ")")
 ax=axs[1,3]
 for prod in ["static_k","roll_50","roll_k"]:
 	line(ax,xpos(RB.index),RB[BL_ROLL[prod]].values,PROD[prod][0],lw=1.6 if prod=="static_k" else 1.2,zorder=3 if prod=="roll_k" else 2)
 for prod,v in BL_CLIM.items():
 	ax.axhline(RB.loc[1,v],color=PROD[prod][0],ls="--",lw=0.7,zorder=0)
-ax.set_ylabel("Bleaching ≥ 30%\nSEDI (" + str(P0) + "–" + str(P1) + ")")
+ax.set_ylabel("SEDI\n(" + str(P0) + "–" + str(P1) + ")")
 for ax in axs[1]:
 	xaxis(ax,True)
 
@@ -188,6 +194,10 @@ hs=[Line2D([],[],color=scol[s_],lw=1.2,marker="o",ms=3) for s_ in scol]
 hp=[Line2D([],[],color=PROD[p][0],lw=1.2) for p in ["static_k","static_50","roll_k","roll_50"]]
 fig.legend(hs+[Line2D([],[],color="0.3",ls="--",lw=0.7)]+hp,[slab[s_] for s_ in scol]+["Climatology (same rule / bias adjustment)"]+[PROD[p][1] for p in ["static_k","static_50","roll_k","roll_50"]],
 	frameon=False,loc="lower center",bbox_to_anchor=(0.5,0.0),ncol=4,fontsize=6,handlelength=1.6,columnspacing=1.5)
+#Row titles (user 2026-11-19), centred above each row of skill panels
+for i,t in enumerate(["Heat exposure validation\n(DHW ≥ 4 °C-weeks)","Mass bleaching validation\n(≥ 30% of coral colonies bleached)"]):
+	b0,b1=axs[i,0].get_position(),axs[i,3].get_position()
+	fig.text((b0.x0+b1.x1)/2,b0.y1+0.035,t,ha="center",va="bottom",fontsize=7,fontweight="bold",linespacing=1.2)
 fn=FIG + "skill_overview_LOYO+pastonly.png"
 fig.savefig(fn,dpi=300)
 print("Saved",fn)
