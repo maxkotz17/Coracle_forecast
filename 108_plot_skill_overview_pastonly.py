@@ -110,8 +110,13 @@ BL_ROLL={"static_k":"LOYO mixed (main)","roll_50":"Past-only mixed (50%)","roll_
 BL_CLIM={"static_k":"LOYO mixed clim","roll_k":"Past-only clim"}
 
 #### Figure ####
-fig=plt.figure(figsize=(WIDTH,6.5))
-gs=gridspec.GridSpec(3,4,figure=fig,height_ratios=[1.2,1,1],hspace=1.0,wspace=0.55,left=0.09,right=0.95,top=0.97,bottom=0.115)
+#Vertical layout in inches (user 2026-11-19): a | gap (a's ticks, row title, braces) | DHW row | gap (x labels, title, braces) |
+#bleaching row | x labels + legend
+HIN=[1.3,0.92,1.2,1.12,1.2]
+TOP_IN,BOT_IN=0.17,0.72
+H=TOP_IN+sum(HIN)+BOT_IN
+fig=plt.figure(figsize=(WIDTH,H))
+gs=gridspec.GridSpec(5,4,figure=fig,height_ratios=HIN,hspace=0,wspace=0.55,left=0.09,right=0.95,top=1-TOP_IN/H,bottom=BOT_IN/H)
 axa=fig.add_subplot(gs[0,:])
 t0,t1=pd.Timestamp("2005-01-01"),G.target.max()
 axa.axvspan(pd.Timestamp("2026-05-01"),t1+pd.Timedelta(days=20),color="0.93",lw=0,zorder=0)     #2026/27 forecast period
@@ -134,7 +139,7 @@ axa.legend(frameon=False,loc="upper left")
 sm=plt.cm.ScalarMappable(cmap=cmap,norm=matplotlib.colors.BoundaryNorm(np.arange(0.5,8.5),7))
 cb=fig.colorbar(sm,ax=axa,fraction=0.02,pad=0.01,ticks=leads,aspect=15)
 cb.set_label("Forecast lead month")
-axs=np.array([[fig.add_subplot(gs[i,k]) for k in range(4)] for i in (1,2)])
+axs=np.array([[fig.add_subplot(gs[i,k]) for k in range(4)] for i in (2,4)])
 
 #DHW >= 4 row
 ax=axs[0,0]
@@ -194,10 +199,26 @@ hs=[Line2D([],[],color=scol[s_],lw=1.2,marker="o",ms=3) for s_ in scol]
 hp=[Line2D([],[],color=PROD[p][0],lw=1.2) for p in ["static_k","static_50","roll_k","roll_50"]]
 fig.legend(hs+[Line2D([],[],color="0.3",ls="--",lw=0.7)]+hp,[slab[s_] for s_ in scol]+["Climatology (same rule / bias adjustment)"]+[PROD[p][1] for p in ["static_k","static_50","roll_k","roll_50"]],
 	frameon=False,loc="lower center",bbox_to_anchor=(0.5,0.0),ncol=4,fontsize=6,handlelength=1.6,columnspacing=1.5)
-#Row titles (user 2026-11-19), centred above each row of skill panels
-for i,t in enumerate(["Heat exposure validation\n(DHW ≥ 4 °C-weeks)","Mass bleaching validation\n(≥ 30% of coral colonies bleached)"]):
-	b0,b1=axs[i,0].get_position(),axs[i,3].get_position()
-	fig.text((b0.x0+b1.x1)/2,b0.y1+0.035,t,ha="center",va="bottom",fontsize=7,fontweight="bold",linespacing=1.2)
+def brace(x0,x1,y,h,label):
+	"""Horizontal curly brace in figure coordinates over [x0, x1] (base at y, tip h above it) with its label above the tip."""
+	w=(x1-x0)*fig.get_figwidth()                                  #inches
+	beta=60.0                                                     #sharpness per inch
+	xh=np.linspace(0,w/2,200)
+	yh=1/(1+np.exp(-beta*(xh-xh[0])))+1/(1+np.exp(-beta*(xh-xh[-1])))
+	yy=np.r_[yh,yh[::-1]]
+	yy=(yy-yy.min())/(yy.max()-yy.min())
+	xx=x0+np.r_[xh,w-xh[::-1]]/fig.get_figwidth()
+	fig.add_artist(Line2D(xx,y+h*yy,color="k",lw=0.6,transform=fig.transFigure))
+	fig.text((x0+x1)/2,y+h+0.03/H,label,ha="center",va="bottom",fontsize=6)
+#Row titles (one line, user 2026-11-19) and braces over the static (c-d, g-h) and rolling (e, i) panels
+for i,(t,lab) in enumerate([("Heat exposure validation (DHW ≥ 4 °C-weeks)","Static bias adjustment"),
+		("Mass bleaching validation (≥ 30% of coral colonies bleached)","Leave-one-year-out bleaching models")]):
+	pb,pc,pd_,pe=[axs[i,k].get_position() for k in range(4)]
+	yb=pb.y1+0.2/H                                               #brace base, above the panel letters
+	hb=0.06/H
+	brace(pc.x0,pd_.x1,yb,hb,lab)
+	brace(pe.x0,pe.x1,yb,hb,"Rolling past-only")
+	fig.text((pb.x0+pe.x1)/2,yb+hb+0.2/H,t,ha="center",va="bottom",fontsize=7)
 fn=FIG + "skill_overview_LOYO+pastonly.png"
 fig.savefig(fn,dpi=300)
 print("Saved",fn)
