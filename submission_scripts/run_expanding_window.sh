@@ -3,8 +3,8 @@
 #   57 fit=<end> for every fit and year 1985-2026 (cell counts, 2 CPUs ~1 min per year: one job per fit, years in sequence),
 #   103 fit=<end> (forecast DHW at the validation surveys, 2 CPUs), then 104 (DHW past-only scores, 4 CPUs) after all 57 jobs.
 # Usage: bash submission_scripts/run_expanding_window.sh [end year ...]   (default: every fit in coracle_utils.EXPANDING_DIR)
-# Afterwards copy locally: skill/expanding/dhw_past_only*.csv -> data/skill/expanding/,
-#   bleach_validation/expanding/*.parquet -> data/bleach_validation/expanding/; then 107 and 106 locally.
+# Afterwards copy locally: skill/expanding/dhw_past_only.csv -> data/skill/expanding/,
+#   bleach_validation/expanding/*.parquet -> data/bleach_validation/expanding/; then locally submission_scripts/run_skill_figures.sh.
 cd ~/Coracle_forecast
 mkdir -p temp
 FITS="$@"
@@ -19,6 +19,4 @@ for f in $FITS; do
   sbatch -A bsc32 -q bsc_es -J s103_$f --cpus-per-task=2 --time=00:40:00 submission_scripts/run_py_part.sh 103_survey_dhw_expanding.py fit=$f
   echo "fit $f: 57 job $j"
 done
-for t in "" t8; do
-  sbatch -A bsc32 -q bsc_es -J p104$t --dependency=afterok$ids --cpus-per-task=4 --time=01:00:00 submission_scripts/run_py_part.sh 104_dhw_past_only.py $t
-done
+sbatch -A bsc32 -q bsc_es -J p104 --dependency=afterok$ids --cpus-per-task=4 --time=01:00:00 submission_scripts/run_py_part.sh 104_dhw_past_only.py

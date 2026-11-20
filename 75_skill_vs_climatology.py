@@ -17,7 +17,7 @@ from impact import Impact,threshold_arg
 #province model removed), also for the timing and within-site tests.
 #Three tests, each forecast (leads 1-7) and observed DHW (lead 0) against the climatology:
 # 1 pooled: ROC area (continuous score), Brier skill score (p vs p_clim) and SEDI of the 50% rule (P1) and of the
-#   regionally tuned k (P2; forecast: 41's LOYO k; climatology: k tuned the same way on p_clim), strata all / El Nino /
+#   regionally tuned k (P2; forecast: 41's LOYO k at this threshold; climatology: k tuned the same way on p_clim), strata all / El Nino /
 #   non-El Nino / coral reef province / region x El Nino -> skill_vs_clim.csv; also hit rate, false alarm rate / ratio and
 #   frequency bias of both rules (metric_P1 / _P2, forecast and climatology, no test; SI figure 78)
 # 2 timing (default threshold only; threshold-free): anomaly correlation of region-season mean % bleached, observed vs
@@ -101,10 +101,11 @@ pd.DataFrame(dict(survey=P.survey.values,p_clim=p_clim,s_clim=s_clim,n_years=nyr
 print("LOYO climatology: years per survey",int(nyr.min()),"-",int(nyr.max()),"; mean p_clim",round(float(p_clim.mean()),3),flush=True)
 
 #### Yes/no rules: 50% (P1) and regionally tuned k (P2), LOYO per region and held-out year (as 41) ####
-#k tuned at 10% for every threshold (user 2026-11-03: one consistent rule for the 10% and 30% products, nested by
-#construction); the climatology's k is tuned the same way on its own 10% probabilities
+#P2 = k tuned at THIS threshold (41 [t<N>], LOYO; user 2026-11-20: only bleaching >= 30% is shown, so the 30% rule is tuned at 30%
+#and not nested; was the 10% k for every threshold, user 2026-11-03); climatology: its own k tuned the same way on p_clim.
+#P3 (thresholds above 10% only, otherwise = P2; kept in the csv, not shown): nested k = P2 AND yes at 10% with the 10% k (user 2026-11-05)
 OUT10="model_outputs/" + SPEC + "/" + PSUB
-K=pd.read_csv(OUT10 + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
+K=pd.read_csv(OUT + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
 kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
 def tune_k(p,yy):
 	k=np.full(n,0.5)
@@ -116,25 +117,19 @@ def tune_k(p,yy):
 				fb=np.array([(p[tr]>=kk).sum() for kk in kgrid])/yy[tr].sum()
 				k[gi&(yr==Y)]=kgrid[np.argmin(np.abs(fb-1))]
 	return k
-if TSUB:
-	P10=pd.read_parquet(OUT10 + "survey_prob.parquet").set_index("survey").loc[P.survey]
-	C10=pd.read_parquet(OUT10 + "clim_loyo_survey.parquet").set_index("survey").loc[P.survey]
-	k_clim=tune_k(C10.p_clim.values,P10.y.values.astype(bool))
-else:
-	k_clim=tune_k(p_clim,y)
+k_clim=tune_k(p_clim,y)
 pF={l:P["p_" + str(l)].values for l in L}
 sF={l:P["s_" + str(l)].values for l in L}
 yes1F={l:pF[l]>=0.5 for l in L}
 yes2F={l:pF[l]>=K.reindex(list(zip(reg,np.full(n,l),yr))).values for l in L}
 yes1C,yes2C=p_clim>=0.5,p_clim>=k_clim
-#Nested k (P3, user 2026-11-05; thresholds above 10% only, otherwise = P2): yes where p >= the k tuned at THIS threshold (41 t<N>,
-#LOYO) AND yes at 10% with the 10% k; climatology: its own k tuned at this threshold AND its 10% k rule
 if TSUB:
-	K3=pd.read_csv(OUT + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
+	P10=pd.read_parquet(OUT10 + "survey_prob.parquet").set_index("survey").loc[P.survey]
+	C10=pd.read_parquet(OUT10 + "clim_loyo_survey.parquet").set_index("survey").loc[P.survey]
+	K10=pd.read_csv(OUT10 + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
 	k_clim10=tune_k(C10.p_clim.values,P10.y.values.astype(bool))
-	yes10F={l:P10["p_" + str(l)].values>=K.reindex(list(zip(reg,np.full(n,l),yr))).values for l in L}
-	yes3F={l:(pF[l]>=K3.reindex(list(zip(reg,np.full(n,l),yr))).values)&yes10F[l] for l in L}
-	yes3C=(p_clim>=tune_k(p_clim,y))&(C10.p_clim.values>=k_clim10)
+	yes3F={l:yes2F[l]&(P10["p_" + str(l)].values>=K10.reindex(list(zip(reg,np.full(n,l),yr))).values) for l in L}
+	yes3C=yes2C&(C10.p_clim.values>=k_clim10)
 else:
 	yes3F,yes3C=yes2F,yes2C
 

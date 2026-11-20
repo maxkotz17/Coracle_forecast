@@ -3,8 +3,9 @@
 # models (53), run locally (user 2026-10-30: rerun after the review of the external additions). HPC jobs 26 v2, 71 and 20
 # (per init) must have been submitted; 19 is submitted here after 41. Waits for the HPC jobs by name, copies outputs, runs:
 #  validation (LOYO impact models of 53, k tuned per impact region and lead in 41): 31 loyo -> 41 -> 47 (per-survey
-#    realisations) -> 75 (skill vs the leave-one-year-out climatology), for bleaching >= 10% and >= 30%; figures 60
-#    (Figure 1, and its anomcorr variant), 77, 78 (SI skill scores)
+#    realisations) -> 75 (skill vs the leave-one-year-out climatology), for bleaching >= 10% and >= 30%: the forecast k (41 allyears)
+#    and the reference rows of the rolling past-only test (106); the skill figures come from submission_scripts/run_skill_figures.sh
+#    (two independent tests, 2026-11-20; figures 60 / 77 / static 78 removed)
 #  forecast: 09, 12, 21, 35, 62 per init, GIFs 52 and 62
 # Usage: nohup bash submission_scripts/run_v2_validation_forecast.sh > logs_v2/driver.log 2>&1 &
 cd ~/Documents/projects/Coracle_forecast
@@ -38,14 +39,7 @@ done
 for t in "" t30; do
 	run $PY 47_probabilistic_skill.py $SPEC $t
 	run $PY 75_skill_vs_climatology.py $SPEC $t
-	run $PY 78_plot_skill_scores_SI.py $SPEC $t
 done
-#Figure 1 (main), 77 (SI) and the anomaly-correlation variant of Figure 1 (SI): bleaching from 75, DHW from 76 / 59
-#(76 runs on the HPC and does not depend on the surveys)
-scp -q "nord4:$FA/skill/{dhw_vs_clim.csv,dhw_within_site_sedi.csv}" data/skill/ || step "FAILED copy 76 outputs"
-run $PY 60_plot_skill_overview_v2.py $SPEC
-run $PY 60_plot_skill_overview_v2.py $SPEC anomcorr
-run $PY 77_plot_skill_vs_climatology.py $SPEC
 
 # 3. Forecast products from the HPC (19, 20)
 step "waiting for HPC jobs agg / exc"

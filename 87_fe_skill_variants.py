@@ -31,12 +31,18 @@ from skillplots import leads,yesno_metrics
 #Inputs: 47 survey_prob.parquet, 75 clim_loyo_survey.parquet (check), 80 baseline_adjusted_targets.csv (B_site), 26 v2 forecast
 #DHW, 71 survey_dhw_allyears.npz. Outputs: model_outputs/<spec>/fe_variants_skill.csv,
 #figs/hindcast_validation/<spec>/skill_scores_fe_variants.png, tables/fe_variants_skill_<spec>.{tex,pdf,jpg}
-#Usage: python 87_fe_skill_variants.py [spec, default v2_mixed]
+#Since 2026-11-20 (user): threshold argument (t30 = bleaching >= 30%, the only threshold now shown; rule P2 = k tuned at that threshold)
+#and l5yo = leave-5-years-out bias-adjusted DHW (103 fit=l5yo; 47 / 75 l5yo outputs) with the leave-one-year-out impact models.
+#Usage: python 87_fe_skill_variants.py [spec, default v2_mixed] [t30] [l5yo] -> model_outputs/<spec>/[l5yo/][t30/]fe_variants_skill.csv,
+#figs/hindcast_validation/<spec>/[l5yo/][t30/]skill_scores_fe_variants.png, tables/fe_variants_skill_<spec>[_t30][_l5yo].{tex,pdf,jpg}
 
-SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
-OUT="model_outputs/" + SPEC + "/"
-FIG="figs/hindcast_validation/" + SPEC + "/"
-THR=10
+from impact import threshold_arg
+from coracle_utils import product_arg
+SPEC=next((a for a in sys.argv[1:] if not a.startswith("t") and a!="l5yo"),"v2_mixed")
+THR,TSUB=threshold_arg(sys.argv[1:])
+PROD,PSUB=product_arg(sys.argv[1:])
+OUT="model_outputs/" + SPEC + "/" + PSUB + TSUB
+FIG="figs/hindcast_validation/" + SPEC + "/" + PSUB + TSUB
 N_REAL=1000
 NPERM=1000
 QQ=0.95
@@ -48,7 +54,7 @@ P=pd.read_parquet(OUT + "survey_prob.parquet")
 n=len(P)
 D="data/bleach_validation/"
 S=pd.read_csv(D + "surveys_v2.csv",low_memory=False).set_index("survey").loc[P.survey]
-Bl=pd.read_csv(OUT + "baseline_adjusted_targets.csv").set_index("survey").B_site.reindex(P.survey).values
+Bl=pd.read_csv("model_outputs/" + SPEC + "/baseline_adjusted_targets.csv").set_index("survey").B_site.reindex(P.survey).values
 assert np.isfinite(Bl).all()
 yr=P.Date_Year.values
 reg=P.region.values
@@ -63,7 +69,7 @@ IM=Impact(SPEC)
 models=IM.model_of(S.coord_id.values)
 eps_m=IM.draws(N_REAL,rng_b)
 member_idx=np.arange(N_REAL)%nmem
-F=pd.read_parquet(D + "survey_forecast_dhw_v2.parquet")
+F=pd.read_parquet(D + PSUB + "survey_forecast_dhw_v2.parquet")
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw").loc[P.survey]
 pF={v:{} for v in "abc"}
 sF={v:{} for v in "abc"}
@@ -217,7 +223,7 @@ if __name__=="__main__":
 			cells=[lab[v] if m=="roc" else "",ml]+[f(d.value[l]) + " (" + f(d.clim[l]) + ")" + ("$^*$" if d.significant[l] and d.value[l]>0 else "") for l in [0,1,4,7]]
 			body.append(" & ".join(cells) + " \\\\")
 		body.append("\\hline")
-	caption=("Bleaching hindcast skill (all " + format(n,",") + " validation surveys, threshold " + str(THR) + "\\%) under three "
+	caption=("Bleaching hindcast skill (all " + format(n,",") + " validation surveys, threshold " + str(THR) + "\\%" + ("; leave-5-years-out bias-adjusted DHW" if PSUB else "") + ") under three "
 		"treatments of the impact models' fixed effects (FE): (a) heat-driven forecast f(DHW) $-$ f(0) against total observed "
 		"bleaching; (b, main) heat-driven forecast against observed heat-driven bleaching (observed minus the zero-DHW baseline of "
 		"the province model's full fit); (c) full model prediction (heat-driven forecast + zero-DHW baseline of the "
@@ -242,7 +248,7 @@ Variant & Metric & Lead 0 (observed) & Lead 1 & Lead 4 & Lead 7 \\
 \end{minipage}
 \end{document}
 """)
-	name="tables/fe_variants_skill_" + SPEC
+	name="tables/fe_variants_skill_" + SPEC + ("_t" + str(THR) if TSUB else "") + ("_l5yo" if PSUB else "")
 	open(name + ".tex","w").write(tex)
 	subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
 	subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)

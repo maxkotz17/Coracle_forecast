@@ -17,10 +17,11 @@ apply_figstyle()
 #so the bias of the tuned rule varies by month. Dashed: the climatology (same rule, its own k) of that month. Filled
 #markers (ROC, SEDI): significantly better than the climatology (paired year-swap permutation, one-sided 95th
 #percentile; SEDI also > 0); H, F, FAR and bias have no test.
-#Usage: python 96_plot_skill_by_initmonth.py -> figs/hindcast_validation/v2_mixed/skill_scores_dhw_initmonth.png,
-#tables/skill_scores_dhw_initmonth.{tex,pdf,jpg}
+#Since 2026-11-20 (user) on the leave-5-years-out (L5YO) bias-adjusted DHW hindcasts with leave-one-year-out k and climatology (76 fit=l5yo initmonth).
+#Usage: python 96_plot_skill_by_initmonth.py -> figs/hindcast_validation/v2_mixed/l5yo/skill_scores_dhw_initmonth.png,
+#tables/skill_scores_dhw_initmonth_l5yo.{tex,pdf,jpg}
 
-FIG="figs/hindcast_validation/v2_mixed/"     #next to 78's skill_scores_dhw.png
+FIG="figs/hindcast_validation/v2_mixed/l5yo/"     #next to 78's l5yo/skill_scores_dhw.png
 cols=[("roc","ROC area"),("sedi","SEDI"),("hit_rate","Hit rate H"),("false_alarm_rate","False alarm rate F"),
 	("false_alarm_ratio","False alarm ratio"),("freq_bias","Frequency bias")]
 rules={"P1":"50% agreement","P2":"Tuned k"}
@@ -37,7 +38,7 @@ def key(m,r):
 		return {"P1":"sedi","P2":"sedi_k"}[r]
 	return m + "_" + r
 
-T=pd.read_csv("data/skill/dhw_vs_clim_tm.csv")
+T=pd.read_csv("data/skill/l5yo/dhw_vs_clim_tm.csv")
 T["tm"]=T.stratum.str[2:].astype(int)
 def series(m,r,lead):
 	"""Rows of metric m / rule r at this lead, indexed by initialisation month."""
@@ -95,7 +96,7 @@ for mo in X:
 hdr1=" & " + " & ".join("\\multicolumn{3}{c}{Lead month " + str(l) + "}" for l in LEADS)
 hdr2="Initialisation month & " + " & ".join(ml for l in LEADS for _,_,ml in mets)
 caption=("Hindcast skill for DHW $\\geq$ 4 at all reef cells of the forecast coral reef provinces by calendar initialisation "
-	"month (target months to April 2026, all hindcast years): ROC area of the forecast probability and SEDI of the 50\\% "
+	"month (target months to April 2026, all hindcast years; leave-5-years-out bias adjustment): ROC area of the forecast probability and SEDI of the 50\\% "
 	"agreement rule and of the rule tuned per coral reef province and lead to frequency bias 1 (leave-one-year-out, all "
 	"months). Values (flat leave-one-year-out climatology, same rule); $^*$ significantly better than the climatology "
 	"(paired year-swap permutation, one-sided 5\\%).")
@@ -120,7 +121,7 @@ tex=(r"""\documentclass[border=12pt]{standalone}
 \end{document}
 """)
 os.makedirs("tables",exist_ok=True)
-name="tables/skill_scores_dhw_initmonth"
+name="tables/skill_scores_dhw_initmonth_l5yo"
 open(name + ".tex","w").write(tex)
 subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
 subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)

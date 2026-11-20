@@ -9,28 +9,25 @@ import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.collections import LineCollection
 from matplotlib.lines import Line2D
-from coracle_utils import hindcast_only
+from coracle_utils import hindcast_only,FORECAST_PROVINCES
 from skillplots import leads
 apply_figstyle()
 
-#Variant of Figure 1 (94's skill_overview_main) with the past-only validation (user 2026-11-19): leave-one-year-out (static bias
-#adjustment 2002-2025) vs fully past-only (rolling expanding-window) hindcast skill as part of the main story.
+#Figure 1 (user 2026-11-19/20): hindcast skill of the two independent tests, leave-out and rolling past-only.
 # a  global % of reef cells with DHW >= 4, observed vs every initialisation (as 94)
-# DHW >= 4 row:        b anomaly correlation by stratum (59, as 94) | c aggregate SEDI 1985-2026/04, static bias adjustment, 50% rule
-#                      vs tuned k (76 sedi / sedi_k), LOYO climatology dashed, filled = significant (year-swap) | d hit rate of the same
-#                      two rules (76 hit_rate_P1 / P2; no test) | e SEDI over 2016-2024: static product with LOYO k, rolling past-only
-#                      50% rule (13 of 25 members) and tuned k (104 rolling; pooled contingency of the test years 2016-2024, so 2025
-#                      is left out to match the bleaching row), LOYO and past-only climatologies dashed (no test)
-# Bleaching >= 30% row: f anomaly correlation (75 pooled, as 94's d) | g aggregate SEDI 50% rule vs nested k (75 t30 P1 / P3) |
-#                      h hit rate (P1 / P3) | i SEDI 2016-2024: static nested k, rolling past-only 50% rule and nested k (106 rolling)
-#Argument l5yo (user 2026-11-20, the two independent hindcast tests): b-d and f-h from the leave-5-years-out bias adjustment with
-#leave-one-year-out k, climatology and impact models (59 / 76 / 75 l5yo outputs) instead of the static bias adjustment; e and i
-#unchanged (static main product in blue there) -> skill_overview_L5YO+pastonly.png
-#Usage: python 108_plot_skill_overview_pastonly.py [spec, default v2_mixed] [l5yo] -> figs/hindcast_validation/<spec>/skill_overview_LOYO+pastonly.png
+# DHW >= 4 row:        b anomaly correlation by stratum (59 l5yo) | c aggregate SEDI 1985-2026/04 of the leave-5-years-out (L5YO) bias
+#                      adjustment, 50% rule (grey) vs tuned k (black; LOYO k, 76 l5yo sedi / sedi_k), LOYO climatologies dashed, filled =
+#                      significant (year-swap) | d hit rate of the same two rules (no test) | e SEDI over 2016-2024 of the rolling past-only
+#                      test (104 rolling_strata, pooled contingency of the test years): 50% rule (orange) and tuned k (red), past-only
+#                      climatologies of the same rules dashed (no test)
+# Bleaching >= 30% row: f anomaly correlation (75 l5yo pooled) | g aggregate SEDI, 50% rule vs k tuned at 30% (75 t30 l5yo P1 / P2;
+#                      L5YO DHW + leave-one-year-out impact models) | h hit rate | i SEDI 2016-2024 of the rolling past-only test (106 rolling)
+#Update 2026-11-20 (user): only the L5YO product on the left (the static-bias-adjustment variant skill_overview_LOYO+pastonly.png is
+#archived), no static reference in e / i, 30% rule = k tuned at 30% (not nested), taller panel a, lower rows 1/8 shorter.
+#Usage: python 108_plot_skill_overview_pastonly.py [spec, default v2_mixed] -> figs/hindcast_validation/<spec>/skill_overview_L5YO+pastonly.png
 
-from coracle_utils import product_arg
 SPEC=next((a for a in sys.argv[1:] if a!="l5yo"),"v2_mixed")
-PRODUCT,PSUB=product_arg(sys.argv[1:])
+PSUB="l5yo/"
 OUT="model_outputs/" + SPEC + "/"
 D="data/skill/"
 OUTL=OUT + PSUB          #left panels (b-d, f-h)
@@ -41,12 +38,9 @@ P0,P1=2016,2024                     #common past-only test period of both rows
 scol={"All":"k","El Nino":"#eb6834","non-El Nino":"#1baf7a"}
 slab={"All":"All","El Nino":"El Niño","non-El Nino":"Non-El Niño"}
 #forecast products: (colour, label)
-PROD={"static_k":("k","Static bias adjustment, tuned k (main)"),"static_50":("0.6","Static bias adjustment, 50% rule"),
-	"lo_k":("k","Leave-out, tuned k"),"lo_50":("0.6","Leave-out, 50% rule"),
+PROD={"lo_k":("k","Leave-out, tuned k"),"lo_50":("0.6","Leave-out, 50% rule"),
 	"roll_k":("#d62828","Rolling past-only, tuned k"),"roll_50":("#f4a261","Rolling past-only, 50% rule")}
-if PSUB:
-	PROD["static_k"]=("#2a78d6","Static bias adjustment, tuned k (main)")
-LK,L50=("lo_k","lo_50") if PSUB else ("static_k","static_50")      #products of the left panels
+LK,L50="lo_k","lo_50"
 XO=-0.6
 
 def sedi(H,F):
@@ -63,8 +57,8 @@ def xaxis(ax,obs):
 def xpos(idx):
 	idx=np.asarray(idx,float)
 	return np.where(idx==0,XO,idx)
-def static_panel(ax,T,metric,prod,test,obs):
-	"""Static-bias-adjustment score by lead (stratum All) with its LOYO climatology (dashed)."""
+def rule_panel(ax,T,metric,prod,test,obs):
+	"""Leave-out score by lead (stratum All) with its LOYO climatology (dashed)."""
 	d=T[(T.stratum=="All")&(T.metric==metric)].set_index("lead").sort_index()
 	if not obs:
 		d=d[d.index>=1]
@@ -94,37 +88,30 @@ BB30=pd.read_csv(OUTL + "t30/skill_vs_clim.csv")
 TT=pd.read_csv(OUTL + "timing_anomcorr.csv")
 TS=pd.read_csv(OUTL + "timing_series.csv")                  #region-seasons of the bleaching anomaly correlation (75)
 TT_Y0,TT_Y1=int(TS.season.min()),int(TS.season.max())
-from coracle_utils import FORECAST_PROVINCES
 SP=pd.read_parquet(OUTL + "survey_prob.parquet",columns=["Date_Year","region"])       #validation surveys (47 -> 75)
 SP=SP[SP.region.isin(FORECAST_PROVINCES)]
 BY0,BY1=int(SP.Date_Year.min()),int(SP.Date_Year.max())
-#DHW rolling past-only (104): pool the per-year contingency counts of the test years P0-P1
-R=pd.read_csv(D + "expanding/dhw_past_only.csv",dtype={"start_year":str})
-R=R[(R.group=="Global")&(R.design=="rolling")&(R.start_year!="All")]
-R=R[R.start_year.astype(int).between(P0,P1)].copy()
-assert sorted(R.start_year.astype(int).unique())==list(range(P0,P1+1)),"DHW rolling: missing test years"
-R["h"]=R.hit_rate*R.n_events
-R["f"]=R.false_alarm_rate*(R.n-R.n_events)
-RD=R.groupby(["system","lead"])[["h","f","n","n_events"]].sum()
-RD["sedi"]=sedi(RD.h/RD.n_events,RD.f/(RD.n-RD.n_events))
-RD=RD.sedi.unstack(0)
-DHW_ROLL={"static_k":"Main (LOYO)","roll_50":"Past-only (50%)","roll_k":"Past-only"}
-DHW_CLIM={"static_k":"Main clim (LOYO)","roll_k":"Past-only clim"}
+#DHW rolling past-only (104 rolling_strata): one pooled contingency over the test years P0-P1
+R=pd.read_csv(D + "expanding/dhw_past_only.csv",dtype={"start_year":str},low_memory=False)
+R=R[(R.design=="rolling_strata")&(R.group=="Global")&(R.period==str(P0) + "-" + str(P1))&(R.stratum=="All")]
+assert len(R),"run 104 (rolling strata) first"
+RD=R.pivot_table(index="lead",columns="system",values="sedi")
+DHW_ROLL={"roll_50":"Past-only (50%)","roll_k":"Past-only"}
+DHW_CLIM={"roll_50":"Past-only clim (50%)","roll_k":"Past-only clim"}
 #Bleaching rolling past-only (106): pooled row over the test years (surveys to 2024)
-RB=pd.read_csv("model_outputs/past_only/bleaching_rolling.csv")
-RB=RB[(RB.row=="All")&(RB.design=="rolling")]
-yb=pd.read_csv("model_outputs/past_only/bleaching_rolling.csv")
-yb=sorted(int(r) for r in yb[(yb.design=="rolling")&(yb.row!="All")].row.unique())
+RB0=pd.read_csv("model_outputs/past_only/bleaching_rolling.csv")
+yb=sorted(int(r) for r in RB0[(RB0.design=="rolling")&(RB0.row!="All")].row.unique())
 assert (yb[0],yb[-1])==(P0,P1),"bleaching rolling: test years " + str(yb)
-RB=RB.pivot_table(index="lead",columns="variant",values="sedi")
-BL_ROLL={"static_k":"LOYO mixed (main)","roll_50":"Past-only mixed (50%)","roll_k":"Past-only mixed"}
-BL_CLIM={"static_k":"LOYO mixed clim","roll_k":"Past-only clim"}
+RB=RB0[(RB0.row=="All")&(RB0.design=="rolling")].pivot_table(index="lead",columns="variant",values="sedi")
+BL_ROLL={"roll_50":"Past-only mixed (50%)","roll_k":"Past-only mixed"}
+BL_CLIM={"roll_50":"Past-only clim (50%)","roll_k":"Past-only clim"}
 
 #### Figure ####
 #Vertical layout in inches (user 2026-11-19): a | gap (a's ticks, row title, braces) | DHW row | gap (x labels, title, braces) |
 #bleaching row | x labels + legend
-HIN=[1.3,0.92,1.2,1.12,1.2]
-TOP_IN,BOT_IN=0.17,(0.86 if PSUB else 0.72)
+#Heights (user 2026-11-20): panel a +1/4 (1.3 -> 1.625 in), lower rows -1/8 (1.2 -> 1.05 in)
+HIN=[1.625,0.92,1.05,1.12,1.05]
+TOP_IN,BOT_IN=0.17,0.72
 H=TOP_IN+sum(HIN)+BOT_IN
 fig=plt.figure(figsize=(WIDTH,H))
 gs=gridspec.GridSpec(5,4,figure=fig,height_ratios=HIN,hspace=0,wspace=0.55,left=0.09,right=0.95,top=1-TOP_IN/H,bottom=BOT_IN/H)
@@ -160,14 +147,14 @@ for k,st in [("El Nino","El Nino"),("non-El Nino","non El Nino"),("All","all")]:
 xaxis(ax,False)
 ax.set_ylabel("Anomaly correlation\n(1985–2026)")
 for prod,met in [(L50,"sedi"),(LK,"sedi_k")]:
-	static_panel(axs[0,1],DS,met,prod,True,False)
+	rule_panel(axs[0,1],DS,met,prod,True,False)
 axs[0,1].set_ylabel("SEDI\n(1985–2026)")
 for prod,met in [(L50,"hit_rate_P1"),(LK,"hit_rate_P2")]:
-	static_panel(axs[0,2],DS,met,prod,False,False)
+	rule_panel(axs[0,2],DS,met,prod,False,False)
 axs[0,2].set_ylabel("Hit rate\n(1985–2026)")
 ax=axs[0,3]
-for prod in ["static_k","roll_50","roll_k"]:
-	line(ax,RD.index,RD[DHW_ROLL[prod]].values,PROD[prod][0],lw=1.6 if prod=="static_k" else 1.2,zorder=3 if prod=="roll_k" else 2)
+for prod in ["roll_50","roll_k"]:
+	line(ax,RD.index,RD[DHW_ROLL[prod]].values,PROD[prod][0],lw=1.6 if prod=="roll_k" else 1.2,zorder=3 if prod=="roll_k" else 2)
 for prod,v in DHW_CLIM.items():
 	ax.axhline(RD.loc[1,v],color=PROD[prod][0],ls="--",lw=0.7,zorder=0)
 ax.set_ylabel("SEDI\n(" + str(P0) + "–" + str(P1) + ")")
@@ -182,17 +169,18 @@ for k in ["El Nino","non-El Nino"]:     #strata without markers (too few El Nino
 d=TT[TT.region=="All"].set_index("lead").sort_index()
 line(ax,xpos(d.index),d.value.values,"k",d.significant.astype("boolean").fillna(False).values.astype(bool),lw=1.8,zorder=3)
 ax.set_ylabel("Anomaly correlation\n(" + str(TT_Y0) + "–" + str(TT_Y1) + ")")
-for prod,met in [(L50,"sedi_P1"),(LK,"sedi_P3")]:
-	static_panel(axs[1,1],BB30,met,prod,True,True)
+for prod,met in [(L50,"sedi_P1"),(LK,"sedi_P2")]:
+	rule_panel(axs[1,1],BB30,met,prod,True,True)
 axs[1,1].set_ylabel("SEDI\n(" + str(BY0) + "–" + str(BY1) + ")")
-for prod,met in [(L50,"hit_rate_P1"),(LK,"hit_rate_P3")]:
-	static_panel(axs[1,2],BB30,met,prod,False,True)
+for prod,met in [(L50,"hit_rate_P1"),(LK,"hit_rate_P2")]:
+	rule_panel(axs[1,2],BB30,met,prod,False,True)
 axs[1,2].set_ylabel("Hit rate\n(" + str(BY0) + "–" + str(BY1) + ")")
 ax=axs[1,3]
-for prod in ["static_k","roll_50","roll_k"]:
-	line(ax,xpos(RB.index),RB[BL_ROLL[prod]].values,PROD[prod][0],lw=1.6 if prod=="static_k" else 1.2,zorder=3 if prod=="roll_k" else 2)
+for prod in ["roll_50","roll_k"]:
+	line(ax,xpos(RB.index),RB[BL_ROLL[prod]].values,PROD[prod][0],lw=1.6 if prod=="roll_k" else 1.2,zorder=3 if prod=="roll_k" else 2)
 for prod,v in BL_CLIM.items():
-	ax.axhline(RB.loc[1,v],color=PROD[prod][0],ls="--",lw=0.7,zorder=0)
+	if v in RB:                      #past-only climatology of the 50% rule: never >= 0.5, SEDI undefined (as h)
+		ax.axhline(RB.loc[1,v],color=PROD[prod][0],ls="--",lw=0.7,zorder=0)
 ax.set_ylabel("SEDI\n(" + str(P0) + "–" + str(P1) + ")")
 for ax in axs[1]:
 	xaxis(ax,True)
@@ -207,7 +195,7 @@ for ax,l in zip([axa]+list(axs.ravel()),"abcdefghi"):
 	ax.text(-0.02,1.04,l,transform=ax.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 #Legend: strata (b, f) | products (c-e, g-i) | climatology
 hs=[Line2D([],[],color=scol[s_],lw=1.2,marker="o",ms=3) for s_ in scol]
-PL=[LK,L50,"roll_k","roll_50"]+(["static_k"] if PSUB else [])
+PL=[LK,L50,"roll_k","roll_50"]
 hp=[Line2D([],[],color=PROD[p][0],lw=1.2) for p in PL]
 fig.legend(hs+[Line2D([],[],color="0.3",ls="--",lw=0.7)]+hp,[slab[s_] for s_ in scol]+["Climatology (same rule / bias adjustment)"]+[PROD[p][1] for p in PL],
 	frameon=False,loc="lower center",bbox_to_anchor=(0.5,0.0),ncol=4,fontsize=6,handlelength=1.6,columnspacing=1.5)
@@ -222,9 +210,8 @@ def brace(x0,x1,y,h,label):
 	xx=x0+np.r_[xh,w-xh[::-1]]/fig.get_figwidth()
 	fig.add_artist(Line2D(xx,y+h*yy,color="k",lw=0.6,transform=fig.transFigure))
 	fig.text((x0+x1)/2,y+h+0.03/H,label,ha="center",va="bottom",fontsize=6)
-#Row titles (one line, user 2026-11-19) and braces over the static (b-d, f-h; user 2026-11-19) and rolling (e, i) panels
-BL=(["Leave-5-years-out bias adjustment","Leave-5-years-out DHW, leave-one-year-out bleaching models"] if PSUB else
-	["Static bias adjustment","Leave-one-year-out bleaching models"])
+#Row titles (one line, user 2026-11-19) and braces over the leave-out (b-d, f-h; user 2026-11-19) and rolling (e, i) panels
+BL=["Leave-5-years-out bias adjustment","Leave-5-years-out DHW, leave-one-year-out bleaching models"]
 for i,(t,lab) in enumerate([("Heat exposure validation (DHW ≥ 4 °C-weeks)",BL[0]),
 		("Mass bleaching validation (≥ 30% of coral colonies bleached)",BL[1])]):
 	pb,pc,pd_,pe=[axs[i,k].get_position() for k in range(4)]
@@ -233,6 +220,6 @@ for i,(t,lab) in enumerate([("Heat exposure validation (DHW ≥ 4 °C-weeks)",BL
 	brace(pb.x0,pd_.x1,yb,hb,lab)
 	brace(pe.x0,pe.x1,yb,hb,"Rolling past-only")
 	fig.text((pb.x0+pe.x1)/2,yb+hb+0.2/H,t,ha="center",va="bottom",fontsize=7)
-fn=FIG + ("skill_overview_L5YO+pastonly.png" if PSUB else "skill_overview_LOYO+pastonly.png")
+fn=FIG + "skill_overview_L5YO+pastonly.png"
 fig.savefig(fn,dpi=300)
 print("Saved",fn)

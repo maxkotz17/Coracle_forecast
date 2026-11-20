@@ -1,4 +1,6 @@
 #!/bin/bash
+# HISTORICAL (rerun of 2026-11-06): 60 / 77 / 84 were removed and 94 renamed 94_plot_skill_breakdown_SI.py in the clean-up of 2026-11-20;
+# for the skill figures use submission_scripts/run_skill_figures.sh.
 # Full rerun after a change of the coral reef provinces (63, 70; user 2026-11-06: Coral Triangle rejoined, Central Pacific renamed):
 # impact models (53, 67/68), hindcast validation (HPC 24, 76, 79; local 31, 41, 47, 75 and figures / tables) and forecast (HPC
 # 19, 20, 90, 50; local maps, curves, time series, tables). Not rerun because they do not read the provinces: 05, 22, 23, 26, 57,

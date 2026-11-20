@@ -23,7 +23,8 @@ from skillplots import yesno_metrics
 #k and climatology from years < Y, scored on the target months of Y only (design "rolling", one row per year, and "All" = contingency
 #tables and histograms summed over the test years); "frozen" rows (design column) = the expanding windows above.
 #Usage: python 104_dhw_past_only.py [t8] (HPC, after 57 fit=<end> for every fit and year; 4 CPUs, ~20 min)
-#Output: OUT_DIR/skill/expanding/dhw_past_only[_t8].csv (copy to data/skill/expanding/), plotted by 107.
+#Output: OUT_DIR/skill/expanding/dhw_past_only[_t8].csv (copy to data/skill/expanding/); read by 108 (rolling_strata) and 78 pastonly. The frozen
+#rows are still computed (same loop) but no longer shown (107 removed 2026-11-20).
 THR=8 if "t8" in sys.argv[1:] else 4
 TSX="" if THR==4 else "_t" + str(THR)
 NB=1001          #probability bins of 1/1000 (members: count x 40)
