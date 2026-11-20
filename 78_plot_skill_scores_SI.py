@@ -1,5 +1,6 @@
 import os
 import sys
+from coracle_utils import product_arg
 import subprocess
 import numpy as np
 import pandas as pd
@@ -25,10 +26,13 @@ apply_figstyle()
 #skill_scores_{dhw,bleaching}.png, tables/skill_scores_{dhw,bleaching}_<spec>[_t<N>].{tex,pdf,jpg} (all strata, leads
 #0 or 1, 4, 7)
 
-SPEC=next((a for a in sys.argv[1:] if not a.startswith("t")),"v2_mixed")
+SPEC=next((a for a in sys.argv[1:] if not a.startswith("t") and a!="l5yo"),"v2_mixed")
 THR,TSUB=threshold_arg(sys.argv[1:])
-OUT="model_outputs/" + SPEC + "/" + TSUB
-FIG="figs/hindcast_validation/" + SPEC + "/" + TSUB
+#DHW product (user 2026-11-20): argument l5yo -> leave-5-years-out bias-adjusted hindcast DHW (103 fit=l5yo,
+#data/bleach_validation/l5yo/), outputs in model_outputs/<spec>/l5yo/[t<N>/] and data/skill/l5yo/ -> figs/hindcast_validation/<spec>/l5yo/[t<N>/], tables *_l5yo; impact models, k and climatology leave-one-year-out as before
+PROD,PSUB=product_arg(sys.argv[1:])
+OUT="model_outputs/" + SPEC + "/" + PSUB + TSUB
+FIG="figs/hindcast_validation/" + SPEC + "/" + PSUB + TSUB
 os.makedirs(FIG,exist_ok=True)
 os.makedirs("tables",exist_ok=True)
 cols=[("roc","ROC area"),("sedi","SEDI"),("hit_rate","Hit rate H"),("false_alarm_rate","False alarm rate F"),
@@ -101,8 +105,9 @@ def table(var,T,leads_t,thr_lab):
 				cells=[lab,ml]+[f(d.value.get(l)) + " (" + f(d.clim.get(l)) + ")" + ("$^*$" if m in ["roc","sedi"] and bool(d.significant.get(l,False)) else "") for l in leads_t]
 				body.append(" & ".join(cells) + " \\\\")
 		body.append("\\hline")
-	what=("forecast DHW $\\geq$ 4 at all reef cells (target months to April 2026)" if var=="dhw" else
-		"bleaching $\\geq$ " + str(THR) + "\\% at the validation surveys (leave-one-year-out impact models " + SPEC.replace("_","\\_") + ")")
+	src=" with the leave-5-years-out bias adjustment" if PSUB else ""
+	what=("forecast DHW $\\geq$ 4 at all reef cells (target months to April 2026)" + src if var=="dhw" else
+		"bleaching $\\geq$ " + str(THR) + "\\% at the validation surveys (leave-one-year-out impact models " + SPEC.replace("_","\\_") + ")" + src)
 	caption=("Hindcast skill of the two yes/no rules for " + what + ": 50\\% agreement and k tuned per coral reef province and lead to frequency "
 		"bias 1 (leave-one-year-out). Values (climatology: flat leave-one-year-out climatology, same rule); $^*$ significantly better "
 		"than the climatology (paired year-swap permutation, one-sided 5\\%)." + (" Lead 0: observed DHW." if var=="bleaching" else ""))
@@ -125,7 +130,7 @@ def table(var,T,leads_t,thr_lab):
 \end{minipage}
 \end{document}
 """)
-	name="tables/skill_scores_" + var + "_" + SPEC + ("_t" + str(THR) if TSUB else "")
+	name="tables/skill_scores_" + var + "_" + SPEC + ("_t" + str(THR) if TSUB else "") + ("_l5yo" if PSUB else "")
 	open(name + ".tex","w").write(tex)
 	subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
 	subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)
@@ -140,5 +145,5 @@ mk={"All":np.ones(len(PS),bool),"El Nino":PS.elnino.values,"non-El Nino":~PS.eln
 rowlab={s:l + "\nn = " + format(int(mk[s].sum()),",") + " (" + format(int(PS.y.values[mk[s]].sum()),",") + " ≥ " + str(THR) + "%)" for s,l in strata}
 figure("bleaching",B,np.arange(0,8),rowlab,str(THR))
 if not TSUB:
-	D=pd.read_csv("data/skill/dhw_vs_clim.csv")
+	D=pd.read_csv("data/skill/" + PSUB + "dhw_vs_clim.csv")
 	figure("dhw",D,np.arange(1,8),dict(strata),"4")

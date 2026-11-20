@@ -13,6 +13,15 @@ VTAG="v2" if SPEC else "allpop"
 #Optional argument "t20" (after the spec): bleaching threshold 20% instead of 10%; outputs in <spec>/t20/ subfolders
 from impact import threshold_arg
 THR_ARG,TSUB=threshold_arg(sys.argv[2:])
+#DHW product (user 2026-11-20): argument l5yo -> leave-5-years-out bias-adjusted hindcast DHW (103 fit=l5yo,
+#data/bleach_validation/l5yo/), outputs in model_outputs/<spec>/l5yo/[t<N>/]; impact models, k and climatology leave-one-year-out as before
+from coracle_utils import product_arg
+PROD,PSUB=product_arg(sys.argv[2:])
+if PSUB:
+	OUT+=PSUB
+	FIG+=PSUB
+	os.makedirs(OUT,exist_ok=True)
+	os.makedirs(FIG,exist_ok=True)
 T20=THR_ARG!=10   #(name kept) True for any non-default threshold "t<N>"
 if T20:
 	OUT+=TSUB
@@ -55,7 +64,7 @@ if SPEC:
 	S=drop_excluded(S)  #targeted exclusions of 65 (v2 sample only)
 	#All thresholds on all surveys of provinces with a bleaching model (user 2026-11-03). The forecast products use the k
 	#tuned at 10% for every threshold (19, 75), so the k of higher thresholds written here are for reference only
-F=pd.read_parquet(D + "survey_forecast_dhw_" + VTAG + ".parquet")
+F=pd.read_parquet(D + PSUB + "survey_forecast_dhw_" + VTAG + ".parquet")
 #Member DHW per survey and lead: surveys x leads x 25 members (sample of 31: all leads available)
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")
 S=S[S.survey.isin(Fm.dropna().index)&S.obs_cell.notna()&S.clim_dhw.notna()].reset_index(drop=True)

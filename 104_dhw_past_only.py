@@ -48,6 +48,12 @@ for i,m in enumerate(months):
 del O
 tidx=(np.arange(Ny)[:,None]*12+np.arange(12)[None])           #target month index from 1985-01
 end_idx=(HINDCAST_END.year-years[0])*12+HINDCAST_END.month-1
+#Strata of the rolling pooled scores (user 2026-11-20, past-only counterpart of 78): target months in the El Nino windows (as 76)
+windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
+tmon=pd.period_range(str(years[0]) + "-01",str(years[-1]) + "-12",freq="M").values.reshape(Ny,12)
+eln=np.array([[any(pd.Period(a,"M")<=t<=pd.Period(b,"M") for a,b in windows) for t in row] for row in tmon])
+STRATA={"All":np.ones((Ny,12),bool),"El Nino":eln,"non-El Nino":~eln}
+ROLLS={}
 
 def load_counts(d):
 	"""57's member counts -> (lead, year, month, cell) by TARGET month (255 = missing)."""
@@ -112,6 +118,12 @@ def score_rows(base,system,lead,tab,te):
 
 rows=[]
 ROLL={}
+def roll_strata(sys_,l,Hk,b,Y0,ry):
+	"""Rolling test year Y0: contingency and histogram per stratum (Hk (year, month, region, bin, obs), b (region,) thresholds)."""
+	yi=Y0-years[0]
+	for st,M in STRATA.items():
+		te=np.einsum("m,mrbo->rbo",(ry[yi]&M[yi]).astype(np.int64),Hk[yi])
+		ROLLS.setdefault((sys_,l,st),[]).append((Y0,apply_k(te,b),te))
 for fit in FITS:
 	Y0=fit+1
 	if Y0>HINDCAST_END.year:
@@ -152,6 +164,7 @@ for fit in FITS:
 				tab=apply_k(te,b)
 				rows+=score_rows(rbase,sys_,l+1,tab,te)
 				ROLL.setdefault((sys_,l+1),[]).append((tab,te))
+				roll_strata(sys_,l+1,H[key],b,Y0,ry)
 		#Past-only 50% rule (user 2026-11-18): >= 13 of 25 members (bin 13 x 40), no tuning; same score as the k rule, so no ROC area
 		b50=np.full(R_,13*40)
 		for d_,bs,msk in [(base,"frozen",tem)]+([(rbase,"rolling",rym)] if ry.any() else []):
@@ -160,6 +173,9 @@ for fit in FITS:
 			rows+=[dict(r,roc=np.nan) for r in score_rows(d_,"Past-only (50%)",l+1,tab,te)]
 			if bs=="rolling":
 				ROLL.setdefault(("Past-only (50%)",l+1),[]).append((tab,te))
+		if ry.any():
+			roll_strata("Past-only (50%)",l+1,H["fit"],b50,Y0,ry)
+			roll_strata("Past-only clim (50%)",l+1,H["cp"],np.full(R_,500),Y0,ry)      #climatological probability >= 0.5
 		#Main: leave-one-year-out k (all hindcast months of the other years)
 		for sys_,key in [("Main (LOYO)","main"),("Main clim (LOYO)","cl")]:
 			Hy=H[key].sum(1)                                        #(year, region, bin, obs)
@@ -176,6 +192,7 @@ for fit in FITS:
 				tab=apply_k(te,b[yi])
 				rows+=score_rows(rbase,sys_,l+1,tab,te)
 				ROLL.setdefault((sys_,l+1),[]).append((tab,te))
+				roll_strata(sys_,l+1,H[key],b[yi],Y0,ry)
 		print(Y0,"lead",l+1,flush=True)
 	R=pd.DataFrame(rows)
 	r=R[(R.start_year==Y0)&(R.group=="Global")&(R.design=="frozen")]
@@ -187,6 +204,13 @@ for (sys_,l),v in ROLL.items():
 	new=score_rows(dict(design="rolling",start_year="All",fit="rolling",threshold=THR,test_rule=PAST_ONLY_TEST,
 		test_start=str(TY[0]) + "-01"),sys_,l,sum(t for t,_ in v),sum(h for _,h in v))
 	rows+=[dict(r,roc=np.nan) if sys_=="Past-only (50%)" else r for r in new]
+#Rolling, pooled per stratum (design "rolling_strata"; all test years and test years to 2024 = the bleaching test period)
+for (sys_,l,st),v in ROLLS.items():
+	for ymax in [TY[-1],2024]:
+		vv=[(t,h) for y,t,h in v if y<=ymax]
+		new=score_rows(dict(design="rolling_strata",start_year="All",period=str(TY[0]) + "-" + str(ymax),stratum=st,fit="rolling",
+			threshold=THR,test_rule=PAST_ONLY_TEST,test_start=str(TY[0]) + "-01"),sys_,l,sum(t for t,_ in vv),sum(h for _,h in vv))
+		rows+=[dict(r,roc=np.nan) if "(50%)" in sys_ else r for r in new]
 od=OUT_DIR + "skill/expanding/"
 os.makedirs(od,exist_ok=True)
 pd.DataFrame(rows).to_csv(od + "dhw_past_only" + TSX + ".csv",index=False)

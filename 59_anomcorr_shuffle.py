@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
-from coracle_utils import hindcast_only
+import sys
+from coracle_utils import hindcast_only,product_arg
 
 #Significance of the regional anomaly correlation of the % of reef cells with DHW >= 4 (Fig. 1b; 24_skill_metrics.py:
 #member-median vs observed %, each minus its own calendar-month / lead climatology, all target months) against random
@@ -12,7 +13,9 @@ from coracle_utils import hindcast_only
 NSH=1000
 rng=np.random.default_rng(13)
 rng_non=np.random.default_rng(14)
-T=pd.read_csv("data/skill/regional_pct_timeseries.csv",parse_dates=["init","target"])
+#Argument l5yo (user 2026-11-20): leave-5-years-out bias adjustment, data/skill/l5yo/ (24 fit=l5yo) in and out
+PROD,PSUB=product_arg(sys.argv[1:])
+T=pd.read_csv("data/skill/" + PSUB + "regional_pct_timeseries.csv",parse_dates=["init","target"])
 T=T[T.threshold==4]
 T=hindcast_only(T,"target")
 T["target"]=T.target.dt.to_period("M")
@@ -43,5 +46,5 @@ for (r,l),g in T.groupby(["region","lead_month"]):
 		rows.append(dict(region=r,lead_month=l,stratum=stratum,anom_corr=v,null_median=np.nanmedian(nv),null_p975=q,
 			p_value=(np.sum(nv>=v)+1)/(np.isfinite(nv).sum()+1),significant=bool(v>q),max_obs_pct=g.obs_pct.max()))
 R=pd.DataFrame(rows)
-R.to_csv("data/skill/anomcorr_shuffle_significance.csv",index=False)
+R.to_csv("data/skill/" + PSUB + "anomcorr_shuffle_significance.csv",index=False)
 print(R.pivot_table(index=["stratum","region"],columns="lead_month",values="anom_corr").round(2).to_string())

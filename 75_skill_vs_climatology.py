@@ -1,4 +1,5 @@
 import sys
+from coracle_utils import product_arg
 import numpy as np
 import pandas as pd
 from multiprocessing import Pool
@@ -44,7 +45,10 @@ from impact import Impact,threshold_arg
 
 SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
 THR,TSUB=threshold_arg(sys.argv[2:])
-OUT="model_outputs/" + SPEC + "/" + TSUB
+#DHW product (user 2026-11-20): argument l5yo -> leave-5-years-out bias-adjusted hindcast DHW (103 fit=l5yo,
+#data/bleach_validation/l5yo/), outputs in model_outputs/<spec>/l5yo/[t<N>/]; impact models, k and climatology leave-one-year-out as before
+PROD,PSUB=product_arg(sys.argv[2:])
+OUT="model_outputs/" + SPEC + "/" + PSUB + TSUB
 NPERM=1000
 QQ=0.95     #one-sided test at 5% (user 2026-11-01; was the 97.5th percentile)
 NBOOT=500
@@ -99,7 +103,7 @@ print("LOYO climatology: years per survey",int(nyr.min()),"-",int(nyr.max()),"; 
 #### Yes/no rules: 50% (P1) and regionally tuned k (P2), LOYO per region and held-out year (as 41) ####
 #k tuned at 10% for every threshold (user 2026-11-03: one consistent rule for the 10% and 30% products, nested by
 #construction); the climatology's k is tuned the same way on its own 10% probabilities
-OUT10="model_outputs/" + SPEC + "/"
+OUT10="model_outputs/" + SPEC + "/" + PSUB
 K=pd.read_csv(OUT10 + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
 kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
 def tune_k(p,yy):

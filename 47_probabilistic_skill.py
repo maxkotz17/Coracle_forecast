@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 import sys
+from coracle_utils import product_arg
 import os
 from impact import threshold_arg,drop_excluded,regions_reaching,Impact,heat_driven_obs
 from skillplots import leads
@@ -17,9 +18,12 @@ from skillplots import leads
 #history.)
 #Usage: python 47_probabilistic_skill.py <spec> [t<N>] -> model_outputs/<spec>/[t<N>/]survey_prob.parquet
 
+#DHW product (user 2026-11-20): argument l5yo -> leave-5-years-out bias-adjusted hindcast DHW (103 fit=l5yo,
+#data/bleach_validation/l5yo/), outputs in model_outputs/<spec>/l5yo/[t<N>/]; impact models, k and climatology leave-one-year-out as before
 SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
 THR,TSUB=threshold_arg(sys.argv[2:])
-OUT="model_outputs/" + SPEC + "/" + TSUB
+PROD,PSUB=product_arg(sys.argv[2:])
+OUT="model_outputs/" + SPEC + "/" + PSUB + TSUB
 os.makedirs(OUT,exist_ok=True)
 N_REAL=1000
 nmem=25
@@ -29,7 +33,7 @@ D="data/bleach_validation/"
 S=drop_excluded(pd.read_csv(D + "surveys_v2.csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw_v2.csv"),on="survey"))
 #All thresholds on all surveys of provinces with a bleaching model (user 2026-11-03; before, higher thresholds only where the
 #fitted response reaches them)
-F=pd.read_parquet(D + "survey_forecast_dhw_v2.parquet")
+F=pd.read_parquet(D + PSUB + "survey_forecast_dhw_v2.parquet")
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")
 S=S[S.survey.isin(Fm.dropna().index)&S.obs_cell.notna()&S.clim_dhw.notna()].reset_index(drop=True)
 Fm=Fm.loc[S.survey]
