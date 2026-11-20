@@ -34,6 +34,10 @@ from skillplots import yesno_metrics
 #(copy to data/skill/), skill/dhw_within_site_sedi.csv. HPC: 4 CPUs (memory), ~40 min.
 #Threshold (user 2026-11-05, SI figure 94): DHW >= 4 by default; argument t8 -> DHW >= 8 (57's cell_counts8), outputs with suffix _t8
 THR=8 if "t8" in sys.argv[1:] else 4
+#DHW product (user 2026-11-20): fit=l5yo -> leave-5-years-out bias adjustment (57 fit=l5yo cell counts), outputs in OUT_DIR/skill/l5yo/;
+#k still tuned leave-one-year-out and the climatology leave-one-year-out, as for the main product
+SK=OUT_DIR + "skill/" + skill_sub(fit_arg(sys.argv[1:]))
+os.makedirs(SK,exist_ok=True)
 TSX="" if THR==4 else "_t" + str(THR)
 NPERM=1000
 QQ=0.95     #one-sided test at 5% (user 2026-11-01; was the 97.5th percentile)
@@ -62,7 +66,7 @@ with np.errstate(invalid="ignore",divide="ignore"):
 ckey=np.where(np.isfinite(pc),np.rint(pc*1000),-1).astype(np.int16)
 del pc
 C=np.full((7,Ny,12,nc),255,np.uint8)
-for f in sorted(glob.glob(OUT_DIR + "skill/cell_counts/cell_counts" + str(THR) + "_*.npz")):
+for f in sorted(glob.glob(SK + "cell_counts/cell_counts" + str(THR) + "_*.npz")):
 	z=np.load(f)
 	assert (z["coord_id"]==ids).all()
 	for init,c in zip(z["inits"],z["counts"]):
@@ -144,7 +148,7 @@ for l in ([] if INITMONTH else range(7)):
 		U[metric + "_c" + str(l+1)]=(w*cc).sum(1)
 		U[metric + "_pn" + str(l+1)]=(w*PN).sum(1)
 if not INITMONTH:
-	np.savez(OUT_DIR + "skill/dhw_unit_counts" + TSX + ".npz",rnames=rnames,years=years,**U)
+	np.savez(SK + "dhw_unit_counts" + TSX + ".npz",rnames=rnames,years=years,**U)
 if "unitsonly" in sys.argv[1:]:
 	sys.exit()
 pb=np.arange(NB)/1000
@@ -225,7 +229,7 @@ for l in range(7):
 				for k in EXTRA:
 					rows.append(dict(stratum=s,lead=l+1,metric=k + "_P2",value=float(ef[k]),clim=float(ec[k])))
 R=pd.DataFrame(rows)
-R.to_csv(OUT_DIR + "skill/dhw_vs_clim" + ("_tm" if INITMONTH else "") + TSX + ".csv",index=False)
+R.to_csv(SK + "dhw_vs_clim" + ("_tm" if INITMONTH else "") + TSX + ".csv",index=False)
 pd.set_option("display.width",250)
 print(R.pivot_table(index=["metric","stratum"],columns="lead",values=["value","clim","significant","max_year_share"]).round(3).to_string())
 
@@ -277,5 +281,5 @@ for l in ([] if "nosite" in sys.argv[1:] or INITMONTH else range(7)):
 	print("within-site lead",l+1,flush=True)
 SR=pd.DataFrame(srows)
 if len(SR):
-	SR.to_csv(OUT_DIR + "skill/dhw_within_site_sedi" + TSX + ".csv",index=False)
+	SR.to_csv(SK + "dhw_within_site_sedi" + TSX + ".csv",index=False)
 	print(SR.pivot_table(index="region",columns="lead",values=["value","significant","max_year_share"]).round(3).to_string())

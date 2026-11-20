@@ -13,10 +13,10 @@ from coracle_utils import *
 # - regional % of cells exceeding (per member): correlation and RMSE of the member-median % with the
 #   observed % across initializations
 # - 95% intervals by resampling target years; m25 vs m51 for the 2023/24 window (inits from 2017)
-#Usage: python 24_skill_metrics.py [n bootstrap, default 200]
+#Usage: python 24_skill_metrics.py [n bootstrap, default 200] [fit=l5yo] (leave-5-years-out product: inputs and outputs in OUT_DIR/skill/l5yo/)
 
-nboot=int(sys.argv[1]) if len(sys.argv)>1 else 200
-D=OUT_DIR + "skill/"
+nboot=int(sys.argv[1]) if len(sys.argv)>1 and sys.argv[1].isdigit() else 200
+D=OUT_DIR + "skill/" + skill_sub(fit_arg(sys.argv[1:]))
 windows=[("1996-11","1998-11"),("2009-01","2010-10"),("2014-05","2016-11"),("2022-11","2024-10")]
 
 C=hindcast_only(pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(D + "counts_*.parquet"))]))

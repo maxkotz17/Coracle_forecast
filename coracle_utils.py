@@ -43,13 +43,33 @@ def expanding_fits():
 	if not os.path.isdir(EXPANDING_DIR):
 		return []
 	return sorted(int(f.split("-")[1]) for f in os.listdir(EXPANDING_DIR) if f.startswith("fit_2002-"))
+#Leave-5-years-out bias adjustment (Andreas 2026-11-20, user: second, fully independent hindcast test next to the rolling past-only one):
+#every initialization year's hindcast from a bias adjustment fitted on the full reference period minus the 5 years centred on that
+#year; inits 1985-01 to 2025-12, same format as dhw/. Combined with the leave-one-year-out impact models, k and climatology.
+L5YO_DIR=FORECAST_DIR + "leave_5_years_out/dhw/"
 def dhw_dir(fit=None):
-	"""Forecast DHW folder (containing initialization=YYYY-MM/): the main product, or the expanding-window fit ending in <fit>."""
-	return FORECAST_DIR + "dhw/" if fit in (None,"main") else EXPANDING_DIR + "fit_2002-" + str(fit) + "/"
+	"""Forecast DHW folder (containing initialization=YYYY-MM/): the main product, the leave-5-years-out product ("l5yo") or the
+	expanding-window fit ending in <fit>."""
+	if fit in (None,"main"):
+		return FORECAST_DIR + "dhw/"
+	if fit=="l5yo":
+		return L5YO_DIR
+	return EXPANDING_DIR + "fit_2002-" + str(fit) + "/"
 def fit_arg(argv):
-	"""Expanding-window fit from a "fit=<end year>" argument (None = main product)."""
+	"""DHW product from a "fit=<end year>|l5yo" argument (None = main product)."""
 	a=next((x for x in argv if x.startswith("fit=")),None)
-	return None if a is None or a[4:]=="main" else int(a[4:])
+	if a is None or a[4:]=="main":
+		return None
+	return "l5yo" if a[4:]=="l5yo" else int(a[4:])
+def skill_sub(fit=None):
+	"""Subfolder of OUT_DIR/skill/ (and data/skill/) for a DHW product: "" (main), "l5yo/", "expanding/fit_2002-<end>/"."""
+	if fit in (None,"main"):
+		return ""
+	return "l5yo/" if fit=="l5yo" else "expanding/fit_2002-" + str(fit) + "/"
+def product_arg(argv):
+	"""Hindcast DHW product of the validation scripts from a bare "l5yo" argument: ("l5yo", "l5yo/") or (None, "") for the main
+	(static) bias adjustment; the subfolder goes between the spec and the threshold folder (model_outputs/<spec>/l5yo/t30/)."""
+	return ("l5yo","l5yo/") if "l5yo" in argv or "fit=l5yo" in argv else (None,"")
 
 #Number of realisations combining independent uncertainty sources (ensemble member, GMT-slope
 #bootstrap sample, impact-model coefficient draw), instead of fully crossing them

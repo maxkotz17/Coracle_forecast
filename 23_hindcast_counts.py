@@ -16,9 +16,12 @@ from coracle_utils import *
 # - m25: histograms of forecast and climatological probabilities for cells with/without exceedance, per
 #   region (ROC areas, 32_dhw_roc.py)
 #Only target months up to HINDCAST_END (coracle_utils; 2026-04, before the 2026/27 El Nino) are verified.
-#Usage: python 23_hindcast_counts.py <year>
+#Usage: python 23_hindcast_counts.py <year> [fit=l5yo] (fit=l5yo: leave-5-years-out bias adjustment, outputs in OUT_DIR/skill/l5yo/)
 
 year=int(sys.argv[1])
+fit=fit_arg(sys.argv[2:])
+DDIR=dhw_dir(fit)
+SD=OUT_DIR + "skill/" + skill_sub(fit)
 thresholds=[4,8]
 inits=pd.period_range(str(year) + "-01",str(year) + "-12",freq="M")
 
@@ -28,9 +31,9 @@ ids=O.coord_id.values
 P=pd.read_csv("data/pixel_map.csv").set_index("coord_id").loc[ids]
 eco_names,eco=np.unique(P.ECOREGION.values,return_inverse=True)
 neco=len(eco_names)
-os.makedirs(OUT_DIR + "skill",exist_ok=True)
-pd.DataFrame({"eco":np.arange(neco),"ECOREGION":eco_names}).to_csv(OUT_DIR + "skill/ecoregion_codes.csv",index=False)
-available=set(f.split("=")[1] for f in os.listdir(FORECAST_DIR + "dhw"))
+os.makedirs(SD,exist_ok=True)
+pd.DataFrame({"eco":np.arange(neco),"ECOREGION":eco_names}).to_csv(SD + "ecoregion_codes.csv",index=False)
+available=set(f.split("=")[1] for f in os.listdir(DDIR))
 obs_months=pd.DatetimeIndex(O.month.values).to_period("M")
 
 def esum(w,mask):
@@ -54,7 +57,7 @@ def hist(prob_bin,nbin,ob,valid):
 for init in inits:
 	if init.strftime("%Y-%m") not in available:
 		continue
-	F=ds.dataset(FORECAST_DIR + "dhw/initialization=" + init.strftime("%Y-%m")).to_table(
+	F=ds.dataset(DDIR + "initialization=" + init.strftime("%Y-%m")).to_table(
 		columns=["coord_id","member","lead_month","dhw"]).to_pandas()
 	members=np.sort(F.member.unique())
 	cols=np.searchsorted(ids,F.coord_id.values)
@@ -105,7 +108,7 @@ for init in inits:
 					"member":np.repeat(members[mem],neco),"eco":np.tile(np.arange(neco),f.shape[0]),"fc_count":ex.ravel()}))
 	print(init.strftime("%Y-%m") + " done (" + str(len(members)) + " members)")
 
-pd.concat(rows).to_parquet(OUT_DIR + "skill/counts_" + str(year) + ".parquet",index=False)
-pd.concat(mrows).to_parquet(OUT_DIR + "skill/member_counts_" + str(year) + ".parquet",index=False)
-pd.concat(hrows).to_parquet(OUT_DIR + "skill/roc_hist_" + str(year) + ".parquet",index=False)
+pd.concat(rows).to_parquet(SD + "counts_" + str(year) + ".parquet",index=False)
+pd.concat(mrows).to_parquet(SD + "member_counts_" + str(year) + ".parquet",index=False)
+pd.concat(hrows).to_parquet(SD + "roc_hist_" + str(year) + ".parquet",index=False)
 print("Saved counts for " + str(year))
