@@ -16,7 +16,9 @@ from coracle_utils import PAST_ONLY_TEST
 #its own k, and its 50% rule) and scored on the surveys of Y only, pooled over the five forecast provinces, observed heat-driven
 #bleaching >= 30% (heat_driven_obs, full-fit v2_mixed baseline = the main validation target); pooled over all test years ("All": one
 #contingency table / ROC over every test survey) and per year (years with fewer than MIN_EV events only in the pooled row). Reference
-#rows: the leave-one-year-out v2_mixed validation (47 / 41, LOYO k) and its LOYO climatology on the same surveys. No significance tests.
+#rows: the leave-one-year-out v2_mixed validation (47 / 41, LOYO k) and its LOYO climatology on the same surveys, and the leave-out test
+#(user 2026-11-20: "L5YO mixed" = 47 / 41 l5yo t30, leave-5-years-out DHW, LOYO models and k; surveys without L5YO forecasts at a lead
+#are left out of that row), so that 108 i can show the leave-out test on the test years 2016-2024. No significance tests.
 #The frozen expanding-window design, the linear-model sensitivity (101's past_<Y> fits) and this script's own figure / table were
 #removed in the clean-up of 2026-11-20 (git history); the results are shown by 108 (panel i) and 78 pastonly.
 #Usage: python 106_bleaching_past_only.py [rows=2017,2019,...]
@@ -149,6 +151,12 @@ K30=pd.read_csv("model_outputs/v2_mixed/t30/bleaching_agreement_k_regional.csv")
 kk=lambda K,l:K.reindex(list(zip(reg,np.full(n,l),yr))).values
 main_yes={l:P30["p_" + str(l)].values>=kk(K30,l) for l in L}
 main_s={l:P30["s_" + str(l)].values for l in L}
+#Leave-out test (L5YO DHW, LOYO models and k at 30%)
+P30L=pd.read_parquet("model_outputs/v2_mixed/l5yo/t30/survey_prob.parquet").set_index("survey").reindex(S.survey)
+K30L=pd.read_csv("model_outputs/v2_mixed/l5yo/t30/bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
+l5_ok={l:np.isfinite(P30L["p_" + str(l)].values) for l in L}
+l5_yes={l:P30L["p_" + str(l)].values>=kk(K30L,l) for l in L}
+l5_s={l:P30L["s_" + str(l)].values for l in L}
 C10=pd.read_parquet("model_outputs/v2_mixed/clim_loyo_survey.parquet").set_index("survey").reindex(S.survey)
 C30=pd.read_parquet("model_outputs/v2_mixed/t30/clim_loyo_survey.parquet").set_index("survey").reindex(S.survey)
 main_cyes=C30.p_clim.values>=k_loyo(C30.p_clim.values,Y[30])
@@ -214,6 +222,8 @@ for rk,sel in [("All",tested)]+[(str(Y0),yr==Y0) for Y0 in TY]:
 		#50% rule (no tuning): >= 50% of realisations reach 30%; same score, so its ROC area is not repeated
 		rows.append(dict(base,variant=VAR_P + " (50%)",lead=l,**dict(scores(PP[30][l][sel]>=0.5,PS[l][sel],yy),roc=np.nan)))
 		rows.append(dict(base,variant=VC[0],lead=l,**scores(main_yes[l][sel],main_s[l][sel],yy)))
+		ok=l5_ok[l][sel]
+		rows.append(dict(base,variant="L5YO mixed",lead=l,**scores(l5_yes[l][sel][ok],l5_s[l][sel][ok],yy[ok])))
 		rows.append(dict(base,variant="Past-only clim",lead=l,**scores(CY[sel],CS[sel],yy)))
 		rows.append(dict(base,variant="Past-only clim (50%)",lead=l,**dict(scores(CY50[sel],CS[sel],yy),roc=np.nan)))
 		rows.append(dict(base,variant=VC[1],lead=l,**scores(main_cyes[sel],main_cs[sel],yy)))

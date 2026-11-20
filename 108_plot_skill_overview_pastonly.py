@@ -98,6 +98,9 @@ assert len(R),"run 104 (rolling strata) first"
 RD=R.pivot_table(index="lead",columns="system",values="sedi")
 DHW_ROLL={"roll_50":"Past-only (50%)","roll_k":"Past-only"}
 DHW_CLIM={"roll_50":"Past-only clim (50%)","roll_k":"Past-only clim"}
+DHW_LO="L5YO (LOYO)"                #leave-out test (tuned k) on the same test years (user 2026-11-20)
+#e / i also show the leave-out test with tuned k (black) restricted to the rolling test years, to separate the effect of the period
+#from that of the validation approach (user 2026-11-20)
 #Bleaching rolling past-only (106): pooled row over the test years (surveys to 2024)
 RB0=pd.read_csv("model_outputs/past_only/bleaching_rolling.csv")
 yb=sorted(int(r) for r in RB0[(RB0.design=="rolling")&(RB0.row!="All")].row.unique())
@@ -105,6 +108,8 @@ assert (yb[0],yb[-1])==(P0,P1),"bleaching rolling: test years " + str(yb)
 RB=RB0[(RB0.row=="All")&(RB0.design=="rolling")].pivot_table(index="lead",columns="variant",values="sedi")
 BL_ROLL={"roll_50":"Past-only mixed (50%)","roll_k":"Past-only mixed"}
 BL_CLIM={"roll_50":"Past-only clim (50%)","roll_k":"Past-only clim"}
+BL_LO="L5YO mixed"
+assert DHW_LO in RD and BL_LO in RB,"rerun 104 / 106 for the leave-out reference rows" 
 
 #### Figure ####
 #Vertical layout in inches (user 2026-11-19): a | gap (a's ticks, row title, braces) | DHW row | gap (x labels, title, braces) |
@@ -155,6 +160,7 @@ axs[0,2].set_ylabel("Hit rate\n(1985–2026)")
 ax=axs[0,3]
 for prod in ["roll_50","roll_k"]:
 	line(ax,RD.index,RD[DHW_ROLL[prod]].values,PROD[prod][0],lw=1.6 if prod=="roll_k" else 1.2,zorder=3 if prod=="roll_k" else 2)
+line(ax,RD.index,RD[DHW_LO].values,PROD[LK][0],lw=1.2,zorder=1)
 for prod,v in DHW_CLIM.items():
 	ax.axhline(RD.loc[1,v],color=PROD[prod][0],ls="--",lw=0.7,zorder=0)
 ax.set_ylabel("SEDI\n(" + str(P0) + "–" + str(P1) + ")")
@@ -178,6 +184,7 @@ axs[1,2].set_ylabel("Hit rate\n(" + str(BY0) + "–" + str(BY1) + ")")
 ax=axs[1,3]
 for prod in ["roll_50","roll_k"]:
 	line(ax,xpos(RB.index),RB[BL_ROLL[prod]].values,PROD[prod][0],lw=1.6 if prod=="roll_k" else 1.2,zorder=3 if prod=="roll_k" else 2)
+line(ax,xpos(RB.index),RB[BL_LO].values,PROD[LK][0],lw=1.2,zorder=1)
 for prod,v in BL_CLIM.items():
 	if v in RB:                      #past-only climatology of the 50% rule: never >= 0.5, SEDI undefined (as h)
 		ax.axhline(RB.loc[1,v],color=PROD[prod][0],ls="--",lw=0.7,zorder=0)
