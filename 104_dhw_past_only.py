@@ -16,7 +16,9 @@ from skillplots import yesno_metrics
 #expanding window from Y0 (coracle_utils.PAST_ONLY_TEST: "init" -> initialised from Y0-01, so the window of lead l starts at
 #Y0-01 + l - 1; "target" -> target months from Y0-01) to HINDCAST_END, forecast coral reef provinces, cells and months valid in
 #all systems. Reference on the same cell-months: the main product (bias adjustment 2002-2025, 57's counts) with the
-#leave-one-year-out k (as 79 / 76 sedi_k) and the LOYO climatology (as 76) with its LOYO k. Scores per lead: ROC area of the
+#leave-one-year-out k (as 79 / 76 sedi_k) and the LOYO climatology (as 76) with its LOYO k; and the leave-out test's product (user
+#2026-11-20: system "L5YO (LOYO)" = leave-5-years-out bias adjustment, 57 fit=l5yo counts, LOYO k), so that 108 e can show the
+#leave-out test on the same test years (2016-2024) as the rolling test. Scores per lead: ROC area of the
 #probability, and H / F / false alarm ratio / frequency bias / SEDI of the tuned rule; pooled over the provinces (group
 #"Global", province-specific k) and per province. No significance tests (overlapping expanding windows, few events).
 #Rolling design (user 2026-11-18, MAIN: closest to the operational product): every test year Y is forecast with fit_2002-(Y-1),
@@ -79,7 +81,8 @@ def clim_key(ev,nv,own_e=None,own_v=None):
 EV,NV=(ob==1).sum(0),(ob>=0).sum(0)
 ckey_loyo=np.stack([clim_key(EV,NV,(ob[y]==1),(ob[y]>=0)) for y in range(Ny)])
 C_main=load_counts(OUT_DIR + "skill/cell_counts/")
-print("Main counts loaded",flush=True)
+C_l5=load_counts(OUT_DIR + "skill/l5yo/cell_counts/")
+print("Main and L5YO counts loaded",flush=True)
 
 def hist(key,valid,obs):
 	"""(month, cell) arrays -> histogram (month, region, bin, obs)."""
@@ -139,11 +142,12 @@ for fit in FITS:
 	for l in range(7):
 		start=y0+(l if PAST_ONLY_TEST=="init" else 0)
 		test=(tidx>=start)&(tidx<=end_idx)
-		H={k:np.zeros((Ny,12,R_,NB,2),np.int64) for k in ["fit","main","cp","cl"]}
+		H={k:np.zeros((Ny,12,R_,NB,2),np.int64) for k in ["fit","main","l5","cp","cl"]}
 		for yi in range(Ny):
-			valid=(C_fit[l,yi]!=255)&(C_main[l,yi]!=255)&(ob[yi]>=0)&(ckey_past[yi]>=0)&(ckey_loyo[yi]>=0)
+			valid=(C_fit[l,yi]!=255)&(C_main[l,yi]!=255)&(C_l5[l,yi]!=255)&(ob[yi]>=0)&(ckey_past[yi]>=0)&(ckey_loyo[yi]>=0)
 			H["fit"][yi]=hist(C_fit[l,yi].astype(np.int64)*40,valid,ob[yi])
 			H["main"][yi]=hist(C_main[l,yi].astype(np.int64)*40,valid,ob[yi])
+			H["l5"][yi]=hist(C_l5[l,yi].astype(np.int64)*40,valid,ob[yi])
 			H["cp"][yi]=hist(ckey_past[yi],valid,ob[yi])
 			H["cl"][yi]=hist(ckey_loyo[yi],valid,ob[yi])
 		trm,tem=train.astype(np.int64),test.astype(np.int64)
@@ -178,7 +182,7 @@ for fit in FITS:
 			roll_strata("Past-only (50%)",l+1,H["fit"],b50,Y0,ry)
 			roll_strata("Past-only clim (50%)",l+1,H["cp"],np.full(R_,500),Y0,ry)      #climatological probability >= 0.5
 		#Main: leave-one-year-out k (all hindcast months of the other years)
-		for sys_,key in [("Main (LOYO)","main"),("Main clim (LOYO)","cl")]:
+		for sys_,key in [("Main (LOYO)","main"),("L5YO (LOYO)","l5"),("Main clim (LOYO)","cl")]:
 			Hy=H[key].sum(1)                                        #(year, region, bin, obs)
 			b=tune(Hy.sum(0)[None]-Hy)                               #(year, region)
 			tab=np.zeros((R_,4),np.int64)
