@@ -26,13 +26,22 @@ apply_figstyle()
 #skill_scores_{dhw,bleaching}.png, tables/skill_scores_{dhw,bleaching}_<spec>[_t<N>].{tex,pdf,jpg} (all strata, leads
 #0 or 1, 4, 7)
 
-SPEC=next((a for a in sys.argv[1:] if not a.startswith("t") and a!="l5yo"),"v2_mixed")
+SPEC=next((a for a in sys.argv[1:] if not a.startswith("t") and a not in ("l5yo","pastonly")),"v2_mixed")
 THR,TSUB=threshold_arg(sys.argv[1:])
 #DHW product (user 2026-11-20): argument l5yo -> leave-5-years-out bias-adjusted hindcast DHW (103 fit=l5yo,
 #data/bleach_validation/l5yo/), outputs in model_outputs/<spec>/l5yo/[t<N>/] and data/skill/l5yo/ -> figs/hindcast_validation/<spec>/l5yo/[t<N>/], tables *_l5yo; impact models, k and climatology leave-one-year-out as before
 PROD,PSUB=product_arg(sys.argv[1:])
 OUT="model_outputs/" + SPEC + "/" + PSUB + TSUB
 FIG="figs/hindcast_validation/" + SPEC + "/" + PSUB + TSUB
+#Past-only (user 2026-11-20): argument pastonly -> the same figures for the rolling past-only validation (104 design rolling_strata, DHW;
+#106's per-survey predictions, bleaching >= 30%): every test year 2016-2024 forecast with fit_2002-(Y-1), impact models, k and
+#climatology from years < Y; rules 50% and tuned k (DHW) / nested k (bleaching); climatology = the past-only climatology of the same
+#rule (bleaching 50% rule: not stored, omitted); no significance tests (markers all filled) -> figs/hindcast_validation/<spec>/past_only/,
+#tables skill_scores_{dhw,bleaching}_<spec>_pastonly
+PASTONLY="pastonly" in sys.argv[1:]
+PO_PERIOD=(2016,2024)
+if PASTONLY:
+	FIG="figs/hindcast_validation/" + SPEC + "/past_only/"
 os.makedirs(FIG,exist_ok=True)
 os.makedirs("tables",exist_ok=True)
 cols=[("roc","ROC area"),("sedi","SEDI"),("hit_rate","Hit rate H"),("false_alarm_rate","False alarm rate F"),
@@ -62,7 +71,7 @@ def figure(var,T,X,rowlab,thr_lab):
 				d=T[(T.stratum==st)&(T.metric==key(var,m,r))].set_index("lead").reindex(X)
 				c=rcol[r]
 				dx=0 if m=="roc" else (k-(len(rules)-1)/2)*0.12
-				if m in ["roc","sedi"]:
+				if m in ["roc","sedi"] and not PASTONLY:
 					sig=d.significant.fillna(False).values.astype(bool)&((d.value>0).values if m=="sedi" else True)
 				else:
 					sig=np.ones(len(X),bool)
@@ -108,7 +117,14 @@ def table(var,T,leads_t,thr_lab):
 	src=" with the leave-5-years-out bias adjustment" if PSUB else ""
 	what=("forecast DHW $\\geq$ 4 at all reef cells (target months to April 2026)" + src if var=="dhw" else
 		"bleaching $\\geq$ " + str(THR) + "\\% at the validation surveys (leave-one-year-out impact models " + SPEC.replace("_","\\_") + ")" + src)
-	caption=("Hindcast skill of the two yes/no rules for " + what + ": 50\\% agreement and k tuned per coral reef province and lead to frequency "
+	if PASTONLY:
+		what=("forecast DHW $\\geq$ 4 at all reef cells" if var=="dhw" else "heat-driven bleaching $\\geq$ 30\\% at the validation surveys")
+		caption=("Rolling past-only hindcast skill (test years " + str(PO_PERIOD[0]) + "--" + str(PO_PERIOD[1]) + ") for " + what + ": every test year "
+			"forecast with the expanding-window bias adjustment fitted up to the year before" + ("" if var=="dhw" else ", impact models fitted on the earlier surveys") +
+			", 50\\% rule and k tuned on the earlier years" + (" (nested k)" if var=="bleaching" else "") + ". Values (climatology: past-only "
+			"climatology, same rule; not available for the bleaching 50\\% rule). No significance test." + (" Lead 0: observed DHW." if var=="bleaching" else ""))
+	else:
+		caption=("Hindcast skill of the two yes/no rules for " + what + ": 50\\% agreement and k tuned per coral reef province and lead to frequency "
 		"bias 1 (leave-one-year-out). Values (climatology: flat leave-one-year-out climatology, same rule); $^*$ significantly better "
 		"than the climatology (paired year-swap permutation, one-sided 5\\%)." + (" Lead 0: observed DHW." if var=="bleaching" else ""))
 	hdr=" & ".join(["Rule","Metric"]+["Lead 0 (observed)" if l==0 else "Lead " + str(l) for l in leads_t])
@@ -130,13 +146,60 @@ def table(var,T,leads_t,thr_lab):
 \end{minipage}
 \end{document}
 """)
-	name="tables/skill_scores_" + var + "_" + SPEC + ("_t" + str(THR) if TSUB else "") + ("_l5yo" if PSUB else "")
+	name="tables/skill_scores_" + var + "_" + SPEC + ("_pastonly" if PASTONLY else ("_t" + str(THR) if TSUB else "") + ("_l5yo" if PSUB else ""))
 	open(name + ".tex","w").write(tex)
 	subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
 	subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)
 	for ext in ["aux","log"]:
 		os.remove(name + "." + ext)
 	print("Saved " + name + ".{tex,pdf,jpg}")
+
+if PASTONLY:
+	from skillplots import yesno_metrics
+	from scipy.stats import rankdata
+	def auc(score,yy):
+		r=rankdata(score)
+		npos=yy.sum()
+		return np.nan if npos in (0,len(yy)) else (r[yy].sum()-npos*(npos+1)/2)/(npos*(len(yy)-npos))
+	MET=["hit_rate","false_alarm_rate","false_alarm_ratio","freq_bias"]
+	#DHW (104 rolling_strata, Global = pooled forecast provinces)
+	R=pd.read_csv("data/skill/expanding/dhw_past_only.csv",dtype={"start_year":str},low_memory=False)
+	R=R[(R.design=="rolling_strata")&(R.group=="Global")&(R.period==str(PO_PERIOD[0]) + "-" + str(PO_PERIOD[1]))]
+	assert len(R),"run 104 with the rolling strata first"
+	rows=[]
+	for (st,l),g in R.groupby(["stratum","lead"]):
+		g=g.set_index("system")
+		for metric,f_,c_,col in [("roc","Past-only","Past-only clim","roc"),("sedi","Past-only (50%)","Past-only clim (50%)","sedi"),
+				("sedi_k","Past-only","Past-only clim","sedi")]+[(m + "_P1","Past-only (50%)","Past-only clim (50%)",m) for m in MET]+[(m + "_P2","Past-only","Past-only clim",m) for m in MET]:
+			rows.append(dict(stratum=st,lead=l,metric=metric,value=g.loc[f_,col],clim=g.loc[c_,col],significant=True))
+	rules={"P1":"50% rule","P2":"Tuned k"}
+	figure("dhw",pd.DataFrame(rows),np.arange(1,8),dict(strata),"4")
+	#Bleaching >= 30% (106 rolling per-survey predictions; El Nino surveys as 47)
+	B=pd.read_parquet("model_outputs/past_only/bleaching_rolling_surveys.parquet")
+	B=B[B.year.between(*PO_PERIOD)]
+	el=pd.read_parquet("model_outputs/" + SPEC + "/t30/survey_prob.parquet").set_index("survey").elnino.reindex(B.survey)
+	assert el.notna().all()
+	el=el.values.astype(bool)
+	yy=B.obs_heat_driven.values>=30
+	mk={"All":np.ones(len(B),bool),"El Nino":el,"non-El Nino":~el}
+	rows=[]
+	for st,sel in mk.items():
+		y_=yy[sel]
+		def sc(yes):
+			h,m_,fa,cn=(yes&y_).sum(),(~yes&y_).sum(),(yes&~y_).sum(),(~yes&~y_).sum()
+			return {k:float(v) for k,v in yesno_metrics(h,m_,fa,cn).items()}
+		cy=sc(B.yes_clim.values[sel])
+		for l in range(8):
+			s1,s3=sc(B["p30_" + str(l)].values[sel]>=0.5),sc(B["yes_" + str(l)].values[sel])
+			rows.append(dict(stratum=st,lead=l,metric="roc",value=auc(B["s_" + str(l)].values[sel],y_),clim=auc(B.s_clim.values[sel],y_),significant=True))
+			for r,s_,c_ in [("P1",s1,None),("P3",s3,cy)]:
+				for m in ["sedi"]+MET:
+					rows.append(dict(stratum=st,lead=l,metric=m + "_" + r,value=s_[m],clim=np.nan if c_ is None else c_[m],significant=True))
+	rules={"P1":"50% rule","P3":"Nested k"}
+	THR=30
+	rowlab={s_:l_ + "\nn = " + format(int(mk[s_].sum()),",") + " (" + format(int(yy[mk[s_]].sum()),",") + " ≥ 30%)" for s_,l_ in strata}
+	figure("bleaching",pd.DataFrame(rows),np.arange(0,8),rowlab,"30")
+	sys.exit()
 
 #Bleaching: row labels with the number of surveys (and with bleaching >= threshold)
 B=pd.read_csv(OUT + "skill_vs_clim.csv")
