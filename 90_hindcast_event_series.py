@@ -18,6 +18,7 @@ from impact import Impact
 #Output: OUT_DIR/hindcast_event_<year>_<spec>.csv (kind = hindcast | observed, init, lead_month, month, region, variable,
 #threshold, rule (k | p50 | kn), pct, nlocations); copy to data/. Usage: python 90_hindcast_event_series.py <onset year> [spec]
 #(HPC, 8 CPUs for memory, ~20 min)
+#Weights (user 2026-11-26): pct = % of coral reef area (Allen Coral Atlas Coral/Algae, coracle_utils.reef_weights), as 19; nlocations = count.
 
 YEAR=int(sys.argv[1])
 SPEC=sys.argv[2] if len(sys.argv)>2 else "v2_mixed"
@@ -29,6 +30,7 @@ ids=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".n
 region_all=pd.read_csv("data/pixel_map.csv").set_index("coord_id").region.reindex(ids).values
 sel=np.isin(region_all,FORECAST_PROVINCES)
 ids,region=ids[sel],region_all[sel]
+w=reef_weights(ids)
 print(len(ids),"locations in the forecast provinces",flush=True)
 IM=Impact(SPEC)
 models=IM.model_of(ids)
@@ -49,7 +51,7 @@ def add(kind,init,l,month,var,t,rule,yes,valid):
 	for r in regions:
 		s=valid&(np.ones(len(ids),bool) if r=="Global" else region==r)
 		rows.append(dict(kind=kind,init=init,lead_month=l,month=month,region=r,variable=var,threshold=t,rule=rule,
-			pct=100*yes[s].sum()/s.sum(),nlocations=int(s.sum())))
+			pct=100*yes[s]@w[s]/w[s].sum(),nlocations=int(s.sum()),area_km2=w[s].sum()))
 def bleach_frac(D,thr):
 	"""Fraction of realisations with heat-driven bleaching >= thr; D: (n, N_REAL) DHW, processed in chunks."""
 	out={t:np.zeros(len(D)) for t in thr}

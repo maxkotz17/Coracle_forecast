@@ -25,6 +25,23 @@ NINO_INITS=[str(p) for p in pd.period_range("2026-05",LATEST_INIT,freq="M")]
 #Tropical Eastern Pacific (no bleaching model) are dropped from the DHW forecasts too, so DHW and bleaching share one set of
 #locations. Names = region column of data/pixel_map.csv / data/location_regions.csv.
 FORECAST_PROVINCES=["Caribbean","GBR","NW_Pacific","Coral_Triangle","Western_Indian_Ocean"]
+#Aggregation weights (user 2026-11-26, as the Coracle attribution, ../Coracle 1_reef_locations_sst/09_reef_area_aca.py): every
+#"% of locations" of the forecast products (19, 20, 83, 89, 90, 93, 99) is a % of coral reef AREA = Allen Coral Atlas benthic class
+#Coral/Algae area (km2) in the location's ~5 km footprint (data/reef_area_locations.csv, copied from ../Coracle/data/; locations
+#without mapped Coral/Algae get weight 0). Env FORECAST_WEIGHT=cells restores the earlier unweighted location counts. The hindcast
+#validation stays cell by cell (each cell is one forecast).
+WEIGHTING=os.environ.get("FORECAST_WEIGHT","area")
+assert WEIGHTING in ("area","cells"),WEIGHTING
+_REEF_AREA=None
+def reef_weights(coord_id):
+	"""Aggregation weight per location (array of coord_id): Coral/Algae area in km2, or 1 with FORECAST_WEIGHT=cells."""
+	global _REEF_AREA
+	coord_id=np.asarray(coord_id)
+	if WEIGHTING=="cells":
+		return np.ones(len(coord_id))
+	if _REEF_AREA is None:
+		_REEF_AREA=pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)),"data","reef_area_locations.csv")).set_index("coord_id").reef_area_km2
+	return _REEF_AREA.reindex(coord_id).fillna(0).values.astype(float)
 def hindcast_only(df,col="target"):
 	"""Rows whose target month is up to HINDCAST_END."""
 	return df[pd.DatetimeIndex(df[col]).to_period("M")<=HINDCAST_END]

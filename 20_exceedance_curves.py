@@ -13,6 +13,7 @@ from coracle_utils import *
 #spec (v2_mixed / v2_linear): bleaching of the impact models of 53 via impact.py, parameter draws as 19 <tag> <spec>;
 #output with suffix _<spec>. Regions = coral reef provinces (70); bleaching curves only over locations with a bleaching model
 #(no-model regions: DHW curves only).
+#Weights (user 2026-11-26): % of coral reef area (Allen Coral Atlas Coral/Algae, coracle_utils.reef_weights), as 19.
 
 tag=sys.argv[1]
 SPEC=next((a for a in sys.argv[2:] if a in ("v2_mixed","v2_linear")),None)
@@ -36,12 +37,14 @@ if SPEC:
 
 counts={}
 nloc={}
+ncount={}
 for p in range(1,9):
 	D=xr.open_dataset(OUT_DIR + "DHW_pixels" + str(p) + "_" + tag + ".nc").sel(lead_month=slice(l0,l1))
 	#Region from the current location table (regions may be redefined after 05 ran); forecast provinces only (user 2026-11-03)
 	#loaded first: fancy indexing of the lazily opened file re-reads it on every access (GPFS, very slow)
 	D=D.load().isel(Site_ID=np.flatnonzero(np.isin(region_of.loc[D.Site_ID.values].values,FORECAST_PROVINCES)))
 	region=region_of.loc[D.Site_ID.values].values
+	w=reef_weights(D.Site_ID.values)
 	slope=g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:]
 	f_mem=D.DHW_fact.max("lead_month").values
 	f_real=f_mem[D.member_idx.values]
@@ -60,9 +63,10 @@ for p in range(1,9):
 		rsel=np.ones(len(region),bool) if reg=="Global" else region==reg
 		for (var,scen),v in fields.items():
 			sel=rsel&has if var=="Bleaching" else rsel
-			nloc[(reg,var)]=nloc.get((reg,var),0)+(int(sel.sum()) if scen=="fact" else 0)
+			nloc[(reg,var)]=nloc.get((reg,var),0)+(w[sel].sum() if scen=="fact" else 0)
+			ncount[(reg,var)]=ncount.get((reg,var),0)+(int(sel.sum()) if scen=="fact" else 0)
 			vs=v[:,sel]
-			c=np.stack([(vs>x).sum(1) for x in levels[var]],axis=1)
+			c=np.stack([(vs>x)@w[sel] for x in levels[var]],axis=1)
 			counts[(reg,var,scen)]=counts.get((reg,var,scen),0)+c
 	print("Part " + str(p) + " done")
 
@@ -73,7 +77,7 @@ for (reg,var,scen),c in counts.items():
 	pct=100*c/nloc[(reg,var)]
 	q=np.quantile(pct,[0.025,0.5,0.975,0.99],axis=0)
 	for k,x in enumerate(levels[var]):
-		rows.append(dict(region=reg,nlocations=nloc[(reg,var)],variable=var,scenario=scen,level=x,
+		rows.append(dict(region=reg,nlocations=ncount[(reg,var)],area_km2=nloc[(reg,var)],variable=var,scenario=scen,level=x,
 			p025=q[0,k],median=q[1,k],p975=q[2,k],p99=q[3,k]))
 pd.DataFrame(rows).to_csv(OUT_DIR + "exceedance_curves_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + SUF + ".csv",index=False)
 print("Saved exceedance curves")

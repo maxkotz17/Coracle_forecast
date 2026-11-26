@@ -16,6 +16,7 @@ preinit=importlib.import_module("04_preinit_obs")
 #on the single observed value). Factual rows reproduce 89's observed 2026 series.
 #Usage: python 99_obs_cf_2026.py [spec, default v2_mixed] [dGMT end year, default 2025] -> OUT_DIR/obs_cf_2026_<spec>.csv (copy to data/)
 #8 CPUs, ~15 min
+#Weights (user 2026-11-26): pct = % of coral reef area (Allen Coral Atlas Coral/Algae, coracle_utils.reef_weights), as 19; nlocations = count.
 
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
 endyr=next((int(a) for a in sys.argv[1:] if a.isdigit()),2025)
@@ -49,6 +50,7 @@ def monthly(d):
 
 counts={}
 nloc={}
+ncount={}
 for part in range(1,9):
 	S,_=load_slopes("pixels" + str(part))
 	ids=S.Site_ID.values
@@ -56,6 +58,7 @@ for part in range(1,9):
 	ids=ids[keep]
 	S=S.sel(Site_ID=ids).transpose("sample","dayofyear","Site_ID").values
 	region=region_of.loc[ids].values
+	w=reef_weights(ids)
 	models=IM.model_of(ids)
 	hasm=models!="None"
 	H=np.stack([xr.open_dataarray(preinit.day_file(d,"pixels")).load().sel(Site_ID=ids).values for d in dates])
@@ -81,10 +84,11 @@ for part in range(1,9):
 				for reg in regions:
 					s=valid&(True if reg=="Global" else region==reg)
 					key=(reg,var,t,rule,scen,m)
-					counts[key]=counts.get(key,0)+int((y&s).sum())
-					nloc[key]=nloc.get(key,0)+int(s.sum())
+					counts[key]=counts.get(key,0)+(y&s)@w
+					nloc[key]=nloc.get(key,0)+s@w
+					ncount[key]=ncount.get(key,0)+int(s.sum())
 	print("Part",part,"done:",len(ids),"locations")
-out=pd.DataFrame([dict(region=k[0],variable=k[1],threshold=k[2],rule=k[3],scenario=k[4],month=k[5].start_time,nlocations=nloc[k],
+out=pd.DataFrame([dict(region=k[0],variable=k[1],threshold=k[2],rule=k[3],scenario=k[4],month=k[5].start_time,nlocations=ncount[k],area_km2=nloc[k],
 	pct=100*c/nloc[k]) for k,c in counts.items()])
 fn=OUT_DIR + "obs_cf_2026_" + SPEC + ".csv"
 out.to_csv(fn,index=False)

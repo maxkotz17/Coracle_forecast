@@ -19,6 +19,9 @@ from coracle_utils import *
 #of ALL locations with a bleaching model (every province except the Tropical Eastern Pacific: NaN), so the 10% and 30% series
 #share one denominator and are nested.
 #Regions = coral reef provinces (70, data/pixel_map.csv).
+#Weights (user 2026-11-26, as the Coracle attribution): every % (regional time series, summary table, FAFR curves) is a % of
+#coral reef area, each location weighted by its Allen Coral Atlas Coral/Algae area (coracle_utils.reef_weights; FORECAST_WEIGHT=cells
+#for location counts); nlocations = number of locations, area_km2 = their summed weight; pixel_metrics column weight.
 #Bleaching exposure (spec runs; user 2026-10-30, as the validated yes/no product): a location is exposed if at any lead month
 #l of the window the fraction of realisations with bleaching >= threshold reaches k(region, l), the k tuned per impact
 #region and lead to frequency bias 1 over all hindcast years (41 <spec> [t30]: bleaching_agreement_k_regional_allyears.csv,
@@ -87,6 +90,7 @@ rows=[]
 counts={}
 rcounts={}
 nloc={}
+ncount={}
 for p in parts:
 	D=xr.open_dataset(OUT_DIR + "DHW_pixels" + str(p) + "_" + tag + ".nc")
 	if p==1:
@@ -97,6 +101,7 @@ for p in parts:
 	#loaded first: fancy indexing of the lazily opened file re-reads it on every access (GPFS, very slow)
 	D=D.load().isel(Site_ID=np.flatnonzero(np.isin(region_of.loc[D.Site_ID.values].values,FORECAST_PROVINCES)))
 	region=region_of.loc[D.Site_ID.values].values
+	w=reef_weights(D.Site_ID.values)
 	slope=xr.DataArray(g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:],dims=("real","Site_ID"))
 	f_mem=D.DHW_fact
 	f_real=D.DHW_fact.isel(member=D.member_idx)
@@ -117,7 +122,7 @@ for p in parts:
 	peak=med.max("lead_month")
 	peak_lead=med.argmax("lead_month")+1
 	win=dict(lead_month=slice(l0,l1))
-	out=pd.DataFrame({"coord_id":D.Site_ID.values,"region":region,"lat":D.lat.values,"lon":D.lon.values,
+	out=pd.DataFrame({"coord_id":D.Site_ID.values,"region":region,"lat":D.lat.values,"lon":D.lon.values,"weight":w,
 		"peak_DHW":peak.values,"peak_lead_month":np.where(peak.values>0,peak_lead.values,0),
 		"peak_bleach":np.clip(IM.bleach(peak.values,models) if SPEC else (coefs["DHW"]+coefs["DHW:abs_lat"]*D.abs_lat.values)*peak.values,0,100)})
 	dDHW=f_real.max("lead_month")-c_real.max("lead_month")
@@ -160,9 +165,11 @@ for p in parts:
 		rsel=np.ones(len(region),bool) if reg=="Global" else region==reg
 		for var,t in thresholds:
 			sel=rsel&valid[(var,t)]
-			nloc[(reg,var,t)]=nloc.get((reg,var,t),0)+int(sel.sum())
+			nloc[(reg,var,t)]=nloc.get((reg,var,t),0)+w[sel].sum()
+			ncount[(reg,var,t)]=ncount.get((reg,var,t),0)+int(sel.sum())
+			ws=xr.DataArray(w[sel],dims="Site_ID")
 			for scen in ["fact","cf"]:
-				c=(fields[(var,scen)].isel(Site_ID=sel)>=t).sum("Site_ID").transpose(...,"lead_month").values
+				c=((fields[(var,scen)].isel(Site_ID=sel)>=t)*ws).sum("Site_ID").transpose(...,"lead_month").values
 				key=(reg,var,t,scen)
 				counts[key]=counts.get(key,0)+c
 	#Rule-based regional counts per lead month: locations where the fraction of members / realisations reaching the
@@ -196,7 +203,7 @@ for p in parts:
 				for reg in regions:
 					rsel=(np.ones(len(region),bool) if reg=="Global" else region==reg)&ok
 					key=(reg,var,t,scen,rname)
-					rcounts[key]=rcounts.get(key,0)+yes[:,rsel].sum(1)
+					rcounts[key]=rcounts.get(key,0)+yes[:,rsel]@w[rsel]
 	print("Part " + str(p) + " done")
 
 P=pd.concat(rows,ignore_index=True)
@@ -210,7 +217,7 @@ for (reg,var,t,scen),c in counts.items():
 	pct=100*c/nloc[(reg,var,t)]
 	for l in range(nlead):
 		x=pct[:,l]
-		ts.append(dict(region=reg,nlocations=nloc[(reg,var,t)],variable=var,threshold=t,scenario=scen,rule="realisations",
+		ts.append(dict(region=reg,nlocations=ncount[(reg,var,t)],area_km2=nloc[(reg,var,t)],variable=var,threshold=t,scenario=scen,rule="realisations",
 			lead_month=l+1,month=months[l],median=np.median(x),p05=np.quantile(x,0.05),p95=np.quantile(x,0.95)))
 for (reg,var,t,scen,rname),c in rcounts.items():
 	if nloc[(reg,var,t)]==0 or rname in ("k_lo","k_hi"):
@@ -218,7 +225,7 @@ for (reg,var,t,scen,rname),c in rcounts.items():
 	pct=100*c/nloc[(reg,var,t)]
 	lo,hi=(100*rcounts[(reg,var,t,scen,"k_lo")]/nloc[(reg,var,t)],100*rcounts[(reg,var,t,scen,"k_hi")]/nloc[(reg,var,t)]) if rname=="k" else (pct,pct)
 	for l in range(nlead):
-		ts.append(dict(region=reg,nlocations=nloc[(reg,var,t)],variable=var,threshold=t,scenario=scen,rule=rname,
+		ts.append(dict(region=reg,nlocations=ncount[(reg,var,t)],area_km2=nloc[(reg,var,t)],variable=var,threshold=t,scenario=scen,rule=rname,
 			lead_month=l+1,month=months[l],median=pct[l],p05=lo[l],p95=hi[l]))
 pd.DataFrame(ts).to_csv(OUT_DIR + "region_timeseries_pixels_" + tag + SUF + ".csv",index=False)
 
@@ -235,15 +242,16 @@ for rule in (["k","p50"] if SPEC else ["p50"]):
 			s=P if reg=="Global" else P[P.region==reg]
 			s=s[s["valid_" + k]]
 			n=len(s)
-			if n==0:
+			W=s.weight.values
+			if n==0 or W.sum()==0:
 				continue
-			e=s["exposed_" + k + "_fact" + sx]
-			a=e & ~s["exposed_" + k + "_cf" + sx]
-			table.append(dict(window=window,rule=rule,region=reg,nlocations=n,metric=var + " >= " + str(t) + ("%" if var=="Bleaching" else ""),
-				pct_exposed=100*e.mean(),pct_of_exposed_attributable=100*a.sum()/max(e.sum(),1),
-				pct_attributable=100*a.mean(),pct_FAFR_gt_0p5=100*(s["FAFR_" + k]>0.5).sum()/n))
+			e=s["exposed_" + k + "_fact" + sx].values
+			a=e & ~s["exposed_" + k + "_cf" + sx].values
+			table.append(dict(window=window,rule=rule,region=reg,nlocations=n,area_km2=W.sum(),metric=var + " >= " + str(t) + ("%" if var=="Bleaching" else ""),
+				pct_exposed=100*W@e/W.sum(),pct_of_exposed_attributable=100*(W@a)/max(W@e,1e-12),
+				pct_attributable=100*W@a/W.sum(),pct_FAFR_gt_0p5=100*W@(s["FAFR_" + k].values>0.5)/W.sum()))
 			for x in far_thresholds:
-				curves.append(dict(rule=rule,region=reg,variable=var,threshold=t,FAFR_threshold=x,pct_sites=100*(s["FAFR_" + k]>=x).sum()/n))
+				curves.append(dict(rule=rule,region=reg,variable=var,threshold=t,FAFR_threshold=x,pct_sites=100*W@(s["FAFR_" + k].values>=x)/W.sum()))
 table=pd.DataFrame(table)
 table.to_csv(OUT_DIR + "forecast_stats_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + SUF + ".csv",index=False)
 pd.DataFrame(curves).to_csv(OUT_DIR + "FAFR_curves_pixels_" + tag + "_leads" + str(l0) + "-" + str(l1) + SUF + ".csv",index=False)

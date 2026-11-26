@@ -76,7 +76,7 @@ if TS:
 		if k:
 			axt.set_yticklabels([])
 		else:
-			axt.set_ylabel("Locations with heat-driven\nbleaching ≥ 30% (%)")
+			axt.set_ylabel("Reef area with heat-driven\nbleaching ≥ 30% (%)")
 		axt.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b"))
 		axt.set_xticks(x.month)
 		axt.grid(axis="y",color="0.92",lw=0.5)
@@ -112,7 +112,7 @@ ax.text(0.0,1.03,letters[0],transform=ax.transAxes,fontweight="bold",fontsize=LE
 axb=fig.add_subplot(gs[1,0])
 P21.exceedance_panel(axb,E,"Global","Bleaching",lw=1.5)
 axb.set_xlabel("Peak heat-driven bleaching (% of colonies)")
-axb.set_ylabel("Reef locations exceeding level (%)")
+axb.set_ylabel("Reef area exceeding level (%)")
 axb.legend(*[x[::-1] for x in axb.get_legend_handles_labels()],frameon=False,loc="upper right")
 axc=fig.add_subplot(gs[1,1])
 #Locations at risk: P_f >= 0.1 (passed to fafr_panel as its exposure column)
@@ -121,7 +121,7 @@ for t in (10,30):
 	Mr["exposed_Bleaching" + str(t) + "_fact"]=Mr["P_Bleaching" + str(t) + "_fact"]>=0.1
 P21.fafr_panel(axc,Mr,"Global","Bleaching",[10,30],lw=1.5,fontsize=6.5,marks=(0.5,0.8))     #0.8: "vast majority" (user 2026-11-05)
 axc.set_xlabel("Fraction of attributable forecast risk threshold")
-axc.set_ylabel("Locations at risk exceeding level (%)")
+axc.set_ylabel("Reef area at risk exceeding level (%)")
 axc.legend(frameon=False,loc="lower left")
 for a_,l_ in [(axb,letters[1]),(axc,letters[2])]:
 	a_.set_ylim(0,100)

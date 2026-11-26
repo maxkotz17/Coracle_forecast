@@ -56,7 +56,7 @@ def panel(ax,reg,step,fmt):
 	ax.grid(axis="y",color="0.9",lw=0.5)
 	return d.nlocations.iloc[0] if len(d) else 0
 
-ylab={"DHW":"Locations with DHW ≥ " + str(TD) + " (%)","Bleaching":"Locations with bleaching ≥ " + str(TB) + "% (%)"}
+ylab={"DHW":"Reef area with DHW ≥ " + str(TD) + " (%)","Bleaching":"Reef area with bleaching ≥ " + str(TB) + "% (%)"}
 nrow=int(np.ceil((len(regions)-1)/2))
 fig=plt.figure(figsize=(WIDTH,1.9+1.25*nrow))
 inner=gridspec.GridSpec(1+nrow,2,figure=fig,height_ratios=[1.5]+[1]*nrow,hspace=0.45,wspace=0.08,left=0.08,right=0.99,top=0.97,bottom=0.1)

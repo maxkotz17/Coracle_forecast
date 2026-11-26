@@ -60,8 +60,8 @@ fig=plt.figure(figsize=(WIDTH,2.3+1.55*nrow))
 outer=gridspec.GridSpec(1,2,figure=fig,wspace=0.18,left=0.08,right=0.99,top=0.97,bottom=0.1)
 letters=iter("abcdefghijklmnopqrstuvwxyz")
 axes={}
-for h,(var,thr,ylab) in enumerate([("DHW",TD,"Locations with DHW ≥ " + str(TD) + " (%)"),
-		("Bleaching",TB,"Locations with bleaching ≥ " + str(TB) + "% (%)")]):
+for h,(var,thr,ylab) in enumerate([("DHW",TD,"Reef area with DHW ≥ " + str(TD) + " (%)"),
+		("Bleaching",TB,"Reef area with bleaching ≥ " + str(TB) + "% (%)")]):
 	inner=gridspec.GridSpecFromSubplotSpec(1+nrow,2,subplot_spec=outer[h],height_ratios=[1.5]+[1]*nrow,hspace=0.35,wspace=0.12)
 	ax=fig.add_subplot(inner[0,:])
 	n=panel(ax,var,thr,"Global")

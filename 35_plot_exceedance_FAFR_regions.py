@@ -75,7 +75,7 @@ def region_grid(draw,ylabel,xlabels,ylim_top=None,top=0.975):
 def draw_exceedance(ax,reg,j):
 	P.exceedance_panel(ax,E,reg,P.variables[j][0],lw=1.3)
 
-fig,axs=region_grid(draw_exceedance,"Reef locations\nexceeding level (%)",["Peak DHW (°C-weeks)","Peak bleaching (%)"],top=0.955)
+fig,axs=region_grid(draw_exceedance,"Reef area\nexceeding level (%)",["Peak DHW (°C-weeks)","Peak bleaching (%)"],top=0.955)
 h,l=axs[0,0].get_legend_handles_labels()
 fig.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="upper center",ncol=2)
 fig.savefig(FIGDIR + "exceedance_regions_pixels_" + tag + P.RSX + ".png",dpi=300)
@@ -89,6 +89,6 @@ def draw_fafr(ax,reg,j):
 	ax.set_xticks([0,0.5,1])
 	ax.xaxis.set_major_formatter(lambda v,pos: format(v,"g"))
 
-fig,axs=region_grid(draw_fafr,"Exposed locations at or\nabove threshold (%)",["FAFR threshold","FAFR threshold"],ylim_top=112)
+fig,axs=region_grid(draw_fafr,"Exposed reef area at or\nabove threshold (%)",["FAFR threshold","FAFR threshold"],ylim_top=112)
 fig.savefig(FIGDIR + "FAFR_regions_pixels_" + tag + P.RSX + ".png",dpi=300)
 print("Saved " + FIGDIR + "FAFR_regions_pixels_" + tag + P.RSX + ".png")

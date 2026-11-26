@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.lines import Line2D
-from coracle_utils import FORECAST_PROVINCES,NINO_INITS
+from coracle_utils import FORECAST_PROVINCES,NINO_INITS,reef_weights
 from skillplots import rlab
 from impact import Impact
 apply_figstyle()
@@ -20,7 +20,8 @@ apply_figstyle()
 #with heat-driven bleaching >= 10% (30%) predicted from the observed DHW by the province impact models (impact.py, full
 #fit; 1000 parameter draws as 19, rng 42; a location counts when the fraction of draws reaching the threshold is >= the k
 #tuned per province on observed DHW (41 allyears, lead 0) for rule k, or >= 0.5 for rule p50). Same locations and
-#denominators as 19 (forecast coral reef provinces; bleaching: locations with a model).
+#denominators as 19 (forecast coral reef provinces; bleaching: locations with a model); % of coral reef area (Allen Coral Atlas
+#Coral/Algae, coracle_utils.reef_weights; user 2026-11-26), as 19.
 #Usage: python 89_plot_nino_comparison.py [spec, default v2_mixed] [rule=k|p50|kn] [high] [years=2015,2023]
 #-> figs/Nino_forecast/<spec>/nino_comparison_<rule>[_high].png, data/obs_nino_region_timeseries_<spec>.csv
 
@@ -48,6 +49,7 @@ K=pd.read_csv("model_outputs/" + SPEC + "/bleaching_agreement_k_regional_allyear
 W=X.pivot(index="coord_id",columns="month",values="dhw")
 locs=W.index.values
 region=reg.loc[locs].values
+w=reef_weights(locs)
 models=IM.model_of(locs)
 kk=pd.Series(models).map(K).values.astype(float) if RULE in ("k","kn") else np.full(len(locs),0.5)
 #Nested k (rule "kn", user 2026-11-05, as 19): at 30% the k tuned at 30% (41 t30 allyears, lead 0) AND exposed at 10% (10% k)
@@ -69,8 +71,8 @@ for mo in W.columns:
 	hasm=models!="None"
 	for r in ["Global"]+FORECAST_PROVINCES:
 		s=np.ones(len(locs),bool) if r=="Global" else region==r
-		rows.append(dict(region=r,month=mo,variable="DHW",threshold=TD,nlocations=s.sum(),pct=100*yes_d[s].sum()/s.sum()))
-		rows.append(dict(region=r,month=mo,variable="Bleaching",threshold=TB,nlocations=(s&hasm).sum(),pct=100*yes_b[s&hasm].sum()/(s&hasm).sum()))
+		rows.append(dict(region=r,month=mo,variable="DHW",threshold=TD,nlocations=s.sum(),pct=100*yes_d[s]@w[s]/w[s].sum()))
+		rows.append(dict(region=r,month=mo,variable="Bleaching",threshold=TB,nlocations=(s&hasm).sum(),pct=100*yes_b[s&hasm]@w[s&hasm]/w[s&hasm].sum()))
 O=pd.DataFrame(rows)
 O["start"]=O.month.dt.year-(O.month.dt.month<5)
 O.to_csv("data/obs_nino_region_timeseries_" + SPEC + "_" + RULE + ("_high" if HIGH else "") + ".csv",index=False)
@@ -116,8 +118,8 @@ fig=plt.figure(figsize=(WIDTH,2.3+1.55*nrow))
 outer=gridspec.GridSpec(1,2,figure=fig,wspace=0.18,left=0.08,right=0.99,top=0.97,bottom=0.1)
 letters=iter("abcdefghijklmnopqrstuvwxyz")
 axes={}
-for h,(var,thr,ylab) in enumerate([("DHW",TD,"Locations with DHW ≥ " + str(TD) + " (%)"),
-		("Bleaching",TB,"Locations with bleaching ≥ " + str(TB) + "% (%)")]):
+for h,(var,thr,ylab) in enumerate([("DHW",TD,"Reef area with DHW ≥ " + str(TD) + " (%)"),
+		("Bleaching",TB,"Reef area with bleaching ≥ " + str(TB) + "% (%)")]):
 	inner=gridspec.GridSpecFromSubplotSpec(1+nrow,2,subplot_spec=outer[h],height_ratios=[1.5]+[1]*nrow,hspace=0.35,wspace=0.12)
 	ax=fig.add_subplot(inner[0,:])
 	n=panel(ax,var,thr,"Global")

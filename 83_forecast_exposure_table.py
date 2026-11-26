@@ -3,7 +3,7 @@ import sys
 import subprocess
 import numpy as np
 import pandas as pd
-from coracle_utils import FORECAST_PROVINCES,LATEST_INIT
+from coracle_utils import FORECAST_PROVINCES,LATEST_INIT,reef_weights
 from skillplots import rlab
 
 #Forecast exposure table (user 2026-11-04): % of forecast reef locations where DHW >= 4 / >= 8 and heat-driven bleaching
@@ -17,6 +17,8 @@ from skillplots import rlab
 #few bleaching surveys; Red Sea & Arabia: no bleaching response; Central Pacific: no bleaching skill above the climatology;
 #rows "not forecast" with their location counts) and the 1,274 locations with CoralTemp gaps as not exposed; product
 #"<k|p50>_all" in the csv.
+#Weights (user 2026-11-26, as the Coracle attribution): % of coral reef AREA (Allen Coral Atlas Coral/Algae, coracle_utils.reef_weights),
+#numbers in brackets = locations; "All reef locations" = % of the Coral/Algae area of all 74,338 locations.
 #Usage: python 83_forecast_exposure_table.py [init, default coracle_utils.LATEST_INIT] [spec, default v2_mixed]
 
 INIT=sys.argv[1] if len(sys.argv)>1 else LATEST_INIT
@@ -28,19 +30,21 @@ METRICS=[("DHW4","DHW $\\geq$ 4"),("DHW8","DHW $\\geq$ 8"),("Bleaching10","Bleac
 PRODUCTS=[("k",""),("p50","_50")]
 LR=pd.read_csv("data/location_regions.csv",usecols=["coord_id","region"])
 NALL=len(LR)
+W=reef_weights(M.coord_id.values)
+WALL=reef_weights(LR.coord_id.values).sum()
 NOT_FORECAST=[("Tropical_Eastern_Pacific","too few bleaching surveys"),("Red_Sea","no bleaching response"),
 	("Central_Pacific","no bleaching skill above climatology")]
 groups=[(r,M.region==r) for r in FORECAST_PROVINCES]+[("Global",np.ones(len(M),bool))]
 rows=[]
 for prod,sx in PRODUCTS:
 	for g,m in groups:
-		d=dict(product=prod,region=g,n=int(m.sum()))
+		d=dict(product=prod,region=g,n=int(m.sum()),area_km2=W[m].sum())
 		for k,_ in METRICS:
 			for s in ["fact","cf"]:
-				d[k + "_" + s]=100*M.loc[m,"exposed_" + k + "_" + s + sx].astype(float).mean()
+				d[k + "_" + s]=100*W[m]@M.loc[m,"exposed_" + k + "_" + s + sx].astype(float).values/W[m].sum()
 		rows.append(d)
 	X=rows[-1]
-	rows.append(dict(product=prod + "_all",region="All reef locations",n=NALL,**{c:v*X["n"]/NALL for c,v in X.items() if c.endswith(("_fact","_cf"))}))
+	rows.append(dict(product=prod + "_all",region="All reef locations",n=NALL,area_km2=WALL,**{c:v*X["area_km2"]/WALL for c,v in X.items() if c.endswith(("_fact","_cf"))}))
 T=pd.DataFrame(rows)
 os.makedirs("model_outputs/" + SPEC,exist_ok=True)
 T.to_csv("model_outputs/" + SPEC + "/forecast_exposure_" + INIT + ".csv",index=False)
@@ -63,13 +67,13 @@ for prod,title in [("k","Tuned forecast rule (fraction of realisations $\\geq$ k
 		body.append(" & ".join(cells) + " \\\\")
 	body.append("\\hline")
 caption=("Forecast and counterfactual exposure of coral reef locations to heat stress and heat-driven bleaching, " + window.replace("-","--") +
-	" (forecast initialised " + pd.Period(INIT,"M").strftime("%B %Y") + "): percentage of forecast locations (number in brackets) where the "
+	" (forecast initialised " + pd.Period(INIT,"M").strftime("%B %Y") + "): percentage of the coral reef area (Allen Coral Atlas Coral/Algae habitat) of the forecast locations (number of locations in brackets) where the "
 	"threshold is reached at any time in this period, in the forecast (F) and in the counterfactual forecast without current "
 	"warming (CF). Bleaching is the modelled heat-driven bleaching (zero-DHW baseline) of the coral reef province's impact model; "
 	"both bleaching thresholds are percentages of all locations. Exposure: the fraction of the 1000 realisations (forecast "
 	"member $\\times$ warming-slope sample $\\times$ impact-parameter draw; for DHW the forecast members) reaching the threshold "
 	"is at least k, tuned per coral reef province and lead month to an unbiased frequency over the hindcasts (upper block), or at least 50\\% (lower block). "
-	"Global: the five forecast coral reef provinces; All reef locations: the same exposed locations as a percentage of all " + format(NALL,",") + " reef "
+	"Global: the five forecast coral reef provinces; All reef locations: the same exposed area as a percentage of the reef area of all " + format(NALL,",") + " reef "
 	"locations, counting the provinces without a forecast and the locations with gaps in the observed CoralTemp record as not exposed.")
 tex=(r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}

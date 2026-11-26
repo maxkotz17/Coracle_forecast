@@ -78,7 +78,7 @@ X0=pd.Timestamp("2026-05-01")
 X1=max(o.month.max() for o in OBS.values())     #end of the longest observed window (2015/16: November of the second year)
 regions=["Global"]+list(FORECAST_PROVINCES)
 lab=dict(rlab,Global="Global")
-ylab={"DHW":"Locations with DHW ≥ " + str(TD) + " (%)","Bleaching":"Locations with heat-driven bleaching ≥ " + str(TB) + "% (%)"}
+ylab={"DHW":"Reef area with DHW ≥ " + str(TD) + " (%)","Bleaching":"Reef area with heat-driven bleaching ≥ " + str(TB) + "% (%)"}
 
 if PAPER:
 	FCOL="#d62828"
@@ -86,8 +86,8 @@ if PAPER:
 	regions=["Global","Caribbean","NW_Pacific","Western_Indian_Ocean","Coral_Triangle","GBR"]
 	L=F[(F.init==INITS[-1])].month
 	W0,W1=L.min(),L.max()
-	ylab={"DHW":"Share of reef cells experiencing DHW ≥ " + str(TD) + " °C-weeks (%)",
-		"Bleaching":"Share of reef cells experiencing " + ("severe " if HIGH else "") + "bleaching ≥ " + str(TB) + "% (%)"}
+	ylab={"DHW":"Share of reef area experiencing DHW ≥ " + str(TD) + " °C-weeks (%)",
+		"Bleaching":"Share of reef area experiencing " + ("severe " if HIGH else "") + "bleaching ≥ " + str(TB) + "% (%)"}
 	fig,axs=plt.subplots(2,3,figsize=(WIDTH,4.3),sharex=True,sharey=True,gridspec_kw=dict(hspace=0.32,wspace=0.1,left=0.075,right=0.99,top=0.95,bottom=0.12))
 	for ax,reg in zip(axs.flat,regions):
 		ax.axvspan(W0-pd.Timedelta(days=15),W1+pd.Timedelta(days=15),color="#f0f0f0",lw=0,zorder=0)

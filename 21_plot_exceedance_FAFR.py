@@ -36,7 +36,7 @@ def run_both_rules():
 		for r in ["k","p50"]:
 			subprocess.run([sys.executable,sys.argv[0]]+sys.argv[1:]+["rule=" + r],check=True)
 		sys.exit(0)
-from coracle_utils import FORECAST_PROVINCES
+from coracle_utils import FORECAST_PROVINCES,reef_weights
 regions=["Global"]+FORECAST_PROVINCES     #user 2026-11-03
 col_scen={"fact":"#d62728","cf":"black"}
 lab_scen={"fact":"Forecast","cf":"Counterfactual forecast"}
@@ -67,12 +67,13 @@ def fafr_panel(ax,M,reg,var,thresholds,lw=2,fontsize=7,min_n=10,marks=(0.5,)):
 		s=M if reg=="Global" else M[M.region==reg]
 		ex="exposed_" + k + "_fact" + ("_50" if RULE=="p50" and ("exposed_" + k + "_fact_50") in s else "")
 		fafr=s.loc[s[ex],"FAFR_" + k].values
+		wt=reef_weights(s.loc[s[ex],"coord_id"].values)          #% of reef area (user 2026-11-26, coracle_utils.reef_weights)
 		n=len(fafr)
 		label=(("DHW ≥ " + str(t)) if var=="DHW" else ("Bleaching ≥ " + str(t) + "%")) + " (n=" + format(n,",") + ")"
 		if n<min_n:
 			ax.plot([],[],color=col_thr[i],lw=lw,label=label)
 			continue
-		pct=np.array([100*(fafr>=x).sum()/n for x in far_thresholds])
+		pct=np.array([100*wt@(fafr>=x)/wt.sum() for x in far_thresholds])
 		ax.plot(far_thresholds,pct,color=col_thr[i],lw=lw,label=label)
 		for x in marks:
 			ys[x].append(pct[np.isclose(far_thresholds,x)][0])
@@ -113,8 +114,8 @@ if __name__=="__main__":
 			ax.spines[["top","right"]].set_visible(False)
 			ax.tick_params(labelsize=7)
 			ax.text(-0.02,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
-		axs[0,0].set_ylabel("Reef locations exceeding level (%)",fontsize=7)
-		axs[1,0].set_ylabel("Exposed reef locations at or above threshold (%)",fontsize=7)
+		axs[0,0].set_ylabel("Reef area exceeding level (%)",fontsize=7)
+		axs[1,0].set_ylabel("Exposed reef area at or above threshold (%)",fontsize=7)
 		h,l=axs[0,0].get_legend_handles_labels()
 		fig.legend(h[::-1],l[::-1],fontsize=7,frameon=False,loc="upper center",ncol=2)
 		fig.tight_layout(rect=(0,0,1,0.96))
