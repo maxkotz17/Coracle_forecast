@@ -33,6 +33,8 @@ if mode=="coracle":
 	P=pd.read_csv("data/benchmark_bleaching_panel_v2.csv",low_memory=False)
 	P["Date_Month"]=P.Date_Month.astype(int)
 	P["Date_Year"]=P.Date_Year.astype(int)
+	#the validation scripts add the province themselves and read DHW from the forecast / observed files
+	P=P.drop(columns=["region"]).rename(columns={"DHW":"DHW_panel"})
 elif mode=="panel":
 	P=pd.read_csv(CORACLE_DIR + "bleaching_data_final/Final_Panel_Data_allDHW_01July.csv",low_memory=False)
 else:
