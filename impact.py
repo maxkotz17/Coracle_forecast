@@ -10,7 +10,12 @@ import pandas as pd
 #Pacific) -> "None": no bleaching (NaN); coral reef provinces without a fitted model (params of older runs) -> Global. Forecast regions (pixel_map) are only used to group products and evaluation.
 #Leave-one-year-out: held_out = survey year; a year absent from a model's data uses that model's full fit.
 #Uncertainty: draws(n) gives parameter perturbations from the full-fit covariance (added to the central or LOYO values,
-#as 41), one row per realisation; A clipped to [0, 100] and s to >= 0.1 after perturbation.
+#as 41), one row per realisation. Since 2026-11-30 (as the Coracle attribution, ../Coracle/3_impact_model/08_parameter_draws.R): sigmoid
+#perturbations are drawn on (logit(A / 100), x0, log s) with the delta-method covariance and added there, so 0 < A < 100 and s > 0 without
+#clipping; a central A at its bound of 100 stays 100. Linear: on b, as before.
+#v2_mixed since 2026-11-30 = the impact models of the Coracle attribution (109_impact_models_coracle.R; 53's version archived). Its
+#Central Pacific and Red Sea models use the DHW of 2 months before the survey (params column lag); both provinces are in NO_BLEACHING, so
+#bleach() never applies them (it would need lagged DHW).
 
 #Coral reef provinces without a bleaching forecast or validation (user 2026-11-03, coracle_utils.FORECAST_PROVINCES): Tropical
 #Eastern Pacific (no model), Red Sea & Arabia (model predicts ~0) and Central Pacific (no skill beyond the
@@ -70,7 +75,13 @@ class Impact:
 			self.loyo[m]={int(h):r[cols].values.astype(float) for h,r in g[g.held_out!="full"].set_index("held_out").iterrows()}
 			V=pd.read_csv(root + spec + "/vcov_" + m + ".csv",index_col=0)
 			names=["DHW"] if form=="linear" else ["A","x0","s"]
-			self.vcov[m]=V.loc[names,names].values
+			V=V.loc[names,names].values
+			if form=="sigmoid":
+				#delta method to (logit(A / 100), x0, log s) at the full fit; A at its bound of 100: no variance in A
+				A,_,sg=self.full[m]
+				J=np.diag([0.0 if A>=100 else 1/(A*(1-A/100)),1.0,1/sg])
+				V=J@V@J
+			self.vcov[m]=V
 
 	def model_of(self,coord_id):
 		"""Model name per forecast location (array-like of coord_id; also used for surveys via their location)."""
@@ -88,6 +99,15 @@ class Impact:
 	def draws(self,n,rng):
 		"""Parameter perturbations per model, shape (n, k), from the full-fit covariance."""
 		return {m:rng.multivariate_normal(np.zeros(len(self.full[m])),V,size=n) for m,V in self.vcov.items()}
+
+	def _perturb(self,model,theta,e):
+		"""Central (or LOYO) parameters theta plus draws e: on b (linear), on (logit(A / 100), x0, log s) (sigmoid; A >= 100 stays 100)."""
+		if self.form[model]!="sigmoid":
+			return theta+e
+		A=np.clip(theta[...,0],1e-6,100)
+		with np.errstate(divide="ignore"):
+			A1=np.where(A>=100,100.0,100/(1+np.exp(-(np.log(A/100)-np.log1p(-np.minimum(A,100-1e-9)/100)+e[...,0]))))
+		return np.stack(np.broadcast_arrays(A1,theta[...,1]+e[...,1],np.exp(np.log(np.maximum(theta[...,2],1e-6))+e[...,2])),axis=-1)
 
 	def _f(self,model,theta,D,abs_lat):
 		form=self.form[model]
@@ -119,7 +139,7 @@ class Impact:
 			if D.ndim==1:
 				out[i]=self._f(m,th,D,al[i])
 			else:
-				T=th[:,None,:]+(eps[m][None,:D.shape[1],:] if eps is not None else 0)
+				T=self._perturb(m,th[:,None,:],eps[m][None,:D.shape[1],:]) if eps is not None else th[:,None,:]
 				out[i]=self._f(m,T,D,al[i][:,None])
 		return out
 

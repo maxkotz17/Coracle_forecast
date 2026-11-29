@@ -23,8 +23,17 @@ from coracle_utils import *
 #         its single-survey sites restriction for Coracle surveys
 import sys
 mode=sys.argv[1] if len(sys.argv)>1 else "panel"
+#coracle (user 2026-11-30, the Coracle attribution as the fixed source of the bleaching data and impact model): the validation sample =
+#every survey of ../Coracle/data/benchmark_bleaching_panel_v2.csv (one row per site-month, Coracle's duplicate / post-peak rules and
+#exclusions applied, Corals-of-the-World Ecoregion_Name; copied to data/ locally and on the HPC by 109), survey id = row number; written
+#with the v2 file names (surveys_v2.csv, survey_forecast_dhw_v2.parquet, survey_clim_dhw_v2.csv), so the validation scripts read it
+#unchanged (the 2026-10-30 v2 sample is archived in archive_pre_coracle_2026-11-30/)
 
-if mode=="panel":
+if mode=="coracle":
+	P=pd.read_csv("data/benchmark_bleaching_panel_v2.csv",low_memory=False)
+	P["Date_Month"]=P.Date_Month.astype(int)
+	P["Date_Year"]=P.Date_Year.astype(int)
+elif mode=="panel":
 	P=pd.read_csv(CORACLE_DIR + "bleaching_data_final/Final_Panel_Data_allDHW_01July.csv",low_memory=False)
 else:
 	P=pd.read_csv(CORACLE_DIR + "bleaching_data_final/Final_Combined_Data_all_levels_01July2026.csv",low_memory=False)
@@ -32,7 +41,9 @@ else:
 	P=P[(P.Bleaching_Level=="Population")&P.Percent_Bleached.notna()&P.Date_Month.notna()]
 	P["Date_Month"]=P.Date_Month.astype(int)
 S=pd.read_csv("data/sites_map.csv")[["Site_ID","coord_id"]]
-P=P.reset_index().rename(columns={"index":"survey"}).merge(S,on="Site_ID",how="left")
+P=P.reset_index().rename(columns={"index":"survey"})
+if mode!="coracle":
+	P=P.merge(S,on="Site_ID",how="left")
 if mode=="v2":
 	AD=pd.read_csv("bleaching_additions/data/additions_surveys.csv",low_memory=False)
 	#post-peak rule of bleaching_additions/additions_utils.py (user 2026-10-30): keep
@@ -87,11 +98,11 @@ if mode=="panel":
 	out.to_csv(OUT_DIR + "bleach_validation/survey_forecast_dhw.csv",index=False)
 else:
 	#Survey table and member-level forecast DHW separately (long)
-	tag="allpop" if mode=="allpop" else "v2"
+	tag="allpop" if mode=="allpop" else "v2"     #coracle: v2 names
 	P.drop(columns=["init","target"]).to_csv(OUT_DIR + "bleach_validation/surveys_" + tag + ".csv",index=False)
 	F.to_parquet(OUT_DIR + "bleach_validation/survey_forecast_dhw_" + tag + ".parquet",index=False)
 	out=F
-	if mode=="v2":
+	if mode in ("v2","coracle"):
 		#Climatological reference DHW: calendar-month mean of the observed monthly DHW 1985-2024 at the forecast location
 		yr=pd.DatetimeIndex(O.month.values).year
 		Oc=O.isel(month=np.flatnonzero((yr>=1985)&(yr<=2024))).load()
