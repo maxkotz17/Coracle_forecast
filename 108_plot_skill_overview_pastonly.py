@@ -220,7 +220,7 @@ def brace(x0,x1,y,h,label):
 #Row titles (one line, user 2026-11-19) and braces over the leave-out (b-d, f-h; user 2026-11-19) and rolling (e, i) panels
 BL=["Leave-5-years-out bias adjustment","Leave-5-years-out DHW, leave-one-year-out bleaching models"]
 for i,(t,lab) in enumerate([("Heat exposure validation (DHW ≥ 4 °C-weeks)",BL[0]),
-		("Mass bleaching validation (≥ 30% of coral colonies bleached)",BL[1])]):
+		("Severe bleaching validation (≥ 30% of coral colonies bleached)",BL[1])]):
 	pb,pc,pd_,pe=[axs[i,k].get_position() for k in range(4)]
 	yb=pb.y1+0.2/H                                               #brace base, above the panel letters
 	hb=0.06/H

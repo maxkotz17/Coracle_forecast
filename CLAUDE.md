@@ -287,6 +287,8 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   products and evaluation (formerly "impact regions"; the paper text explains where provinces are combined or the Coral
   Triangle split). Use this term in all figures, tables, captions and comments; code identifiers keep `region`
   (`impact_regions.csv`, `region` columns, `skillplots.rlab`).
+- "Severe bleaching" (user 2026-11-30) = heat-driven bleaching >= 30% of colonies, in all figures, tables, captions and press material;
+  never "mass bleaching".
 - "Fraction of attributable forecast risk" (FAFR) = 1 − P_cf/P_f, computed where P_f ≥ 0.1 — a
   term we are coining; "Attributable peak bleaching"; "current warming" for the removed ΔGMT.
 - All figures 183 mm wide (Nature double column), 7 pt text, 8 pt bold panel letters: use
