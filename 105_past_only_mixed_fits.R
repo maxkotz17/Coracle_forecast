@@ -5,7 +5,8 @@
 ### Delta BIC = n log(RSS_sigmoid / RSS_linear) + 2 log n (1 log n with A fixed at 100), as 67; the sigmoid is kept where
 ### Delta BIC < 0 and the fit converged, otherwise the linear model. On the full sample this rule reproduces the v2_mixed forms of
 ### the five forecast provinces (67: Caribbean +38 -> linear; GBR, NW Pacific, Coral Triangle, Western Indian Ocean < 0 ->
-### sigmoid). SE as 53 (Conley 200 km, year clusters for the GBR and where Conley is not positive definite).
+### sigmoid). SE as the Coracle attribution since 2026-11-30 (109): Conley 150 km, year clusters for the NW Pacific and where Conley is
+### not positive definite (before: as 53, Conley 200 km, GBR year clusters). The panel is Coracle's since 2026-11-30 (109 copies it).
 ### Outputs in impact.py's format: model_outputs/pastmix_<cutoff>/params.csv (held_out = "full"; plus dBIC), vcov_<model>.csv,
 ### fixed_effects.csv.gz; selection summary model_outputs/past_only/pastmix_selection.csv. Scored by 106_bleaching_past_only.py.
 ### Usage: Rscript 105_past_only_mixed_fits.R [cutoff ...] (default 2016-2024)
@@ -20,8 +21,8 @@ base <- read.csv(paste0(pr, "data/benchmark_bleaching_panel_v2.csv"))
 provinces <- c("Caribbean", "GBR", "NW_Pacific", "Coral_Triangle", "Western_Indian_Ocean")
 fe_rhs <- "| Site_ID + Date_Year + Ecoregion_Name^Date_Month"
 vc <- function(m, model) {
-  if (model == "GBR") return(vcov(m, cluster = ~Date_Year))
-  V <- tryCatch(suppressWarnings(vcov_conley(m, lat = "Latitude_Degrees", lon = "Longitude_Degrees", cutoff = 200,
+  if (model == "NW_Pacific") return(vcov(m, cluster = ~Date_Year))
+  V <- tryCatch(suppressWarnings(vcov_conley(m, lat = "Latitude_Degrees", lon = "Longitude_Degrees", cutoff = 150,
                                              distance = "spherical")), error = function(e) NULL)
   if (!is.null(V)) V <- (V + t(V)) / 2
   if (!is.null(V) && all(is.finite(V)) && min(eigen(V, only.values = TRUE)$values) > 1e-8 * max(diag(V))) return(V)
