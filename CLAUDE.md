@@ -172,7 +172,10 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   x0 = 3.4 (heat-driven bleaching levels off at ~25%; some LOYO folds return to the old A = 100, x0 ~ -3 optimum). Previous outputs:
   `archive/pre_coracle_2026-11-30/` (local), `forecast_attr/archive_pre_coracle_2026-11-30/` and `~/Coracle_forecast/archive_pre_coracle/` (HPC).
   Effects (2026-11-30, 2026-11 init, table 83, % of reef area, leads 2-7): bleaching >= 30% p50 global 58 -> 44% (Coral Triangle 61 -> 37%:
-  x0 7.46 / s 2.74 vs 7.25 / 2.14), k global 66 -> 62%; >= 10% unchanged except NW Pacific (k 32 -> 17%); NW Pacific >= 30% 0% (p50).
+  not the central curve (heat-driven 30% at 7.2 vs 6.85 DHW) but its precision: Conley SE of A 59 vs 29, x0 5.1 vs 2.8, s 4.0 vs 2.1, so
+  >= 50% of draws reach 30% only from ~11.7 DHW (before 7.2; logit-A draws add ~2.6 DHW of it); cause = the CoTW ecoregion x month FE
+  (MEOW ecoregions on the new panel: SE of A 35; survey changes and the 150 vs 200 km cutoff ~no effect): the plateau rests on 24
+  surveys at DHW >= 8 in 7 ecoregion-month cells (2016 Christmas Island / Cocos Keeling / Lesser Sunda / far northern GBR)), k global 66 -> 62%; >= 10% unchanged except NW Pacific (k 32 -> 17%); NW Pacific >= 30% 0% (p50).
   Validation (L5YO, bleaching >= 30%, tuned k SEDI leads 1 / 4 / 7): 0.67 / 0.55 / 0.47 (before 0.69 / 0.54 / 0.46); the LOYO climatology
   improved (pooled 0.14 -> 0.18, Coral Triangle -0.14 -> 0.25), so leads 4-6 are no longer significant (p 0.06-0.08; before leads 0-5, 7).
 - Aggregation weights (user 2026-11-26, as the Coracle attribution): every "% of locations" of the forecast products (19, 20, 21/35/93
