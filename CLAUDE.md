@@ -178,6 +178,11 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   surveys at DHW >= 8 in 7 ecoregion-month cells (2016 Christmas Island / Cocos Keeling / Lesser Sunda / far northern GBR)), k global 66 -> 62%; >= 10% unchanged except NW Pacific (k 32 -> 17%); NW Pacific >= 30% 0% (p50).
   Validation (L5YO, bleaching >= 30%, tuned k SEDI leads 1 / 4 / 7): 0.67 / 0.55 / 0.47 (before 0.69 / 0.54 / 0.46); the LOYO climatology
   improved (pooled 0.14 -> 0.18, Coral Triangle -0.14 -> 0.25), so leads 4-6 are no longer significant (p 0.06-0.08; before leads 0-5, 7).
+- Impact-model fixed effects kept as Coracle's (user 2026-11-30): site + year + CoTW ecoregion x month. Checked per forecast province
+  (scratch refits): heat-driven bleaching at 4 / 8 DHW ~unchanged with month-only or site + year FE (ecoregion x month mainly costs
+  precision of the Coral Triangle plateau); without year FE (= province-year shocks: El Nino co-stressors such as irradiance / low sea
+  level, cyclones, floods, disease, survey changes; they absorb 31-90% of the DHW variation) the curves move both ways (8 DHW: GBR 50 -> 55%,
+  NWP 25 -> 41%, WIO 45 -> 32%, Caribbean 31 -> 28%, CT 36%), so year FE stay: attribution needs the DHW-specific effect.
 - Aggregation weights (user 2026-11-26, as the Coracle attribution): every "% of locations" of the forecast products (19, 20, 21/35/93
   FAFR curves, 83, 89, 90, 99 -> figures 09, 85, 91, 95, 97, 100) is a % of coral reef AREA = Allen Coral Atlas benthic class Coral/Algae
   area per location (`data/reef_area_locations.csv`, copied from ../Coracle/data/ (made by its 1_reef_locations_sst/09_reef_area_aca.py),
