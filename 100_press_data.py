@@ -1,0 +1,107 @@
+import sys
+import os
+import json
+import numpy as np
+import pandas as pd
+import shapely
+from coracle_utils import LATEST_INIT
+from skillplots import rlab
+from impact import Impact
+
+#Press-figure data (user 2026-12-02): every number drawn in the press figures, as plain files for the press team's graphic designer,
+#written once per initialisation to figs/Nino_forecast/<spec>/press/<init>/data/ (100_plot_press_figure.py plots from these files only):
+# timeseries_<rule>.csv    one row per province x month x series: % of coral reef area with severe bleaching (heat-driven bleaching
+#                          >= 30% of colonies) under forecast rule <rule>; series = observed, observed_without_warming (Aug-Oct 2026,
+#                          99), forecast, forecast_without_warming (latest initialisation, lead months 1-7, 19's region time series)
+# headline_<rule>.csv      per province: peak % of reef area of the forecast and of the forecast without warming ("Up to X% of reefs
+#                          (Y% without warming)")
+# map_forecast_likelihood.csv   0.25 deg cells: likelihood (%) of severe bleaching at any time in lead months 2-7 = median over the
+#                          cell's reef locations of the fraction of the 1000 realisations (51 members x warming-slope samples x impact-model
+#                          parameter draws) reaching 30% (19's P_Bleaching30_fact); the same for both rules
+# map_caribbean_observed2026.csv   0.25 deg cells of the Caribbean: peak observed monthly DHW of May-October 2026 (median over the cell's
+#                          locations, 88) and heat-driven bleaching (%) predicted from it (impact model, central parameters); rule-free
+# province_outlines.geojson   smoothed outlines of the coral reef provinces (lon / lat): Western Indian Ocean, Coral Triangle (minus its
+#                          neighbours), GBR (2 deg buffer, 6 deg closing of all reef locations) and Caribbean (map box only, 0.6 / 1.5 deg)
+# README.txt               this description
+#Rules (user 2026-12-02: both versions stored and plotted the same way): p50 = a reef location counts as severely bleached when >= 50%
+#of the realisations reach 30% (conservative lower bound); kn = when the fraction reaches the k tuned per province and lead month to a
+#frequency bias of 1 in the hindcasts (k tuned at 30%, nested in the 10% call; the main product of the paper, Figure 2). Observed series use
+#the same rule on observed DHW (lead-0 k for kn).
+#Usage: python 100_press_data.py [tag, default <LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed]
+
+tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
+SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
+OUT="figs/Nino_forecast/" + SPEC + "/press/" + tag[:7] + "/data/"
+os.makedirs(OUT,exist_ok=True)
+RULES={"p50":"50% of realisations (conservative lower bound)","kn":"tuned k (main product, frequency bias 1 in the hindcasts)"}
+FOCUS=["Western_Indian_Ocean","Coral_Triangle","GBR"]
+ALL=FOCUS+["Caribbean","NW_Pacific"]
+EXT_CA=[-98,-58,8,31]                   #Caribbean map box: Gulf of Mexico, Florida and the Bahamas included
+OBS_FROM="2026-08-01"                   #observed months shown before the forecast (as the figures)
+res=0.25
+LA=pd.read_csv("data/location_regions.csv")
+def cells(D):
+	D=D.copy()
+	D["lat"]=np.floor(D.lat/res)*res+res/2
+	D["lon"]=np.floor(D.lon/res)*res+res/2
+	return D
+def inbox(D,ext):
+	return D[(D.lon>=ext[0])&(D.lon<=ext[1])&(D.lat>=ext[2])&(D.lat<=ext[3])]
+
+#### Time series and headlines, one file per rule (same columns) ####
+T=pd.read_csv("data/region_timeseries_pixels_" + tag + "_" + SPEC + ".csv")
+T=T[(T.variable=="Bleaching")&(T.threshold==30)&T.region.isin(ALL)]
+O=pd.read_csv("data/obs_cf_2026_" + SPEC + ".csv")
+O=O[(O.variable=="Bleaching")&(O.threshold==30)&O.region.isin(ALL)&(O.month>=OBS_FROM)]
+for rule in RULES:
+	f=T[T.rule==rule].assign(series=lambda d:d.scenario.map({"fact":"forecast","cf":"forecast_without_warming"}),pct=lambda d:d["median"])
+	o=O[O.rule==rule].assign(series=lambda d:d.scenario.map({"fact":"observed","cf":"observed_without_warming"}))
+	assert len(f) and len(o),rule
+	S=pd.concat([o,f])[["region","month","series","pct"]]
+	S.insert(1,"province",S.region.map(rlab))
+	S["pct_reef_area"]=S.pop("pct").round(2)
+	S=S.sort_values(["region","series","month"])
+	S.to_csv(OUT + "timeseries_" + rule + ".csv",index=False)
+	H=f.groupby(["region","series"]).pct.max().unstack()
+	H=pd.DataFrame({"province":H.index.map(rlab),"peak_forecast_pct":H.forecast.round(1),
+		"peak_forecast_without_warming_pct":H.forecast_without_warming.round(1)}).loc[ALL]
+	H.to_csv(OUT + "headline_" + rule + ".csv",index_label="region")
+	print(rule,"\n",H.round(0).to_string())
+
+#### Maps (rule-free) ####
+P=cells(pd.read_csv("data/pixel_metrics_" + tag + "_" + SPEC + ".csv").query("valid_Bleaching30"))
+MP=P.groupby(["region","lat","lon"]).P_Bleaching30_fact.median().reset_index()
+MP["likelihood_pct"]=(100*MP.pop("P_Bleaching30_fact")).round(1)
+MP.insert(1,"province",MP.region.map(rlab))
+MP.to_csv(OUT + "map_forecast_likelihood.csv",index=False)
+X=pd.read_parquet("data/obs_dhw_nino_windows.parquet")
+X=X[(X.month>="2026-05-01")&(X.month<="2026-10-01")]
+OB=LA[LA.region=="Caribbean"].set_index("coord_id").join(X.groupby("coord_id").dhw.max().rename("peak_dhw"),how="inner").dropna(subset=["peak_dhw"])
+OB["bleaching_pct"]=np.clip(Impact(SPEC).bleach(OB.peak_dhw.values,np.full(len(OB),"Caribbean")),0,100)
+MO=inbox(cells(OB),EXT_CA).groupby(["lat","lon"])[["peak_dhw","bleaching_pct"]].median().round(2).reset_index()
+MO.to_csv(OUT + "map_caribbean_observed2026.csv",index=False)
+
+#### Province outlines ####
+def envelope(reg,buf,close,ext=None):
+	x=LA[LA.region==reg]
+	if ext is not None:
+		x=inbox(x,ext)
+	p=np.unique(np.round(np.c_[x.lon,x.lat]*2)/2,axis=0)       #0.5 deg grid first (fast)
+	return shapely.union_all(shapely.buffer(shapely.points(p),buf,quad_segs=4)).buffer(close).buffer(-close).simplify(0.05 if ext else 0.2)
+ENV={reg:envelope(reg,2,6) for reg in FOCUS}
+ENV["Caribbean"]=envelope("Caribbean",0.6,1.5,EXT_CA)          #tighter: the global smoothing spans the whole Gulf at this scale
+#Coral Triangle minus its neighbours, so outlines meet instead of crossing (Torres Strait, Andaman Sea / Bay of Bengal)
+ENV["Coral_Triangle"]=ENV["Coral_Triangle"].difference(shapely.union_all([ENV["GBR"],ENV["Western_Indian_Ocean"]]))
+gj={"type":"FeatureCollection","features":[{"type":"Feature","properties":{"region":r,"province":rlab[r]},
+	"geometry":json.loads(shapely.to_geojson(g))} for r,g in ENV.items()]}
+json.dump(gj,open(OUT + "province_outlines.geojson","w"))
+
+#### README ####
+src=open(__file__).read().split("#Usage")[0]
+txt=("Data of the press figures, initialisation " + tag[:7] + " (" + SPEC + "), written by 100_press_data.py.\n"
+	"All percentages are % of coral reef area (Allen Coral Atlas Coral/Algae area). Severe bleaching = heat-driven bleaching of at least 30%\n"
+	"of coral colonies. 'Without warming' = the same forecast with the local sea-surface warming associated with current global warming removed.\n"
+	"Months are the first day of each calendar month. Rules: " + "; ".join(k + " = " + v for k,v in RULES.items()) + ".\n\n"
+	+ "\n".join(l[1:] for l in src.splitlines() if l.startswith("#") and not l.startswith("#!")))
+open(OUT + "README.txt","w").write(txt + "\n")
+print("Saved",OUT,sorted(os.listdir(OUT)))
