@@ -8,8 +8,8 @@ forecast-readme.docx
 MEOW-TNC.zip
 logs_v2/
 archive/
-bleaching_additions/data/
-bleaching_additions/exploratory/*/data/
-bleaching_additions/exploratory/*/figs/
-bleaching_additions/exploratory/*/tables/
-bleaching_additions/exploratory/*/.Rhistory
+legacy/bleaching_additions/data/
+legacy/bleaching_additions/exploratory/*/data/
+legacy/bleaching_additions/exploratory/*/figs/
+legacy/bleaching_additions/exploratory/*/tables/
+legacy/bleaching_additions/exploratory/*/.Rhistory

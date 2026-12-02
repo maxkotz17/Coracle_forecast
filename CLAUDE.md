@@ -39,6 +39,21 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
   1.88 GB per CPU, so CPUs are often requested for memory: 05 pixels needs ~13 GB (8 CPUs) but only ~3 min per part
   (request 20 min); keep time limits tight so jobs backfill.
 
+## Code layout and drivers (user 2026-12-02; README.md = the map for collaborators)
+- Top level = the current workflow only. Superseded scripts were moved with `git mv` to `legacy/` (README there): the survey-site forecast
+  chain (03, 06, 08, 11, 13, 14), the first and own impact models and their diagnostics (07, 10, 27, 31, 34, 36, 37, 42, 53, 55, 64, 65,
+  66, 67, 68, panel_additions.R), `bleaching_additions/` (incl. its gitignored data: 74 and 26's old modes read
+  `legacy/bleaching_additions/data/additions_surveys.csv`), PLAN_*.md, and the drivers run_forecast_sites / run_03_bootstrap /
+  run_provinces_rerun / run_v2_validation_forecast / run_skill_chain. Their rows in the table below are history.
+- Drivers (local, `submission_scripts/`, shared helpers in `driver_utils.sh`: step / run / run_or_stop / sub / py / wait_ok / fetch / push_hpc):
+  `run_new_init.sh <init> [--local]` (HPC 04 -> 05 / 22 -> 19 / 20 / 88 / 99, 57 -> 98; local 83, 92, 93, 89 all rules, 91 bleaching kn / p50
+  high, 97 Figure 2, 100_press_data + 100_plot p50 / kn), `run_additional_diagnostics.sh <init> [--local]` (61 -> 62, 09, 12, 21, 35, 52, 85,
+  91 other variants, 93 ts, 95, 97 variants: other views of the same forecasts, kept for a possible SI), `run_validation.sh` (was
+  run_skill_figures.sh: static 47 / 41 / 75 [t30] = forecast k, pushed to the HPC; leave-out 47 / 41 / 75 l5yo, 59, 78, 94, 96, 80, 87;
+  past-only 106, 78; Figure 1 108), `run_impact_model.sh` (after a Coracle update: 109 -> HPC 26 coracle / 71 / 103 main, l5yo, every
+  expanding fit -> 105 -> run_validation.sh -> HPC 19 / 20 every init, 90 2015 / 2023, 99 -> 86, 74, run_new_init --local,
+  diagnostics --local). HPC-side drivers unchanged: run_l5yo.sh, run_expanding_window.sh, run_forecast_pixels.sh, run_py_part.sh, run_17/18/48/49/09.
+
 ## Pipeline (per initialization, e.g. `2026-10`)
 | Script | Where | What |
 |---|---|---|
@@ -122,8 +137,8 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 `submission_scripts/run_forecast_sites.sh <init> [dGMT end year]` runs 05→06→08→09 at the sites.
 New initialization (2026-11 onwards): download the daily CoralTemp hotspots on the internet login node
 (`ssh bsc400019@n4login0.bsc.es`, curl from NOAA STAR into `CORALTEMP_DAILY_DIR`), set `coracle_utils.LATEST_INIT` (defaults of
-83/92/93, `NINO_INITS` of 85/89/91/95), push, then `submission_scripts/run_new_init.sh <init>` (HPC 04 → 05 pixels + sites, 22 →
-19/20/61/88, then local figures and tables; hindcast validation unchanged).
+83/92/93, `NINO_INITS` of 85/89/91/95), push, then `submission_scripts/run_new_init.sh <init>` (HPC 04 → 05 pixels, 22 →
+19/20/88/99, then local paper and press figures and tables; hindcast validation unchanged; other views: run_additional_diagnostics.sh).
 All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `pixels<k>`), then
 `19_pixels_aggregate.py <tag>` and locally `12_plot_maps.py <tag> pixels` (binned to 0.25°). Tag format:
 `<init>_dGMT<endyr>_<preinit source>`, e.g. `2026-10_dGMT2025_coraltemp`. Large outputs:

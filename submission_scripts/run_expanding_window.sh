@@ -4,7 +4,7 @@
 #   103 fit=<end> (forecast DHW at the validation surveys, 2 CPUs), then 104 (DHW past-only scores, 4 CPUs) after all 57 jobs.
 # Usage: bash submission_scripts/run_expanding_window.sh [end year ...]   (default: every fit in coracle_utils.EXPANDING_DIR)
 # Afterwards copy locally: skill/expanding/dhw_past_only.csv -> data/skill/expanding/,
-#   bleach_validation/expanding/*.parquet -> data/bleach_validation/expanding/; then locally submission_scripts/run_skill_figures.sh.
+#   bleach_validation/expanding/*.parquet -> data/bleach_validation/expanding/; then locally submission_scripts/run_validation.sh.
 cd ~/Coracle_forecast
 mkdir -p temp
 FITS="$@"

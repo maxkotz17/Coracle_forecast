@@ -47,7 +47,7 @@ P=P.reset_index().rename(columns={"index":"survey"})
 if mode!="coracle":
 	P=P.merge(S,on="Site_ID",how="left")
 if mode=="v2":
-	AD=pd.read_csv("bleaching_additions/data/additions_surveys.csv",low_memory=False)
+	AD=pd.read_csv("legacy/bleaching_additions/data/additions_surveys.csv",low_memory=False)
 	#post-peak rule of bleaching_additions/additions_utils.py (user 2026-10-30): keep
 	A=AD[(AD.addition=="gbr")&AD.keep]
 	A=A[["Site_ID","Latitude_Degrees","Longitude_Degrees","Date_Year","Date_Month","Date_Day","Percent_Bleached","Ecoregion_Name",

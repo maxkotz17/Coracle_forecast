@@ -1,6 +1,6 @@
 #!/bin/bash
 # Leave-5-years-out hindcast validation inputs (user 2026-11-20; Andreas's leave_5_years_out/dhw/, coracle_utils.L5YO_DIR), on the HPC
-# from a clean shell in ~/Coracle_forecast (then locally submission_scripts/run_skill_figures.sh):
+# from a clean shell in ~/Coracle_forecast (then locally submission_scripts/run_validation.sh):
 #   23 fit=l5yo per year 1985-2025 -> 24 fit=l5yo (regional % series for the anomaly correlation, 59)
 #   57 fit=l5yo for every year (one job) -> 76 fit=l5yo (cell-level scores, k and climatology leave-one-year-out, within-cell SEDI;
 #   ~40 min) and 76 fit=l5yo initmonth (scores per target calendar month, for 96)

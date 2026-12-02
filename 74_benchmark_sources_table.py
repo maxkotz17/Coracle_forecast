@@ -11,7 +11,7 @@ import pandas as pd
 
 B=pd.read_csv("data/benchmark_bleaching_panel_v2.csv",low_memory=False)
 key=["Site_ID","Date_Year","Date_Month"]
-AD=pd.read_csv("bleaching_additions/data/additions_surveys.csv",low_memory=False)
+AD=pd.read_csv("legacy/bleaching_additions/data/additions_surveys.csv",low_memory=False)
 def lookup(addition,col):
 	A=AD[AD.addition==addition].copy()
 	A["Date_Month"]=A.Date_Month.astype(int)
