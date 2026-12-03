@@ -1,0 +1,101 @@
+region,province,month,series,pct_reef_area
+Caribbean,Tropical Atlantic,2026-11-01,forecast,66.77
+Caribbean,Tropical Atlantic,2026-12-01,forecast,25.09
+Caribbean,Tropical Atlantic,2027-01-01,forecast,10.88
+Caribbean,Tropical Atlantic,2027-02-01,forecast,7.26
+Caribbean,Tropical Atlantic,2027-03-01,forecast,7.09
+Caribbean,Tropical Atlantic,2027-04-01,forecast,9.37
+Caribbean,Tropical Atlantic,2027-05-01,forecast,15.95
+Caribbean,Tropical Atlantic,2026-11-01,forecast_without_warming,0.0
+Caribbean,Tropical Atlantic,2026-12-01,forecast_without_warming,0.0
+Caribbean,Tropical Atlantic,2027-01-01,forecast_without_warming,0.0
+Caribbean,Tropical Atlantic,2027-02-01,forecast_without_warming,0.0
+Caribbean,Tropical Atlantic,2027-03-01,forecast_without_warming,0.62
+Caribbean,Tropical Atlantic,2027-04-01,forecast_without_warming,3.76
+Caribbean,Tropical Atlantic,2027-05-01,forecast_without_warming,4.88
+Caribbean,Tropical Atlantic,2026-08-01,observed,39.88
+Caribbean,Tropical Atlantic,2026-09-01,observed,60.3
+Caribbean,Tropical Atlantic,2026-10-01,observed,76.35
+Caribbean,Tropical Atlantic,2026-08-01,observed_without_warming,0.0
+Caribbean,Tropical Atlantic,2026-09-01,observed_without_warming,0.0
+Caribbean,Tropical Atlantic,2026-10-01,observed_without_warming,0.0
+Coral_Triangle,Coral Triangle,2026-11-01,forecast,1.77
+Coral_Triangle,Coral Triangle,2026-12-01,forecast,10.15
+Coral_Triangle,Coral Triangle,2027-01-01,forecast,29.42
+Coral_Triangle,Coral Triangle,2027-02-01,forecast,37.63
+Coral_Triangle,Coral Triangle,2027-03-01,forecast,40.61
+Coral_Triangle,Coral Triangle,2027-04-01,forecast,50.38
+Coral_Triangle,Coral Triangle,2027-05-01,forecast,66.69
+Coral_Triangle,Coral Triangle,2026-11-01,forecast_without_warming,0.0
+Coral_Triangle,Coral Triangle,2026-12-01,forecast_without_warming,0.0
+Coral_Triangle,Coral Triangle,2027-01-01,forecast_without_warming,0.09
+Coral_Triangle,Coral Triangle,2027-02-01,forecast_without_warming,3.03
+Coral_Triangle,Coral Triangle,2027-03-01,forecast_without_warming,8.53
+Coral_Triangle,Coral Triangle,2027-04-01,forecast_without_warming,11.35
+Coral_Triangle,Coral Triangle,2027-05-01,forecast_without_warming,15.8
+Coral_Triangle,Coral Triangle,2026-08-01,observed,3.86
+Coral_Triangle,Coral Triangle,2026-09-01,observed,1.18
+Coral_Triangle,Coral Triangle,2026-10-01,observed,0.85
+Coral_Triangle,Coral Triangle,2026-08-01,observed_without_warming,0.0
+Coral_Triangle,Coral Triangle,2026-09-01,observed_without_warming,0.0
+Coral_Triangle,Coral Triangle,2026-10-01,observed_without_warming,0.0
+GBR,Great Barrier Reef,2026-11-01,forecast,0.0
+GBR,Great Barrier Reef,2026-12-01,forecast,12.49
+GBR,Great Barrier Reef,2027-01-01,forecast,72.49
+GBR,Great Barrier Reef,2027-02-01,forecast,99.99
+GBR,Great Barrier Reef,2027-03-01,forecast,100.0
+GBR,Great Barrier Reef,2027-04-01,forecast,100.0
+GBR,Great Barrier Reef,2027-05-01,forecast,99.7
+GBR,Great Barrier Reef,2026-11-01,forecast_without_warming,0.0
+GBR,Great Barrier Reef,2026-12-01,forecast_without_warming,0.0
+GBR,Great Barrier Reef,2027-01-01,forecast_without_warming,3.97
+GBR,Great Barrier Reef,2027-02-01,forecast_without_warming,10.94
+GBR,Great Barrier Reef,2027-03-01,forecast_without_warming,8.99
+GBR,Great Barrier Reef,2027-04-01,forecast_without_warming,10.03
+GBR,Great Barrier Reef,2027-05-01,forecast_without_warming,0.32
+GBR,Great Barrier Reef,2026-08-01,observed,0.0
+GBR,Great Barrier Reef,2026-09-01,observed,0.0
+GBR,Great Barrier Reef,2026-10-01,observed,0.0
+GBR,Great Barrier Reef,2026-08-01,observed_without_warming,0.0
+GBR,Great Barrier Reef,2026-09-01,observed_without_warming,0.0
+GBR,Great Barrier Reef,2026-10-01,observed_without_warming,0.0
+NW_Pacific,NW Pacific,2026-11-01,forecast,2.08
+NW_Pacific,NW Pacific,2026-12-01,forecast,0.53
+NW_Pacific,NW Pacific,2027-01-01,forecast,0.53
+NW_Pacific,NW Pacific,2027-02-01,forecast,0.33
+NW_Pacific,NW Pacific,2027-03-01,forecast,0.0
+NW_Pacific,NW Pacific,2027-04-01,forecast,0.0
+NW_Pacific,NW Pacific,2027-05-01,forecast,9.89
+NW_Pacific,NW Pacific,2026-11-01,forecast_without_warming,0.0
+NW_Pacific,NW Pacific,2026-12-01,forecast_without_warming,0.0
+NW_Pacific,NW Pacific,2027-01-01,forecast_without_warming,0.0
+NW_Pacific,NW Pacific,2027-02-01,forecast_without_warming,0.0
+NW_Pacific,NW Pacific,2027-03-01,forecast_without_warming,0.0
+NW_Pacific,NW Pacific,2027-04-01,forecast_without_warming,0.0
+NW_Pacific,NW Pacific,2027-05-01,forecast_without_warming,0.06
+NW_Pacific,NW Pacific,2026-08-01,observed,25.98
+NW_Pacific,NW Pacific,2026-09-01,observed,19.08
+NW_Pacific,NW Pacific,2026-10-01,observed,11.69
+NW_Pacific,NW Pacific,2026-08-01,observed_without_warming,0.08
+NW_Pacific,NW Pacific,2026-09-01,observed_without_warming,0.08
+NW_Pacific,NW Pacific,2026-10-01,observed_without_warming,0.04
+Western_Indian_Ocean,Western Indian Ocean,2026-11-01,forecast,13.47
+Western_Indian_Ocean,Western Indian Ocean,2026-12-01,forecast,17.95
+Western_Indian_Ocean,Western Indian Ocean,2027-01-01,forecast,47.39
+Western_Indian_Ocean,Western Indian Ocean,2027-02-01,forecast,53.75
+Western_Indian_Ocean,Western Indian Ocean,2027-03-01,forecast,62.92
+Western_Indian_Ocean,Western Indian Ocean,2027-04-01,forecast,79.03
+Western_Indian_Ocean,Western Indian Ocean,2027-05-01,forecast,99.73
+Western_Indian_Ocean,Western Indian Ocean,2026-11-01,forecast_without_warming,0.0
+Western_Indian_Ocean,Western Indian Ocean,2026-12-01,forecast_without_warming,0.0
+Western_Indian_Ocean,Western Indian Ocean,2027-01-01,forecast_without_warming,0.14
+Western_Indian_Ocean,Western Indian Ocean,2027-02-01,forecast_without_warming,3.09
+Western_Indian_Ocean,Western Indian Ocean,2027-03-01,forecast_without_warming,30.7
+Western_Indian_Ocean,Western Indian Ocean,2027-04-01,forecast_without_warming,38.07
+Western_Indian_Ocean,Western Indian Ocean,2027-05-01,forecast_without_warming,56.21
+Western_Indian_Ocean,Western Indian Ocean,2026-08-01,observed,5.93
+Western_Indian_Ocean,Western Indian Ocean,2026-09-01,observed,0.16
+Western_Indian_Ocean,Western Indian Ocean,2026-10-01,observed,11.36
+Western_Indian_Ocean,Western Indian Ocean,2026-08-01,observed_without_warming,0.0
+Western_Indian_Ocean,Western Indian Ocean,2026-09-01,observed_without_warming,0.0
+Western_Indian_Ocean,Western Indian Ocean,2026-10-01,observed_without_warming,0.0
