@@ -24,22 +24,27 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
   `figstyle.py` creates both. bleaching_additions/exploratory/<source>/ keep their own `figs/`.
 
 ## Where things run
-- **Local** (`~/Documents/projects/Coracle_forecast`, source of truth for code): R impact models
-  (07), all map/curve/table plotting (10, 12, 14), LaTeX tables.
-- **HPC** (`ssh nord4`, `~/Coracle_forecast`): everything touching forecast data (01–06, 08, 09,
-  11, 13). Python env: `module load CONDA-FORGE/miniforge3-23.3.1-1; eval "$(conda shell.bash hook)";
+- **Local** (`~/Documents/projects/Coracle_forecast`, source of truth for code): impact models (109, 105), bleaching validation
+  (41, 47, 75, 80, 87, 106), all figures and tables, the drivers (`submission_scripts/run_*.sh`, which submit the HPC steps over ssh).
+- **HPC** (`ssh nord4`, `~/Coracle_forecast`): everything touching forecast data (01, 02, 04, 05, 09/09b, 16-20, 22-24, 26, 48-50, 57,
+  61, 71, 76, 79, 88, 90, 98, 99, 103, 104); outputs in `/esarchive/Coracle/forecast_attr/`, copied to data/ by the drivers. Python env: `module load CONDA-FORGE/miniforge3-23.3.1-1; eval "$(conda shell.bash hook)";
   conda activate climate` (non-interactive ssh otherwise gives Python 2.7).
 - Sync: local `main` tracks remote `hpc` (`nord4:Coracle_forecast`, `updateInstead`), so
   `git push hpc main` updates the HPC working tree. Never edit code on the HPC. Pull small outputs
-  back with `scp`.
+  back with `scp`. After a rerun copy back the outputs of EVERY initialisation, not only the latest (2026-12-03: the local May-Oct
+  pixel_metrics were still from 2026-11-06 until re-fetched; only latest-init scripts read them). Model files the HPC needs
+  (model_outputs/v2_mixed params / vcov / fixed effects / k, data/ panel, regions, reef areas) were checked identical on 2026-12-03.
 - GitHub: `origin` = `git@github.com:maxkotz17/Coracle_forecast.git` (local `main` tracks `origin/main`);
-  push to both remotes (`git push origin main && git push hpc main`). Data, figures and `forecast-readme.docx` are gitignored.
+  push to both remotes (`git push origin main && git push hpc main`). Data, figures and `forecast-readme.docx` are not in git (figs/ and data/ untracked, some paths gitignored), EXCEPT the press-team data
+  `figs/Nino_forecast/v2_mixed/press/<init>/data/` (user 2026-12-03: committed for Puja; 0.4 MB per init, the figures (~31 MB) are not;
+  run_new_init.sh writes but does not commit it).
 - SLURM: `sbatch -A bsc32 -q bsc_es ...` from a clean shell (conda not activated). Request modest
   resources (≤8 CPUs, ≤2 h); big requests sit in the queue for days. Wrappers in `submission_scripts/`. Memory is
   1.88 GB per CPU, so CPUs are often requested for memory: 05 pixels needs ~13 GB (8 CPUs) but only ~3 min per part
   (request 20 min); keep time limits tight so jobs backfill.
 
 ## Code layout and drivers (user 2026-12-02; README.md = the map for collaborators)
+- Collaborators (user 2026-12-02): Puja shares the press data with the press team's graphic designer and gets the GitHub repository.
 - Top level = the current workflow only. Superseded scripts were moved with `git mv` to `legacy/` (README there): the survey-site forecast
   chain (03, 06, 08, 11, 13, 14), the first and own impact models and their diagnostics (07, 10, 27, 31, 34, 36, 37, 42, 53, 55, 64, 65,
   66, 67, 68, panel_additions.R), `bleaching_additions/` (incl. its gitignored data: 74 and 26's old modes read
@@ -52,7 +57,9 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
   run_skill_figures.sh: static 47 / 41 / 75 [t30] = forecast k, pushed to the HPC; leave-out 47 / 41 / 75 l5yo, 59, 78, 94, 96, 80, 87;
   past-only 106, 78; Figure 1 108), `run_impact_model.sh` (after a Coracle update: 109 -> HPC 26 coracle / 71 / 103 main, l5yo, every
   expanding fit -> 105 -> run_validation.sh -> HPC 19 / 20 every init, 90 2015 / 2023, 99 -> 86, 74, run_new_init --local,
-  diagnostics --local). HPC-side drivers unchanged: run_l5yo.sh, run_expanding_window.sh, run_forecast_pixels.sh, run_py_part.sh, run_17/18/48/49/09.
+  diagnostics --local). Tested 2026-12-02/03: run_new_init --local, run_additional_diagnostics --local and run_validation run end to end
+  and reproduce the existing outputs exactly; the HPC submission steps are unchanged commands but were not resubmitted, and
+  run_impact_model.sh has not yet run as a whole. HPC-side drivers unchanged: run_l5yo.sh, run_expanding_window.sh, run_forecast_pixels.sh, run_py_part.sh, run_17/18/48/49/09.
 
 ## Pipeline (per initialization, e.g. `2026-10`)
 | Script | Where | What |
