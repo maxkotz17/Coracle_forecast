@@ -12,10 +12,11 @@ preinit=importlib.import_module("04_preinit_obs")
 #slope(dayofyear, location) * dGMT for each of the 100 bootstrap slope samples (18, as 05). Monthly maximum DHW (complete months,
 #May 2026 onwards), heat-driven bleaching through the province impact models (impact.py, 1000 parameter draws, rng 42 as 19/89;
 #counterfactual realisation r = slope sample sample_idx[r] of realisation_map(1, 100) x parameter draw r). Rules as 89 on observed
-#DHW (lead-0 k of 41 allyears): k / kn (30%: k tuned at 30% AND exposed at 10%) and p50; DHW >= 4 / 8 (k rule for DHW = threshold
+#DHW (lead-0 k of 41 allyears, tuned at each threshold; user 2026-12-06, no nested kn) and p50; DHW >= 4 / 8 (k rule for DHW = threshold
 #on the single observed value). Factual rows reproduce 89's observed 2026 series.
 #Usage: python 99_obs_cf_2026.py [spec, default v2_mixed] [dGMT end year, default 2025] -> OUT_DIR/obs_cf_2026_<spec>.csv (copy to data/)
 #8 CPUs, ~15 min
+#Locations (user 2026-12-06, as 19): forecast cells with Coral/Algae; bleaching >= 30% without the NW Pacific, Global = % of the reef area of all five provinces.
 #Weights (user 2026-11-26): pct = % of coral reef area (Allen Coral Atlas Coral/Algae, coracle_utils.reef_weights), as 19; nlocations = count.
 
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
@@ -54,7 +55,7 @@ ncount={}
 for part in range(1,9):
 	S,_=load_slopes("pixels" + str(part))
 	ids=S.Site_ID.values
-	keep=np.isin(region_of.reindex(ids).values,FORECAST_PROVINCES)
+	keep=forecast_cells(ids,region_of.reindex(ids).values)
 	ids=ids[keep]
 	S=S.sel(Site_ID=ids).transpose("sample","dayofyear","Site_ID").values
 	region=region_of.loc[ids].values
@@ -76,12 +77,14 @@ for part in range(1,9):
 			p30=(B>=30).mean(1)
 			pd4=(X>=4).mean(1)
 			pd8=(X>=8).mean(1)
-			yes={("Bleaching",10,"k"):p10>=k10,("Bleaching",10,"kn"):p10>=k10,("Bleaching",10,"p50"):p10>=0.5,
-				("Bleaching",30,"k"):p30>=k10,("Bleaching",30,"kn"):(p30>=k30)&(p10>=k10),("Bleaching",30,"p50"):p30>=0.5,
+			yes={("Bleaching",10,"k"):p10>=k10,("Bleaching",10,"p50"):p10>=0.5,("Bleaching",30,"k"):p30>=k30,("Bleaching",30,"p50"):p30>=0.5,
 				("DHW",4,"k"):pd4>=0.5,("DHW",4,"p50"):pd4>=0.5,("DHW",8,"k"):pd8>=0.5,("DHW",8,"p50"):pd8>=0.5}
 			for (var,t,rule),y in yes.items():
 				valid=ok&(hasm if var=="Bleaching" else True)
+				y=y&np.isin(region,provinces_for(var,t))
 				for reg in regions:
+					if reg!="Global" and reg not in provinces_for(var,t):
+						continue
 					s=valid&(True if reg=="Global" else region==reg)
 					key=(reg,var,t,rule,scen,m)
 					counts[key]=counts.get(key,0)+(y&s)@w
@@ -92,5 +95,5 @@ out=pd.DataFrame([dict(region=k[0],variable=k[1],threshold=k[2],rule=k[3],scenar
 	pct=100*c/nloc[k]) for k,c in counts.items()])
 fn=OUT_DIR + "obs_cf_2026_" + SPEC + ".csv"
 out.to_csv(fn,index=False)
-print(out[(out.variable=="Bleaching")&(out.threshold==30)&(out.rule=="kn")].pivot_table(index=["region","month"],columns="scenario",values="pct").round(1))
+print(out[(out.variable=="Bleaching")&(out.threshold==30)&(out.rule=="k")].pivot_table(index=["region","month"],columns="scenario",values="pct").round(1))
 print("Saved",fn)

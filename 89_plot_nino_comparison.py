@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.lines import Line2D
-from coracle_utils import FORECAST_PROVINCES,NINO_INITS,reef_weights
+from coracle_utils import FORECAST_PROVINCES,NINO_INITS,reef_weights,forecast_cells,provinces_for
 from skillplots import rlab
 from impact import Impact
 apply_figstyle()
@@ -22,7 +22,8 @@ apply_figstyle()
 #tuned per province on observed DHW (41 allyears, lead 0) for rule k, or >= 0.5 for rule p50). Same locations and
 #denominators as 19 (forecast coral reef provinces; bleaching: locations with a model); % of coral reef area (Allen Coral Atlas
 #Coral/Algae, coracle_utils.reef_weights; user 2026-11-26), as 19.
-#Usage: python 89_plot_nino_comparison.py [spec, default v2_mixed] [rule=k|p50|kn] [high] [years=2015,2023]
+#2026-12-06 (user, as 19): forecast cells with Coral/Algae; k tuned at each threshold (no nested kn); bleaching >= 30% without the NW Pacific, Global = % of all five provinces.
+#Usage: python 89_plot_nino_comparison.py [spec, default v2_mixed] [rule=k|p50] [high] [years=2015,2023]
 #-> figs/Nino_forecast/<spec>/nino_comparison_<rule>[_high].png, data/obs_nino_region_timeseries_<spec>.csv
 
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
@@ -42,36 +43,30 @@ T=T[(T.rule==RULE)&(T.scenario=="fact")]
 X=pd.read_parquet("data/obs_dhw_nino_windows.parquet")
 reg=pd.read_csv("data/location_regions.csv").set_index("coord_id").region
 X["region"]=X.coord_id.map(reg)
-X=X[X.region.isin(FORECAST_PROVINCES)]
+X=X[forecast_cells(X.coord_id.values,X.region.values)]
 IM=Impact(SPEC)
 eps=IM.draws(N_REAL,np.random.default_rng(42))
-K=pd.read_csv("model_outputs/" + SPEC + "/bleaching_agreement_k_regional_allyears.csv").set_index(["group","lead"]).k.xs(0,level="lead")
+K=pd.read_csv("model_outputs/" + SPEC + "/" + ("" if TB==10 else "t" + str(TB) + "/") + "bleaching_agreement_k_regional_allyears.csv").set_index(["group","lead"]).k.xs(0,level="lead")
 W=X.pivot(index="coord_id",columns="month",values="dhw")
 locs=W.index.values
 region=reg.loc[locs].values
 w=reef_weights(locs)
 models=IM.model_of(locs)
-kk=pd.Series(models).map(K).values.astype(float) if RULE in ("k","kn") else np.full(len(locs),0.5)
-#Nested k (rule "kn", user 2026-11-05, as 19): at 30% the k tuned at 30% (41 t30 allyears, lead 0) AND exposed at 10% (10% k)
-NEST=RULE=="kn" and TB!=10
-if NEST:
-	k10=kk
-	kk=pd.Series(models).map(pd.read_csv("model_outputs/" + SPEC + "/t" + str(TB) + "/bleaching_agreement_k_regional_allyears.csv")
-		.set_index(["group","lead"]).k.xs(0,level="lead")).values.astype(float)
+kk=pd.Series(models).map(K).values.astype(float) if RULE=="k" else np.full(len(locs),0.5)
 rows=[]
 for mo in W.columns:
 	d=W[mo].values
 	ok=np.isfinite(d)
 	B=IM.bleach(np.broadcast_to(np.nan_to_num(d)[:,None],(len(d),N_REAL)),models,eps=eps)
 	B=np.clip(B,0,100)
-	yes_b=((B>=TB).mean(1)>=kk)&ok
-	if NEST:
-		yes_b&=(B>=10).mean(1)>=k10
+	yes_b=((B>=TB).mean(1)>=kk)&ok&np.isin(region,provinces_for("Bleaching",TB))
 	yes_d=(d>=TD)&ok
 	hasm=models!="None"
 	for r in ["Global"]+FORECAST_PROVINCES:
 		s=np.ones(len(locs),bool) if r=="Global" else region==r
 		rows.append(dict(region=r,month=mo,variable="DHW",threshold=TD,nlocations=s.sum(),pct=100*yes_d[s]@w[s]/w[s].sum()))
+		if r!="Global" and r not in provinces_for("Bleaching",TB):
+			continue
 		rows.append(dict(region=r,month=mo,variable="Bleaching",threshold=TB,nlocations=(s&hasm).sum(),pct=100*yes_b[s&hasm]@w[s&hasm]/w[s&hasm].sum()))
 O=pd.DataFrame(rows)
 O["start"]=O.month.dt.year-(O.month.dt.month<5)
@@ -128,6 +123,8 @@ for h,(var,thr,ylab) in enumerate([("DHW",TD,"Reef area with DHW ≥ " + str(TD)
 	ax.text(0.02,0.95,"Global (n=" + format(int(n),",") + ")",transform=ax.transAxes,va="top")
 	axes[(var,"Global")]=ax
 	for k,reg in enumerate(regions[1:]):
+		if reg not in provinces_for(var,thr):       #no severe-bleaching forecast in the NW Pacific (user 2026-12-06)
+			continue
 		ax=fig.add_subplot(inner[1+k//2,k%2],sharex=axes[(var,"Global")])
 		n=panel(ax,var,thr,reg)
 		ax.set_ylim(-3,140)
@@ -139,7 +136,7 @@ for h,(var,thr,ylab) in enumerate([("DHW",TD,"Reef area with DHW ≥ " + str(TD)
 			ax.tick_params(labelbottom=False)
 		axes[(var,reg)]=ax
 order=[("DHW","Global"),("Bleaching","Global")]+[("DHW",r) for r in regions[1:]]+[("Bleaching",r) for r in regions[1:]]
-for key in order:
+for key in [k_ for k_ in order if k_ in axes]:
 	axes[key].text(-0.02,1.03,next(letters),transform=axes[key].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h=[Line2D([],[],color=FCOL,lw=1.0,marker="o",ms=2.5,label="Forecast 2026/27 (initialisations " + inits[0].strftime("%b") + "–" + inits[-1].strftime("%b %Y") + ")")]
 h+=[Line2D([],[],color=OCOL[y],lw=1.5,ls=(0,(3,1.5)) if y!=2026 else (0,(1,1)),

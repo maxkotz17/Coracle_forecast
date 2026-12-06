@@ -29,7 +29,7 @@ from skillplots import rlab
 # map_caribbean_forecast[_outlines]                the Caribbean (not the whole Tropical Atlantic province) alone, same quantity
 # map_caribbean_observed2026[_outlines]            the Caribbean: heat-driven bleaching (%) predicted at each reef location from its
 #                                                  peak observed monthly DHW of the 2026 summer season (May-October 2026)
-# timeseries_<province>     one time series per forecast province (incl. Tropical Atlantic and NW Pacific); timeseries_legend
+# timeseries_<province>     one time series per province with a severe-bleaching forecast (incl. Tropical Atlantic; no NW Pacific since 2026-12-06); timeseries_legend
 #Map quantity: likelihood of bleaching >= 30% at any time in lead months 2-7 (0.25 deg cells; OrRd), colour bar "Likelihood of severe
 #bleaching (%)". Only reefs with a forecast are drawn (user 2026-11-30: no "other reefs"). _outlines: with the coral reef province outlines
 #(province_outlines.geojson); the composite's leader lines point to the outline either way.
@@ -48,7 +48,7 @@ DATA=BASE + "data/"
 OUT=BASE + RULE + "/"
 os.makedirs(OUT,exist_ok=True)
 FOCUS=["Western_Indian_Ocean","Coral_Triangle","GBR"]
-ALL=FOCUS+["Caribbean","NW_Pacific"]
+ALL=FOCUS+["Caribbean"]
 EXT_IP=[-20,165,-36,26]                 #Indo-Pacific map (West Africa - GBR)
 EXT_CA=[-98,-58,8,31]                   #Caribbean incl. the Gulf of Mexico, Florida and the Bahamas
 FCOL="#d62828"

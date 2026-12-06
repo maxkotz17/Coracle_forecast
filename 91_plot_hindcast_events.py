@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.lines import Line2D
-from coracle_utils import FORECAST_PROVINCES,NINO_INITS
+from coracle_utils import FORECAST_PROVINCES,NINO_INITS,provinces_for
 from skillplots import rlab
 apply_figstyle()
 
@@ -48,7 +48,7 @@ if 2026 in {c[0] for c in COLS}:
 XR={2026:(pd.Timestamp("2026-05-01"),pd.Timestamp("2027-11-01"))}     #axis range (default: the observed months)
 FCOL="#d62728"
 OCOL={1997:"#8c6d31",2009:"#7f7f7f",2015:"#1a9850",2023:"#2a78d6",2026:"0.15"}
-regions=["Global"]+list(FORECAST_PROVINCES)
+regions=["Global"]+list(provinces_for(VAR,THR) if MULTI else FORECAST_PROVINCES)     #no NW Pacific at >= 30% bleaching (user 2026-12-06)
 lab=dict(rlab,Global="Global")
 
 def panel(ax,y,var,thr,reg,step="3MS",fmt="%b\n%Y"):
@@ -92,6 +92,8 @@ for h,(y,var,thr) in enumerate(COLS):
 		ax.set_title(str(y) + "/" + str(y+1)[2:] + " El Niño" + (" (forecast)" if y==2026 else ""),fontsize=7,fontweight="bold")
 	axes[(h,"Global")]=ax
 	for k,reg in enumerate(regions[1:]):
+		if reg not in provinces_for(var,thr):       #no severe-bleaching forecast in the NW Pacific (user 2026-12-06)
+			continue
 		ax=fig.add_subplot(inner[1+k//2,k%2])
 		n=panel(ax,y,var,thr,reg,"6MS","%b\n'%y" if MULTI else "%b\n%Y")
 		ax.set_ylim(-3,140)
@@ -105,7 +107,7 @@ for h,(y,var,thr) in enumerate(COLS):
 			ax.tick_params(labelbottom=False)
 		axes[(h,reg)]=ax
 order=[(h,"Global") for h in range(len(COLS))]+[(h,r) for h in range(len(COLS)) for r in regions[1:]]
-for key in order:
+for key in [k_ for k_ in order if k_ in axes]:
 	axes[key].text(-0.02,1.03,next(letters),transform=axes[key].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 if MULTI:
 	h=[Line2D([],[],color=FCOL,lw=1.0,marker="o",ms=2.5,label="Hindcasts / forecasts (dot = initialisation month)")]

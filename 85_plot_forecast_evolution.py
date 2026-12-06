@@ -8,7 +8,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.lines import Line2D
-from coracle_utils import FORECAST_PROVINCES,NINO_INITS
+from coracle_utils import FORECAST_PROVINCES,NINO_INITS,provinces_for
 from skillplots import rlab
 apply_figstyle()
 
@@ -70,6 +70,8 @@ for h,(var,thr,ylab) in enumerate([("DHW",TD,"Reef area with DHW ≥ " + str(TD)
 	ax.text(0.02,0.95,"Global (n=" + format(int(n),",") + ")",transform=ax.transAxes,va="top")
 	axes[(var,"Global")]=ax
 	for k,reg in enumerate(regions[1:]):
+		if reg not in provinces_for(var,thr):       #no severe-bleaching forecast in the NW Pacific (user 2026-12-06)
+			continue
 		ax=fig.add_subplot(inner[1+k//2,k%2],sharex=axes[(var,"Global")])
 		n=panel(ax,var,thr,reg)
 		ax.set_ylim(-3,140)
@@ -81,7 +83,7 @@ for h,(var,thr,ylab) in enumerate([("DHW",TD,"Reef area with DHW ≥ " + str(TD)
 			ax.tick_params(labelbottom=False)
 		axes[(var,reg)]=ax
 order=[("DHW","Global"),("Bleaching","Global")]+[("DHW",r) for r in regions[1:]]+[("Bleaching",r) for r in regions[1:]]
-for key in order:
+for key in [k_ for k_ in order if k_ in axes]:
 	axes[key].text(-0.02,1.03,next(letters),transform=axes[key].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 h=[Line2D([],[],color=icol[i],lw=1.5,marker="o",ms=2.5,label=i.strftime("%b %Y")) for i in inits]
 h+=[Line2D([],[],color="0.3",lw=1.3,label="Forecast"),Line2D([],[],color="0.3",lw=0.8,ls="--",label="Counterfactual forecast")]

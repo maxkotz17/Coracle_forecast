@@ -12,7 +12,7 @@ from PIL import Image,ImageDraw,ImageFont
 D="figs/Nino_forecast/" + (sys.argv[1] + "/" if len(sys.argv)>1 else "")
 
 #v2 specs: one GIF per forecast product (09 frames _k / _p50; user 2026-10-30)
-for SX in (["_k","_p50","_kn"] if len(sys.argv)>1 else [""]):
+for SX in (["_k","_p50"] if len(sys.argv)>1 else [""]):
 	files=sorted(glob.glob(D + "timeseries_pixels_2026-*_dGMT2025_coraltemp" + SX + ".png"))
 	font=ImageFont.truetype("DejaVuSans-Bold.ttf",36)
 	frames=[]

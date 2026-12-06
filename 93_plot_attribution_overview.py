@@ -1,5 +1,5 @@
 import sys
-from coracle_utils import LATEST_INIT
+from coracle_utils import LATEST_INIT,SEVERE_PROVINCES
 import importlib
 import numpy as np
 import pandas as pd
@@ -23,9 +23,9 @@ apply_figstyle()
 # c of the locations with a forecast risk of at least 10% (P_f >= 0.1 over the realisations, the locations where FAFR is defined and
 #   coloured in a; user 2026-11-05: a fixed share independent of the k / p50 products), the % with FAFR at or above each threshold, bleaching
 #   >= 10% and >= 30% (21's fafr_panel; values at FAFR 0.5 and 0.8, dashed)
-#"ts" (trial, user 2026-11-13): an extra top row of three panels, % of locations with heat-driven bleaching >= 30% (nested k rule
-#kn, as Figure 2 = 97 paper) in the Western Indian Ocean, Coral Triangle and Great Barrier Reef, forecast (red) vs counterfactual
-#forecast (black) of the latest initialisation (19's regional time series): solid = nested k rule (upper bound), dashed = 50% rule
+#"ts" (trial, user 2026-11-13): an extra top row of three panels, % of locations with heat-driven bleaching >= 30% (tuned k,
+#as Figure 2 = 97 paper) in the Western Indian Ocean, Coral Triangle and Great Barrier Reef, forecast (red) vs counterfactual
+#forecast (black) of the latest initialisation (19's regional time series): solid = tuned k at 30% (upper bound), dashed = 50% rule
 #(lower bound), no shading (user 2026-11-18, replacing the 5-95% over realisations: the rolling past-only validation 106 shows
 #the k rule over-calls by ~20-50% at short leads and the 50% rule under-calls increasingly with lead); the other
 #panels shift to d-f.
@@ -63,9 +63,9 @@ if TS:
 		axt=fig.add_subplot(gst[k])
 		for sc,col,al in [("cf","black",0.2),("fact","#d62828",0.18)]:
 			d=T[(T.region==reg)&(T.scenario==sc)]
-			x,p50=[d[d.rule==ru].sort_values("month").set_index("month")["median"] for ru in ("kn","p50")]
+			x,p50=[d[d.rule==ru].sort_values("month").set_index("month")["median"] for ru in ("k","p50")]
 			p50=p50.reindex(x.index)
-			#Two curves, no shading (user 2026-11-18): 50% rule = lower bound, tuned nested k = upper bound
+			#Two curves, no shading (user 2026-11-18): 50% rule = lower bound, tuned k = upper bound
 			x=x.reset_index()
 			p50=p50.reset_index()
 			axt.plot(p50.month,p50["median"],color=col,lw=1.1,ls=(0,(3,1.5)))
@@ -92,7 +92,7 @@ else:
 	letters="abc"
 ax=fig.add_subplot(gs[0,:],projection=proj)
 base_map(ax)
-nonforecast_dots(ax,s=0.6)
+nonforecast_dots(ax,s=0.6,provinces=SEVERE_PROVINCES)     #severe bleaching: no NW Pacific (user 2026-12-06)
 p_bounds=[0,0.2,0.4,0.6,0.8,1.0]
 cmap=mcolors.ListedColormap(plt.get_cmap("Reds")(np.linspace(0.15,1,len(p_bounds)-1)))
 norm=mcolors.BoundaryNorm(p_bounds,cmap.N)

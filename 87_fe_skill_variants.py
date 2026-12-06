@@ -1,17 +1,10 @@
 import os
 import sys
-import subprocess
 import numpy as np
 import pandas as pd
-from multiprocessing import Pool
-from scipy.stats import rankdata
-import matplotlib
-from figstyle import WIDTH,LETTER,apply as apply_figstyle
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
 from impact import Impact
-from skillplots import leads,yesno_metrics
+from skillplots import leads
+from skilltests import survey_scores,timing_rows,k_tuned,loyo_masks
 
 #Robustness of the bleaching hindcast validation to how the fixed effects (FE) of the impact models are treated (user
 #2026-11-05; FE models in hindcast validation are novel). Three variants, all surveys of the v2 validation sample (47), pooled
@@ -33,8 +26,8 @@ from skillplots import leads,yesno_metrics
 #figs/hindcast_validation/<spec>/skill_scores_fe_variants.png, tables/fe_variants_skill_<spec>.{tex,pdf,jpg}
 #Since 2026-11-20 (user): threshold argument (t30 = bleaching >= 30%, the only threshold now shown; rule P2 = k tuned at that threshold)
 #and l5yo = leave-5-years-out bias-adjusted DHW (103 fit=l5yo; 47 / 75 l5yo outputs) with the leave-one-year-out impact models.
-#Usage: python 87_fe_skill_variants.py [spec, default v2_mixed] [t30] [l5yo] -> model_outputs/<spec>/[l5yo/][t30/]fe_variants_skill.csv,
-#figs/hindcast_validation/<spec>/[l5yo/][t30/]skill_scores_fe_variants.png, tables/fe_variants_skill_<spec>[_t30][_l5yo].{tex,pdf,jpg}
+#2026-12-06 (user): scores and tests of skilltests.py incl. the anomaly correlation; without the NW Pacific at 30% (47's sample); figure and table by 78 (bleaching30_leaveout_fe_variants).
+#Usage: python 87_fe_skill_variants.py v2_mixed t30 l5yo -> model_outputs/<spec>/l5yo/t30/fe_variants_skill.csv
 
 from impact import threshold_arg
 from coracle_utils import product_arg
@@ -42,11 +35,7 @@ SPEC=next((a for a in sys.argv[1:] if not a.startswith("t") and a!="l5yo"),"v2_m
 THR,TSUB=threshold_arg(sys.argv[1:])
 PROD,PSUB=product_arg(sys.argv[1:])
 OUT="model_outputs/" + SPEC + "/" + PSUB + TSUB
-FIG="figs/hindcast_validation/" + SPEC + "/" + PSUB + TSUB
 N_REAL=1000
-NPERM=1000
-QQ=0.95
-NCPU=8
 nmem=25
 L=[0]+list(leads)
 
@@ -104,154 +93,26 @@ sC={"a":tot/cnt,"b":tot/cnt,"c":tot/cnt+Bl}
 Y={"a":obs>=THR,"b":P.y.values.astype(bool),"c":obs>=THR}
 print("Event rates:",{v:round(float(Y[v].mean()),3) for v in Y},flush=True)
 
-#### Rules: 50% and k tuned per province and lead, leave-one-year-out (as 41 / 75) ####
-kgrid=np.round(np.arange(0.01,1.0001,0.01),2)
-def tune_k(p,yy):
-	k=np.full(n,0.5)
-	for g in np.unique(reg):
-		gi=reg==g
-		for Yr in np.unique(yr[gi]):
-			tr=gi&(yr!=Yr)
-			if yy[tr].sum()>0:
-				fb=np.array([(p[tr]>=kk).sum() for kk in kgrid])/yy[tr].sum()
-				k[gi&(yr==Yr)]=kgrid[np.argmin(np.abs(fb-1))]
-	return k
-
-uyears,year_idx=np.unique(yr,return_inverse=True)
-flips=np.random.default_rng(13).random((NPERM,len(uyears)))<0.5
-EXTRA=["hit_rate","false_alarm_rate","false_alarm_ratio","freq_bias"]
-def auc(score,yy):
-	r=rankdata(score)
-	npos=yy.sum()
-	return (r[yy].sum()-npos*(npos+1)/2)/(npos*(len(yy)-npos))
-def yesno(yes,yy):
-	return {k:float(v) for k,v in yesno_metrics((yes&yy).sum(),(~yes&yy).sum(),(yes&~yy).sum(),(~yes&~yy).sum()).items()}
-def scores(s,y1,y2,yy):
-	r1,r2=yesno(y1,yy),yesno(y2,yy)
-	return dict(roc=auc(s,yy),sedi_P1=r1["sedi"],sedi_P2=r2["sedi"],**{k + "_P1":r1[k] for k in EXTRA},**{k + "_P2":r2[k] for k in EXTRA})
-
-def run(args):
-	v,l=args
+#### Scores, year-swap tests and anomaly correlation (skilltests.py, as 75; user 2026-12-06), k tuned per variant ####
+el=P.elnino.values
+season=yr+((S.Latitude_Degrees.values<0)&(P.Date_Month.values>=7))
+site=(S.dataset.fillna("coracle").astype(str)+"_"+S.Site_ID.astype(str)).values
+LM=loyo_masks(yr)
+rows=[]
+for v in "abc":
 	yy=Y[v]
-	Fv=(sF[v][l],pF[v][l]>=0.5,pF[v][l]>=tune_k(pF[v][l],yy))
-	Cv=(sC[v],pC[v]>=0.5,pC[v]>=tune_k(pC[v],yy))
-	vf,vc=scores(*Fv,yy),scores(*Cv,yy)
-	null={k:[] for k in ["roc","sedi_P1","sedi_P2"]}
-	for b in range(NPERM):
-		sw=flips[b][year_idx]
-		a=scores(*(np.where(sw,c,f) for f,c in zip(Fv,Cv)),yy)
-		c=scores(*(np.where(sw,f,c) for f,c in zip(Fv,Cv)),yy)
-		for k in null:
-			null[k].append(a[k]-c[k])
-	rows=[]
-	for k in vf:
-		row=dict(variant=v,lead=l,metric=k,value=vf[k],clim=vc[k])
-		if k in null:
-			nd=np.array(null[k])
-			q=np.nanquantile(nd,QQ)
-			row.update(diff=vf[k]-vc[k],null_q=q,p_value=(np.sum(nd>=vf[k]-vc[k])+1)/(np.isfinite(nd).sum()+1),significant=bool(vf[k]-vc[k]>q))
-		rows.append(row)
-	print("variant",v,"lead",l,"done",flush=True)
-	return rows
-
-VAR={"a":"Heat-driven forecast\nvs total bleaching","b":"Heat-driven forecast\nvs heat-driven obs.","c":"Full model (heat + FE)\nvs total bleaching"}
-if __name__=="__main__":
-	with Pool(NCPU) as pool:
-		R=pd.DataFrame(sum(pool.map(run,[(v,l) for v in "abc" for l in L]),[]))
-	R.to_csv(OUT + "fe_variants_skill.csv",index=False)
-	pd.set_option("display.width",250)
-	print(R[R.metric.isin(["roc","sedi_P1","sedi_P2"])&R.lead.isin([0,1,4,7])].pivot_table(index=["metric","variant"],columns="lead",
-		values=["value","clim","significant"]).round(3).to_string())
-	#Check: variant b = 75's top row
-	Q=pd.read_csv(OUT + "skill_vs_clim.csv").query("stratum=='All'").set_index(["metric","lead"]).value
-	b=R[R.variant=="b"].set_index(["metric","lead"]).value
-	common=b.index.intersection(Q.index)
-	print("Max |b - 75|:",float(np.nanmax(np.abs(b[common]-Q[common]))))
-
-	#### Figure: one row per variant, columns as 78 ####
-	cols=[("roc","ROC area"),("sedi","SEDI"),("hit_rate","Hit rate H"),("false_alarm_rate","False alarm rate F"),
-		("false_alarm_ratio","False alarm ratio"),("freq_bias","Frequency bias")]
-	rules={"P1":"50% agreement","P2":"Tuned k"}
-	rcol={"P1":"#2a78d6","P2":"#eb6834","roc":"0.25"}
-	ylims={"roc":(0.5,1),"sedi":(-0.2,1),"hit_rate":(0,1),"false_alarm_rate":(0,1),"false_alarm_ratio":(0,1),"freq_bias":(0,2)}
-	X=np.array(L)
-	fig,axs=plt.subplots(3,len(cols),figsize=(WIDTH,1.6*3+0.3),sharex=True)
-	for i,v in enumerate("abc"):
-		T=R[R.variant==v]
-		for j,(m,ml) in enumerate(cols):
-			ax=axs[i,j]
-			for k,r in enumerate(["roc"] if m=="roc" else list(rules)):
-				d=T[T.metric==(m if m=="roc" else m + "_" + r)].set_index("lead").reindex(X)
-				c=rcol[r]
-				dx=0 if m=="roc" else (k-0.5)*0.12
-				if m in ["roc","sedi"]:
-					sig=d.significant.astype("boolean").fillna(False).values.astype(bool)&((d.value>0).values if m=="sedi" else True)
-				else:
-					sig=np.ones(len(X),bool)
-				ax.plot(X+dx,d.value,"-",color=c,lw=0.9)
-				ax.scatter(X+dx,d.value,s=6,color=c,zorder=3,facecolors=np.where(sig,c,"white"),linewidths=0.7)
-				ax.axhline(d.clim.get(1,np.nan),color=c,ls="--",lw=0.6,zorder=0)
-			ax.axhline({"sedi":0,"freq_bias":1}.get(m,np.nan),color="0.6",lw=0.5)
-			ax.set_ylim(*ylims[m])
-			ax.set_xticks(X)
-			ax.set_xticklabels(["Obs." if x==0 else str(x) for x in X],fontsize=5.5)
-			ax.tick_params(labelsize=6)
-			ax.spines[["top","right"]].set_visible(False)
-			ax.grid(axis="y",color="0.92",lw=0.5)
-			if i==0:
-				ax.set_title(ml,fontsize=6.5,pad=4)
-			if i==2:
-				ax.set_xlabel("Forecast lead month",fontsize=6.5)
-			if j==0:
-				ax.set_ylabel(VAR[v] + "\n(" + format(int(Y[v].sum()),",") + " ≥ " + str(THR) + "%)",fontsize=6)
-		axs[i,0].text(-0.62,1.04,"abc"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-	h=[Line2D([],[],color=rcol[r],marker="o",ms=3,lw=0.9) for r in ["roc","P1","P2"]]+[Line2D([],[],color="0.3",ls="--",lw=0.6)]
-	fig.legend(h,["Predicted bleaching (both rules)"]+list(rules.values())+["Climatology"],loc="upper center",ncol=4,frameon=False,fontsize=6.5)
-	fig.tight_layout(rect=(0,0,1,0.94),h_pad=0.5,w_pad=0.3)
-	os.makedirs(FIG,exist_ok=True)
-	fn=FIG + "skill_scores_fe_variants.png"
-	fig.savefig(fn,dpi=300)
-	print("Saved",fn)
-
-	#### Table: ROC and SEDI, leads 0, 1, 4, 7 ####
-	f=lambda x:"" if pd.isna(x) else format(x,".2f").replace("-","$-$")
-	lab={"a":"(a) Heat-driven vs total","b":"(b) Heat-driven vs heat-driven obs.","c":"(c) Heat + FE vs total"}
-	body=[]
-	for v in "abc":
-		for m,ml in [("roc","ROC area"),("sedi_P1","SEDI, 50\\%"),("sedi_P2","SEDI, tuned k")]:
-			d=R[(R.variant==v)&(R.metric==m)].set_index("lead")
-			cells=[lab[v] if m=="roc" else "",ml]+[f(d.value[l]) + " (" + f(d.clim[l]) + ")" + ("$^*$" if d.significant[l] and d.value[l]>0 else "") for l in [0,1,4,7]]
-			body.append(" & ".join(cells) + " \\\\")
-		body.append("\\hline")
-	caption=("Bleaching hindcast skill (all " + format(n,",") + " validation surveys, threshold " + str(THR) + "\\%" + ("; leave-5-years-out bias-adjusted DHW" if PSUB else "") + ") under three "
-		"treatments of the impact models' fixed effects (FE): (a) heat-driven forecast f(DHW) $-$ f(0) against total observed "
-		"bleaching; (b, main) heat-driven forecast against observed heat-driven bleaching (observed minus the zero-DHW baseline of "
-		"the province model's full fit); (c) full model prediction (heat-driven forecast + zero-DHW baseline of the "
-		"leave-one-year-out fit: site, ecoregion $\\times$ month and mean year FE, f(0)) against total observed bleaching. Values "
-		"(flat leave-one-year-out climatology treated the same way); $^*$ significantly better than the climatology (paired "
-		"year-swap permutation, one-sided 5\\%). Lead 0: observed DHW.")
-	tex=(r"""\documentclass[border=12pt]{standalone}
-\usepackage[T1]{fontenc}
-\usepackage{caption}
-\captionsetup{font=small,labelfont=bf}
-\begin{document}
-\begin{minipage}{19cm}
-\captionof{table}{""" + caption + r"""}
-\centering
-\footnotesize
-\begin{tabular}{llllll}
-\hline
-Variant & Metric & Lead 0 (observed) & Lead 1 & Lead 4 & Lead 7 \\
-\hline
-""" + "\n".join(body) + r"""
-\end{tabular}
-\end{minipage}
-\end{document}
-""")
-	name="tables/fe_variants_skill_" + SPEC + ("_t" + str(THR) if TSUB else "") + ("_l5yo" if PSUB else "")
-	open(name + ".tex","w").write(tex)
-	subprocess.run(["pdflatex","-interaction=nonstopmode","-output-directory","tables",name + ".tex"],check=True,stdout=subprocess.DEVNULL)
-	subprocess.run(["pdftoppm","-jpeg","-r","300","-singlefile",name + ".pdf",name],check=True)
-	for ext in ["aux","log"]:
-		os.remove(name + "." + ext)
-	print("Saved " + name + ".{tex,pdf,jpg}")
+	F_={l:(sF[v][l],pF[v][l]>=0.5,pF[v][l]>=k_tuned(pF[v][l],yy,reg,LM)) for l in L}
+	rows+=survey_scores(yy,yr,{"All":np.ones(n,bool)},F_,(sC[v],pC[v]>=k_tuned(pC[v],yy,reg,LM)),design="leaveout",variant=v)
+	tr,_=timing_rows(reg,season,site,el,P.obs_adj.values if v=="b" else obs,{l:sF[v][l] for l in L},design="leaveout",variant=v)
+	rows+=[r for r in tr if r["stratum"]=="All"]
+	print("variant",v,"done",flush=True)
+R=pd.DataFrame(rows)
+R.to_csv(OUT + "fe_variants_skill.csv",index=False)
+#Check: variant b = 75
+Q=pd.read_csv(OUT + "skill_vs_clim.csv").query("stratum=='All'").set_index(["metric","lead"]).value
+b=R[R.variant=="b"].set_index(["metric","lead"]).value
+d=float(np.nanmax(np.abs(b-Q.reindex(b.index))))
+print("Max |b - 75|:",d)
+assert d<1e-9
+pd.set_option("display.width",250)
+print(R[R.metric.isin(["anom_corr","roc","sedi_P1","sedi_P2"])].pivot_table(index=["metric","variant"],columns="lead",values="value").round(2).to_string())

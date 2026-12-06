@@ -31,7 +31,8 @@ P=pd.read_csv("data/pixel_map.csv")
 S=xr.concat([xr.open_dataset(PIXEL_DIR + "slopes_central_part" + str(k) + ".nc").slope for k in range(1,9)],dim="coord_id")
 #Forecast coral reef provinces only (user 2026-11-04, as the forecasts: coracle_utils.FORECAST_PROVINCES; region = coral
 #reef province of data/pixel_map.csv, 70); "All" = these provinces
-P=P[P.use&P.coord_id.isin(S.coord_id.values)&P.region.isin(FORECAST_PROVINCES)].sort_values("coord_id").reset_index(drop=True)
+P=P[P.use&P.coord_id.isin(S.coord_id.values)&forecast_cells(P.coord_id.values,P.region.values)]     #cells with Coral/Algae (user 2026-12-06)
+P=P.sort_values("coord_id").reset_index(drop=True)
 cid=P.coord_id.values
 dgmt=pd.read_csv("data/dGMT.csv").set_index("end_year").dGMT[2025]
 init=pd.Period(INIT,"M")

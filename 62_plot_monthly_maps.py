@@ -50,8 +50,8 @@ tag=args[0]
 M=pd.read_csv("data/monthly_maps/monthly_dhw_" + tag + ".csv.gz")
 M=M[M.lead_month.between(2,7)]
 #Forecast coral reef provinces only (user 2026-11-03)
-from coracle_utils import FORECAST_PROVINCES
-M=M[M.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region).isin(FORECAST_PROVINCES).values]
+from coracle_utils import forecast_cells
+M=M[forecast_cells(M.coord_id.values,M.coord_id.map(pd.read_csv("data/location_regions.csv").set_index("coord_id").region).values)]
 IM=Impact(SPEC)
 M["bleach"]=np.clip(IM.bleach(M.dhw_median.values,IM.model_of(M.coord_id.values),M.abs_lat.values),0,100)
 res=0.25

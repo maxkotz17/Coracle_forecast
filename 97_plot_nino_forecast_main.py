@@ -7,7 +7,7 @@ from figstyle import WIDTH,LETTER,apply as apply_figstyle
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from coracle_utils import FORECAST_PROVINCES,NINO_INITS
+from coracle_utils import FORECAST_PROVINCES,NINO_INITS,provinces_for
 from skillplots import rlab
 apply_figstyle()
 
@@ -28,12 +28,15 @@ apply_figstyle()
 #Ocean, Coral Triangle, GBR, as Figure 1; black x / y axes, dashed grey gridlines); all inits solid red (no dots), the 50% rule of the latest init as a
 #dashed red lower bound (no shading), grey background = window of the latest init, observed series solid (2026/27 black, 2023/24
 #slate, 2015/16 light slate), month-only x ticks, no panel letters / n / notes, legend centred below.
-#Usage: python 97_plot_nino_forecast_main.py [bleaching|dhw] [spec, default v2_mixed] [rule=kn|k|p50, default kn] [high] [uncertainty[=raw]] [paper]
+#2026-12-06 (user): panel letters a, b, ... in the paper variants; Figure 2 = "bleaching high paper" (severe, >= 30%: Global + the four provinces with a severe-bleaching forecast,
+#legend in the sixth slot), SI / Extended Data version = "bleaching paper" (>= 10%: Global + five provinces incl. NW Pacific); rule k = k tuned at the threshold shown.
+#Global = % of the reef area of all five forecast provinces at both thresholds.
+#Usage: python 97_plot_nino_forecast_main.py [bleaching|dhw] [spec, default v2_mixed] [rule=k|p50, default k] [high] [uncertainty[=raw]] [paper]
 #-> figs/Nino_forecast/<spec>/nino_forecast_<bleaching|dhw>_<rule>[_high][_unc|_uncraw|_paper].png
 
 MODE=next((a for a in sys.argv[1:] if a in ("dhw","bleaching")),"bleaching")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
-RULE=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("rule=")),"kn")
+RULE=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("rule=")),"k")
 HIGH="high" in sys.argv[1:]
 TD,TB=(8,30) if HIGH else (4,10)
 VAR,THR=("DHW",TD) if MODE=="dhw" else ("Bleaching",TB)
@@ -76,14 +79,14 @@ OCOL={2015:"#1a9850",2023:"#2a78d6",2026:"black"}
 OLAB={2015:"Observed 2015/16",2023:"Observed 2023/24",2026:"Observed 2026/27"}
 X0=pd.Timestamp("2026-05-01")
 X1=max(o.month.max() for o in OBS.values())     #end of the longest observed window (2015/16: November of the second year)
-regions=["Global"]+list(FORECAST_PROVINCES)
+regions=["Global"]+list(provinces_for(VAR,THR))
 lab=dict(rlab,Global="Global")
 ylab={"DHW":"Reef area with DHW ≥ " + str(TD) + " (%)","Bleaching":"Reef area with heat-driven bleaching ≥ " + str(TB) + "% (%)"}
 
 if PAPER:
 	FCOL="#d62828"
 	OCOL={2015:"#a3b8cc",2023:"#4f6d8a",2026:"#1a1a1a"}
-	regions=["Global","Caribbean","NW_Pacific","Western_Indian_Ocean","Coral_Triangle","GBR"]
+	regions=[r for r in ["Global","Caribbean","NW_Pacific","Western_Indian_Ocean","Coral_Triangle","GBR"] if r=="Global" or r in provinces_for(VAR,THR)]
 	L=F[(F.init==INITS[-1])].month
 	W0,W1=L.min(),L.max()
 	ylab={"DHW":"Share of reef area experiencing DHW ≥ " + str(TD) + " °C-weeks (%)",
@@ -100,7 +103,9 @@ if PAPER:
 			ax.plot(x.month,x.pct,color=FCOL,lw=1.1,solid_capstyle="round",zorder=4)
 		x=R50.loc[reg].sort_index()
 		ax.plot(x.index,x.pct,color=FCOL,lw=1.1,ls=(0,(3,1.5)),zorder=3)
-		ax.set_title(lab[reg],loc="left",fontsize=8,fontweight="bold",pad=4)
+		ax.set_title("     " + lab[reg],loc="left",fontsize=8,fontweight="bold",pad=4)
+		ax.text(0,1.0,"abcdef"[regions.index(reg)],transform=ax.transAxes+matplotlib.transforms.ScaledTranslation(0,4/72,fig.dpi_scale_trans),fontweight="bold",
+			fontsize=LETTER,ha="left",va="baseline")
 		ax.set_xlim(X0-pd.Timedelta(days=12),X1+pd.Timedelta(days=12))
 		ax.set_xticks(pd.date_range(X0,X1,freq="3MS"))
 		ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b"))
@@ -117,7 +122,13 @@ if PAPER:
 		Line2D([],[],color=OCOL[2026],lw=1.5,label="Observed 2026/27"),
 		Line2D([],[],color=OCOL[2023],lw=1.1,label="Observed 2023/24"),
 		Line2D([],[],color=OCOL[2015],lw=1.1,label="Observed 2015/16")]
-	fig.legend(handles=h,loc="lower center",ncol=5,frameon=False,bbox_to_anchor=(0.53,0.01),handlelength=2.2,columnspacing=1.6)
+	if len(regions)<axs.size:                #severe bleaching: legend in the free slot, month labels on the panel above it
+		last=axs.flat[len(regions)]
+		last.axis("off")
+		axs[0,-1].tick_params(labelbottom=True)
+		last.legend(handles=h,loc="center left",frameon=False,handlelength=2.2,labelspacing=0.9)
+	else:
+		fig.legend(handles=h,loc="lower center",ncol=5,frameon=False,bbox_to_anchor=(0.53,0.01),handlelength=2.2,columnspacing=1.6)
 	fn="figs/Nino_forecast/" + SPEC + "/nino_forecast_" + MODE + "_" + RULE + ("_high" if HIGH else "") + "_paper.png"
 	fig.savefig(fn,dpi=300,bbox_inches="tight")
 	fig.savefig(fn.replace(".png",".pdf"),bbox_inches="tight")

@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.lines import Line2D
-from coracle_utils import FORECAST_PROVINCES,NINO_INITS
+from coracle_utils import provinces_for,NINO_INITS
 from skillplots import rlab
 apply_figstyle()
 
@@ -17,13 +17,13 @@ apply_figstyle()
 #warming removed) blue, from 19's regional time series (scenario fact / cf of the same rule), observed months so far black
 #dashed (89's data/obs_nino_region_timeseries_<spec>_<rule>[_high].csv; DHW uses the k file, observed DHW does not depend on
 #the rule). Axis: May 2026 to the last forecast month.
-#Usage: python 95_plot_attribution_timeseries.py [dhw|bleaching, default bleaching] [spec, default v2_mixed] [rule=k|p50|kn, default kn] [high]
+#Usage: python 95_plot_attribution_timeseries.py [dhw|bleaching, default bleaching] [spec, default v2_mixed] [rule=k|p50, default k] [high]
 #-> figs/Nino_forecast/<spec>/attribution_timeseries_<dhw|bleaching>_<rule>[_high].png
 
 ARGS=sys.argv[1:]
 MODE="dhw" if "dhw" in ARGS else "bleaching"
 SPEC=next((a for a in ARGS if a in ("v2_mixed","v2_linear")),"v2_mixed")
-RULE=next((a.split("=")[1] for a in ARGS if a.startswith("rule=")),"kn")
+RULE=next((a.split("=")[1] for a in ARGS if a.startswith("rule=")),"k")
 HIGH="high" in ARGS
 TD,TB=(8,30) if HIGH else (4,10)
 VAR,THR=("DHW",TD) if MODE=="dhw" else ("Bleaching",TB)
@@ -36,7 +36,7 @@ Ob=pd.read_csv("data/obs_nino_region_timeseries_" + SPEC + "_" + (RULE if VAR=="
 Ob=Ob[(Ob.start==2026)&(Ob.variable==VAR)&(Ob.threshold==THR)]
 X0,X1=pd.Timestamp("2026-05-01"),F.month.max()
 SCOL={"fact":"#d62728","cf":"#2166ac"}
-regions=["Global"]+list(FORECAST_PROVINCES)
+regions=["Global"]+list(provinces_for(VAR,THR))
 lab=dict(rlab,Global="Global")
 
 def panel(ax,reg,step,fmt):

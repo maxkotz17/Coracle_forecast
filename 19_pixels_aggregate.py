@@ -32,6 +32,10 @@ from coracle_utils import *
 #the fraction reaches the tuned k (frequency bias 1, i.e. the expected extent): bleaching k of 41, DHW k of 79 (per region,
 #threshold and lead on all hindcast years: model_outputs/dhw_k_regional_allyears.csv; range: its LOYO folds), the same k
 #for the counterfactual. Per-location exposure: exposed_* = k rule, exposed_*_50 = 50% rule (DHW and bleaching).
+#2026-12-06 (user): locations = forecast cells with Coral/Algae (coracle_utils.forecast_cells); rule k = the k tuned AT each threshold (bleaching 10%: 41, 30%: 41 t30; the
+#earlier "10% k for every threshold" and the nested "kn" are gone: with separate k no 30% call lacks a 10% call outside the NW Pacific). Bleaching >= 30% only in
+#coracle_utils.SEVERE_PROVINCES (no NW Pacific rows; valid_Bleaching30 False, P / FAFR NaN); Global = % of the reef area of all five forecast provinces for EVERY
+#threshold (NW Pacific counted as not severely bleached).
 #Regional time series (column rule): "p50" and "k" per lead month (k: p05 / p95 = with the largest / smallest k of the
 #leave-one-year-out folds, bleaching_agreement_k_regional.csv), and "realisations" (median and 5-95% range over members /
 #realisations of the % of locations reaching the threshold). Summary table and FAFR curves (window l0-l1): rule "k" and
@@ -57,18 +61,11 @@ if SPEC:
 	from impact import Impact
 	IM=Impact(SPEC)
 	eps=IM.draws(N_REAL,np.random.default_rng(42))
-	#k tuned at 10% for every bleaching threshold (user 2026-11-03: consistent, nested 10% / 30% products); denominators =
-	#all locations with a bleaching model for every threshold (exposure impossible where the model cannot reach it)
-	KREG={t:pd.read_csv("model_outputs/" + SPEC + "/bleaching_agreement_k_regional_allyears.csv")
-		.set_index(["group","lead"]).k for v,t in thresholds if v=="Bleaching"}
+	#k tuned at each bleaching threshold (user 2026-12-06)
+	KSUB=lambda t:"model_outputs/" + SPEC + "/" + ("" if t==10 else "t" + str(t) + "/")
+	KREG={t:pd.read_csv(KSUB(t) + "bleaching_agreement_k_regional_allyears.csv").set_index(["group","lead"]).k for v,t in thresholds if v=="Bleaching"}
 	print("Tuned k per region and lead (forecast rule):",{t:K.unstack().to_dict("index") for t,K in KREG.items()})
-	KL={t:pd.read_csv("model_outputs/" + SPEC + "/bleaching_agreement_k_regional.csv")
-		.groupby(["group","lead"]).k for v,t in thresholds if v=="Bleaching"}
-	#Nested k (rule "kn", user 2026-11-05, third product for comparison): bleaching >= 30% with the k tuned at 30% (41 <spec> t30
-	#allyears, copied to model_outputs/<spec>/t30/ on the HPC) AND exposed at 10% (k tuned at 10%), so the 30% share never exceeds
-	#the 10% share; at 10% (and for DHW) identical to k
-	KN={t:pd.read_csv("model_outputs/" + SPEC + "/t" + str(t) + "/bleaching_agreement_k_regional_allyears.csv").set_index(["group","lead"]).k
-		for v,t in thresholds if v=="Bleaching" and t!=10}
+	KL={t:pd.read_csv(KSUB(t) + "bleaching_agreement_k_regional.csv").groupby(["group","lead"]).k for v,t in thresholds if v=="Bleaching"}
 	KMIN={t:g.min() for t,g in KL.items()}
 	KMAX={t:g.max() for t,g in KL.items()}
 	KD=pd.read_csv("model_outputs/dhw_k_regional_allyears.csv").set_index(["threshold","group","lead"]).k
@@ -99,7 +96,7 @@ for p in parts:
 		nlead=D.sizes["lead_month"]
 	#Region from the current location table (regions may be redefined after 05 ran); forecast provinces only (user 2026-11-03)
 	#loaded first: fancy indexing of the lazily opened file re-reads it on every access (GPFS, very slow)
-	D=D.load().isel(Site_ID=np.flatnonzero(np.isin(region_of.loc[D.Site_ID.values].values,FORECAST_PROVINCES)))
+	D=D.load().isel(Site_ID=np.flatnonzero(forecast_cells(D.Site_ID.values,region_of.loc[D.Site_ID.values].values)))
 	region=region_of.loc[D.Site_ID.values].values
 	w=reef_weights(D.Site_ID.values)
 	slope=xr.DataArray(g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:],dims=("real","Site_ID"))
@@ -115,7 +112,7 @@ for p in parts:
 		B_c=(slope*c_real).clip(min=0)
 	fields={("DHW","fact"):f_mem,("DHW","cf"):c_real,("Bleaching","fact"):B_f,("Bleaching","cf"):B_c}
 	#Locations where a threshold is evaluated (bleaching: a model reaching it)
-	valid={(var,t):(models!="None") if (SPEC and var=="Bleaching") else np.ones(len(region),bool) for var,t in thresholds}
+	valid={(var,t):np.isin(region,provinces_for(var,t)) if SPEC else np.ones(len(region),bool) for var,t in thresholds}
 
 	#Per-location metrics: whole forecast for maps, window l0-l1 for exposure/FAFR
 	med=f_mem.median("member")
@@ -164,9 +161,12 @@ for p in parts:
 	for reg in regions:
 		rsel=np.ones(len(region),bool) if reg=="Global" else region==reg
 		for var,t in thresholds:
+			if SPEC and reg!="Global" and reg not in provinces_for(var,t):
+				continue
 			sel=rsel&valid[(var,t)]
-			nloc[(reg,var,t)]=nloc.get((reg,var,t),0)+w[sel].sum()
-			ncount[(reg,var,t)]=ncount.get((reg,var,t),0)+int(sel.sum())
+			#denominator: the province, or all five forecast provinces (Global, every threshold)
+			nloc[(reg,var,t)]=nloc.get((reg,var,t),0)+w[rsel].sum()
+			ncount[(reg,var,t)]=ncount.get((reg,var,t),0)+int(rsel.sum())
 			ws=xr.DataArray(w[sel],dims="Site_ID")
 			for scen in ["fact","cf"]:
 				c=((fields[(var,scen)].isel(Site_ID=sel)>=t)*ws).sum("Site_ID").transpose(...,"lead_month").values
@@ -174,7 +174,6 @@ for p in parts:
 				counts[key]=counts.get(key,0)+c
 	#Rule-based regional counts per lead month: locations where the fraction of members / realisations reaching the
 	#threshold is >= 0.5 (p50) or >= the tuned k (k; k_lo / k_hi with the largest / smallest LOYO k)
-	yes_k10={}
 	for var,t in thresholds:
 		ok=valid[(var,t)]
 		for scen in ["fact","cf"]:
@@ -190,15 +189,6 @@ for p in parts:
 			yes_r={}
 			for rname,kk in rules.items():
 				yes_r[rname]=(pl>=kk)&ok[None,:]
-			if SPEC:
-				#nested k (see KN): 10% / DHW = k; 30%: own k AND the 10% k exposure of the same scenario
-				if var=="Bleaching" and t==10:
-					yes_k10[scen]=yes_r["k"]
-				if var=="Bleaching" and t in KN:
-					kn=np.stack([pd.Series(models).map(KN[t].xs(l+1,level="lead")).values.astype(float) for l in range(pl.shape[0])])
-					yes_r["kn"]=(pl>=kn)&ok[None,:]&yes_k10[scen]
-				else:
-					yes_r["kn"]=yes_r["k"]
 			for rname,yes in yes_r.items():
 				for reg in regions:
 					rsel=(np.ones(len(region),bool) if reg=="Global" else region==reg)&ok
@@ -220,7 +210,7 @@ for (reg,var,t,scen),c in counts.items():
 		ts.append(dict(region=reg,nlocations=ncount[(reg,var,t)],area_km2=nloc[(reg,var,t)],variable=var,threshold=t,scenario=scen,rule="realisations",
 			lead_month=l+1,month=months[l],median=np.median(x),p05=np.quantile(x,0.05),p95=np.quantile(x,0.95)))
 for (reg,var,t,scen,rname),c in rcounts.items():
-	if nloc[(reg,var,t)]==0 or rname in ("k_lo","k_hi"):
+	if nloc.get((reg,var,t),0)==0 or rname in ("k_lo","k_hi"):
 		continue
 	pct=100*c/nloc[(reg,var,t)]
 	lo,hi=(100*rcounts[(reg,var,t,scen,"k_lo")]/nloc[(reg,var,t)],100*rcounts[(reg,var,t,scen,"k_hi")]/nloc[(reg,var,t)]) if rname=="k" else (pct,pct)
@@ -240,7 +230,8 @@ for rule in (["k","p50"] if SPEC else ["p50"]):
 		sx="_50" if (rule=="p50" and SPEC) else ""
 		for reg in regions:
 			s=P if reg=="Global" else P[P.region==reg]
-			s=s[s["valid_" + k]]
+			if SPEC and reg!="Global" and reg not in provinces_for(var,t):
+				continue
 			n=len(s)
 			W=s.weight.values
 			if n==0 or W.sum()==0:

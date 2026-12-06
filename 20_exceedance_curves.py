@@ -13,6 +13,7 @@ from coracle_utils import *
 #spec (v2_mixed / v2_linear): bleaching of the impact models of 53 via impact.py, parameter draws as 19 <tag> <spec>;
 #output with suffix _<spec>. Regions = coral reef provinces (70); bleaching curves only over locations with a bleaching model
 #(no-model regions: DHW curves only).
+#Locations (user 2026-12-06): forecast cells with Coral/Algae (coracle_utils.forecast_cells), all five provinces at every level.
 #Weights (user 2026-11-26): % of coral reef area (Allen Coral Atlas Coral/Algae, coracle_utils.reef_weights), as 19.
 
 tag=sys.argv[1]
@@ -42,7 +43,7 @@ for p in range(1,9):
 	D=xr.open_dataset(OUT_DIR + "DHW_pixels" + str(p) + "_" + tag + ".nc").sel(lead_month=slice(l0,l1))
 	#Region from the current location table (regions may be redefined after 05 ran); forecast provinces only (user 2026-11-03)
 	#loaded first: fancy indexing of the lazily opened file re-reads it on every access (GPFS, very slow)
-	D=D.load().isel(Site_ID=np.flatnonzero(np.isin(region_of.loc[D.Site_ID.values].values,FORECAST_PROVINCES)))
+	D=D.load().isel(Site_ID=np.flatnonzero(forecast_cells(D.Site_ID.values,region_of.loc[D.Site_ID.values].values)))
 	region=region_of.loc[D.Site_ID.values].values
 	w=reef_weights(D.Site_ID.values)
 	slope=g[:,[0]]+g[:,[1]]*D.abs_lat.values[np.newaxis,:]

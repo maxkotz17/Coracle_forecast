@@ -31,9 +31,9 @@ from skillplots import yesno_metrics
 SPEC=sys.argv[1] if len(sys.argv)>1 else "v2_mixed"
 OUT="model_outputs/" + SPEC + "/"
 THR=10
-P=pd.read_parquet(OUT + "survey_prob.parquet")
+P=pd.read_parquet(OUT + "l5yo/survey_prob.parquet")     #leave-out test (user 2026-12-06; the static validation is no longer run)
 S=pd.read_csv("data/bleach_validation/surveys_v2.csv",low_memory=False).set_index("survey").loc[P.survey]
-C=pd.read_parquet(OUT + "clim_loyo_survey.parquet").set_index("survey").loc[P.survey]
+C=pd.read_parquet(OUT + "l5yo/clim_loyo_survey.parquet").set_index("survey").loc[P.survey]
 F=pd.read_csv(OUT + "fixed_effects.csv.gz",dtype={"level":str,"held_out":str})
 IM=Impact(SPEC)
 models=IM.model_of(S.coord_id.values)

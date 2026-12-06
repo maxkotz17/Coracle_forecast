@@ -1,5 +1,5 @@
 import sys
-from coracle_utils import LATEST_INIT
+from coracle_utils import LATEST_INIT,FORECAST_PROVINCES,SEVERE_PROVINCES
 import os
 import numpy as np
 import pandas as pd
@@ -19,6 +19,7 @@ apply_figstyle()
 # b peak heat-driven bleaching (19 peak_bleach = impact model (central parameters) of that peak DHW)
 # c probability of DHW >= 4 (fraction of members reaching it in the stats window, lead months 2-7; 19 P_DHW4_fact)
 # d probability of heat-driven bleaching >= 30% (fraction of the 1000 realisations, window as c; 19 P_Bleaching30_fact)
+#Locations: forecast cells with Coral/Algae (19, user 2026-12-06).
 #Dark grey dots: reef locations of the provinces without a forecast (Red Sea & Arabia, Central Pacific, Tropical Eastern Pacific;
 #user 2026-11-13); map centred on 160E (mapstyle.py).
 #Colours as 12's maps_combined: peak DHW OrRd, peak bleaching RdPu, probabilities Blues (same scale for c and d).
@@ -58,7 +59,7 @@ p_norm=mcolors.BoundaryNorm(p_bounds,p_cmap.N)
 fig,axs=plt.subplots(2,2,figsize=(WIDTH,3.7),subplot_kw={"projection":proj},layout="constrained")
 for i,ax in enumerate(axs.ravel()):
 	base_map(ax)
-	nonforecast_dots(ax)
+	nonforecast_dots(ax,provinces=SEVERE_PROVINCES if i==3 else FORECAST_PROVINCES)     #d: no severe-bleaching forecast in the NW Pacific (user 2026-12-06)
 	ax.text(0.0,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
 scatter(axs[0,0],D,"peak_DHW",dhw_cmap,dhw_norm)
 colorbar_h(fig,axs[0,0],dhw_cmap,dhw_norm,"Peak DHW (°C-weeks), ensemble median",dhw_bounds)

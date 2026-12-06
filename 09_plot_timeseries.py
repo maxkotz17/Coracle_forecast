@@ -40,7 +40,7 @@ if pixels:
 	RULE=next((a.split("=")[1] for a in sys.argv[2:] if a.startswith("rule=")),None)
 	if "rule" in ts.columns and RULE is None:
 		import subprocess
-		for r in ["k","p50","kn"]:     #kn: nested k (19, user 2026-11-05)
+		for r in ["k","p50"]:
 			subprocess.run([sys.executable,sys.argv[0]]+sys.argv[1:]+["rule=" + r],check=True)
 		sys.exit(0)
 	if "rule" in ts.columns:

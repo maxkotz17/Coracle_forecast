@@ -60,10 +60,10 @@ rng=np.random.default_rng(1)
 D="data/bleach_validation/"
 S=pd.read_csv(D + "surveys_" + VTAG + ".csv",low_memory=False).merge(pd.read_csv(D + "survey_clim_dhw" + ("_v2" if SPEC else "") + ".csv"),on="survey")
 if SPEC:
-	from impact import drop_excluded
+	from impact import drop_excluded,threshold_surveys
 	S=drop_excluded(S)  #targeted exclusions of 65 (v2 sample only)
-	#All thresholds on all surveys of provinces with a bleaching model (user 2026-11-03). The forecast products use the k
-	#tuned at 10% for every threshold (19, 75), so the k of higher thresholds written here are for reference only
+	#Provinces evaluated at this threshold (user 2026-12-06: no NW Pacific at >= 30%); the forecast products use the k tuned at each threshold
+	S=threshold_surveys(S,THR_ARG)
 F=pd.read_parquet(D + PSUB + "survey_forecast_dhw_" + VTAG + ".parquet")
 #Member DHW per survey and lead: surveys x leads x 25 members (sample of 31: all leads available)
 Fm=F.pivot_table(index="survey",columns=["lead_month","member"],values="dhw")

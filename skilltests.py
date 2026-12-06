@@ -65,12 +65,15 @@ def contingency(yes,y,yi,ny):
 	return np.stack([np.bincount(yi[yes&y],minlength=ny),np.bincount(yi[yes&~y],minlength=ny)],1).astype(float)
 def score_rows(base,yf1,yf2,yc,pn,roc,flips,exact):
 	"""Long-format rows (metric, value, clim, p_value, significant) from the per-year counts of the two rules and the climatology; roc = (value, clim, p)."""
-	rows=[dict(base,metric="roc",value=roc[0],clim=roc[1],p_value=roc[2],significant=bool(roc[2]<ALPHA))]
+	#Untestable when even the most extreme swap cannot reach 5% (fewer than 5 years: past-only El Nino strata): significant = NaN, no markers in the figures
+	testable=not exact or 1/len(flips)<ALPHA
+	sig=lambda ok:bool(ok) if testable else np.nan
+	rows=[dict(base,metric="roc",value=roc[0],clim=roc[1],p_value=roc[2],significant=sig(roc[2]<ALPHA))]
 	P,N=pn.sum(0)
 	ec=yesno_metrics(yc[:,0].sum(),P-yc[:,0].sum(),yc[:,1].sum(),N-yc[:,1].sum())
 	for r,yf in (("P1",yf1),("P2",yf2)):
 		v,c,p=test_sedi(yf,yc,pn,flips,exact)
-		rows.append(dict(base,metric="sedi_" + r,value=v,clim=c,p_value=p,significant=bool(p<ALPHA and v>0)))
+		rows.append(dict(base,metric="sedi_" + r,value=v,clim=c,p_value=p,significant=sig(p<ALPHA and v>0)))
 		ef=yesno_metrics(yf[:,0].sum(),P-yf[:,0].sum(),yf[:,1].sum(),N-yf[:,1].sum())
 		rows+=[dict(base,metric=k + "_" + r,value=float(ef[k]),clim=float(ec[k])) for k in EXTRA]
 	return rows

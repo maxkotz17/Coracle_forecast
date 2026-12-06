@@ -4,7 +4,7 @@ import json
 import numpy as np
 import pandas as pd
 import shapely
-from coracle_utils import LATEST_INIT
+from coracle_utils import LATEST_INIT,forecast_cells
 from skillplots import rlab
 from impact import Impact
 
@@ -25,8 +25,10 @@ from impact import Impact
 # README.txt               this description
 #Rules (user 2026-12-02: both versions stored and plotted the same way): p50 = a reef location counts as severely bleached when >= 50%
 #of the realisations reach 30% (conservative lower bound); kn = when the fraction reaches the k tuned per province and lead month to a
-#frequency bias of 1 in the hindcasts (k tuned at 30%, nested in the 10% call; the main product of the paper, Figure 2). Observed series use
+#frequency bias of 1 in the hindcasts (the main product of the paper, Figure 2). Observed series use
 #the same rule on observed DHW (lead-0 k for kn).
+#Update 2026-12-06 (user): only reef cells with Coral/Algae habitat (Allen Coral Atlas) are shown; no NW Pacific (its bleaching model does not reach 30%, so there is no
+#severe-bleaching forecast there). File names unchanged: suffix kn = the tuned k (now simply the k tuned at 30%, rule "k" of 19 / 99).
 #Usage: python 100_press_data.py [tag, default <LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed]
 
 tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
@@ -35,7 +37,8 @@ OUT="figs/Nino_forecast/" + SPEC + "/press/" + tag[:7] + "/data/"
 os.makedirs(OUT,exist_ok=True)
 RULES={"p50":"50% of realisations (conservative lower bound)","kn":"tuned k (main product, frequency bias 1 in the hindcasts)"}
 FOCUS=["Western_Indian_Ocean","Coral_Triangle","GBR"]
-ALL=FOCUS+["Caribbean","NW_Pacific"]
+ALL=FOCUS+["Caribbean"]
+SRC={"p50":"p50","kn":"k"}               #file suffix -> rule of 19 / 99
 EXT_CA=[-98,-58,8,31]                   #Caribbean map box: Gulf of Mexico, Florida and the Bahamas included
 OBS_FROM="2026-08-01"                   #observed months shown before the forecast (as the figures)
 res=0.25
@@ -54,8 +57,8 @@ T=T[(T.variable=="Bleaching")&(T.threshold==30)&T.region.isin(ALL)]
 O=pd.read_csv("data/obs_cf_2026_" + SPEC + ".csv")
 O=O[(O.variable=="Bleaching")&(O.threshold==30)&O.region.isin(ALL)&(O.month>=OBS_FROM)]
 for rule in RULES:
-	f=T[T.rule==rule].assign(series=lambda d:d.scenario.map({"fact":"forecast","cf":"forecast_without_warming"}),pct=lambda d:d["median"])
-	o=O[O.rule==rule].assign(series=lambda d:d.scenario.map({"fact":"observed","cf":"observed_without_warming"}))
+	f=T[T.rule==SRC[rule]].assign(series=lambda d:d.scenario.map({"fact":"forecast","cf":"forecast_without_warming"}),pct=lambda d:d["median"])
+	o=O[O.rule==SRC[rule]].assign(series=lambda d:d.scenario.map({"fact":"observed","cf":"observed_without_warming"}))
 	assert len(f) and len(o),rule
 	S=pd.concat([o,f])[["region","month","series","pct"]]
 	S.insert(1,"province",S.region.map(rlab))
@@ -76,7 +79,7 @@ MP.insert(1,"province",MP.region.map(rlab))
 MP.to_csv(OUT + "map_forecast_likelihood.csv",index=False)
 X=pd.read_parquet("data/obs_dhw_nino_windows.parquet")
 X=X[(X.month>="2026-05-01")&(X.month<="2026-10-01")]
-OB=LA[LA.region=="Caribbean"].set_index("coord_id").join(X.groupby("coord_id").dhw.max().rename("peak_dhw"),how="inner").dropna(subset=["peak_dhw"])
+OB=LA[(LA.region=="Caribbean")&forecast_cells(LA.coord_id.values,LA.region.values)].set_index("coord_id").join(X.groupby("coord_id").dhw.max().rename("peak_dhw"),how="inner").dropna(subset=["peak_dhw"])
 OB["bleaching_pct"]=np.clip(Impact(SPEC).bleach(OB.peak_dhw.values,np.full(len(OB),"Caribbean")),0,100)
 MO=inbox(cells(OB),EXT_CA).groupby(["lat","lon"])[["peak_dhw","bleaching_pct"]].median().round(2).reset_index()
 MO.to_csv(OUT + "map_caribbean_observed2026.csv",index=False)

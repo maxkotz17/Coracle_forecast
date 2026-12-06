@@ -39,6 +39,14 @@ def drop_excluded(S):
 	print("drop_excluded:",int(nomodel.sum()),"surveys in regions without a bleaching model removed",flush=True)
 	return S[keep.values&~nomodel]
 
+def threshold_surveys(S,thr):
+	"""Validation surveys of the provinces evaluated at a bleaching threshold (coracle_utils.provinces_for; user 2026-12-06: no NW Pacific at >= 30%)."""
+	from coracle_utils import provinces_for
+	reg=pd.read_csv("data/location_regions.csv").set_index("coord_id").region.reindex(S.coord_id.values).values
+	keep=np.isin(reg.astype(str),provinces_for("Bleaching",thr))
+	print("threshold_surveys:",int(keep.sum()),"of",len(S),"surveys at >=",thr,"%",flush=True)
+	return S[keep]
+
 def threshold_arg(argv,default=10):
 	"""Bleaching threshold from a "t<N>" argument (e.g. t30 -> 30) and its output subfolder ("t30/"; "" for the default)."""
 	t=next((a for a in argv if len(a)>1 and a[0]=="t" and a[1:].isdigit()),None)

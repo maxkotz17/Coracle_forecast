@@ -16,8 +16,10 @@ from impact import Impact
 #tuned on; 2023 inits have 51). Note: the k and the impact models are fitted on all years, including the event (as the
 #forecast product). Observed: the same for observed CoralTemp DHW (22; bleaching with the lead-0 k), per target month.
 #Output: OUT_DIR/hindcast_event_<year>_<spec>.csv (kind = hindcast | observed, init, lead_month, month, region, variable,
-#threshold, rule (k | p50 | kn), pct, nlocations); copy to data/. Usage: python 90_hindcast_event_series.py <onset year> [spec]
+#threshold, rule (k | p50), pct, nlocations); copy to data/. Usage: python 90_hindcast_event_series.py <onset year> [spec]
 #(HPC, 8 CPUs for memory, ~20 min)
+#2026-12-06 (user, as 19): locations = forecast cells with Coral/Algae; rule k = k tuned at each threshold (no nested kn); bleaching >= 30% without the NW Pacific
+#(no rows), Global = % of the reef area of all five provinces.
 #Weights (user 2026-11-26): pct = % of coral reef area (Allen Coral Atlas Coral/Algae, coracle_utils.reef_weights), as 19; nlocations = count.
 
 YEAR=int(sys.argv[1])
@@ -28,7 +30,7 @@ N_REAL=1000
 NMEM=25
 ids=xr.concat([xr.open_dataset(PIXEL_DIR + "obs_dhw_monthly_part" + str(p) + ".nc").coord_id for p in range(1,9)],dim="coord_id").values
 region_all=pd.read_csv("data/pixel_map.csv").set_index("coord_id").region.reindex(ids).values
-sel=np.isin(region_all,FORECAST_PROVINCES)
+sel=forecast_cells(ids,region_all)
 ids,region=ids[sel],region_all[sel]
 w=reef_weights(ids)
 print(len(ids),"locations in the forecast provinces",flush=True)
@@ -39,7 +41,6 @@ eps=IM.draws(N_REAL,np.random.default_rng(42))
 member_idx=np.arange(N_REAL)%NMEM
 KD=pd.read_csv("model_outputs/dhw_k_regional_allyears.csv").set_index(["threshold","group","lead"]).k
 KB=pd.read_csv("model_outputs/" + SPEC + "/bleaching_agreement_k_regional_allyears.csv").set_index(["group","lead"]).k
-#Nested k (rule "kn", user 2026-11-05, as 19): 30% with the k tuned at 30% (41 t30 allyears) AND exposed at 10%; DHW / 10% = k
 KB30=pd.read_csv("model_outputs/" + SPEC + "/t30/bleaching_agreement_k_regional_allyears.csv").set_index(["group","lead"]).k
 def kd(t,l):
 	return pd.Series(region).map(KD.xs((t,l),level=["threshold","lead"])).values.astype(float)
@@ -48,7 +49,10 @@ def kb(l,K=KB):
 regions=["Global"]+FORECAST_PROVINCES
 rows=[]
 def add(kind,init,l,month,var,t,rule,yes,valid):
+	yes=yes&np.isin(region,provinces_for(var,t))
 	for r in regions:
+		if r!="Global" and r not in provinces_for(var,t):
+			continue
 		s=valid&(np.ones(len(ids),bool) if r=="Global" else region==r)
 		rows.append(dict(kind=kind,init=init,lead_month=l,month=month,region=r,variable=var,threshold=t,rule=rule,
 			pct=100*yes[s]@w[s]/w[s].sum(),nlocations=int(s.sum()),area_km2=w[s].sum()))
@@ -66,12 +70,9 @@ def products(kind,init,l,month,frac_d,frac_b,lk):
 		add(kind,init,l,month,"DHW",t,"p50",ok&(frac_d[t]>=0.5),np.ones(len(ids),bool))
 		yes=ok&(frac_d[t]>=(kd(t,lk) if kind=="hindcast" else 0.5))
 		add(kind,init,l,month,"DHW",t,"k",yes,np.ones(len(ids),bool))
-		add(kind,init,l,month,"DHW",t,"kn",yes,np.ones(len(ids),bool))
-	yes10=hasm&(frac_b[10]>=kb(lk))
 	for t in (10,30):
 		add(kind,init,l,month,"Bleaching",t,"p50",hasm&(frac_b[t]>=0.5),hasm)
-		add(kind,init,l,month,"Bleaching",t,"k",hasm&(frac_b[t]>=kb(lk)),hasm)
-		add(kind,init,l,month,"Bleaching",t,"kn",yes10 if t==10 else hasm&(frac_b[t]>=kb(lk,KB30))&yes10,hasm)
+		add(kind,init,l,month,"Bleaching",t,"k",hasm&(frac_b[t]>=kb(lk,KB if t==10 else KB30)),hasm)
 
 #### Hindcasts ####
 for init in inits:
