@@ -25,6 +25,13 @@ NINO_INITS=[str(p) for p in pd.period_range("2026-05",LATEST_INIT,freq="M")]
 #Tropical Eastern Pacific (no bleaching model) are dropped from the DHW forecasts too, so DHW and bleaching share one set of
 #locations. Names = region column of data/pixel_map.csv / data/location_regions.csv.
 FORECAST_PROVINCES=["Caribbean","GBR","NW_Pacific","Coral_Triangle","Western_Indian_Ocean"]
+#Severe bleaching (>= 30%) is only forecast and validated where the province's impact model reaches it (user 2026-12-06): the NW Pacific model levels
+#off at ~25% heat-driven bleaching, so it stays in the DHW and bleaching >= 10% products only. "Global" percentages of every product,
+#severe bleaching included, are of the reef area of ALL FORECAST_PROVINCES (NW Pacific counted as not severely bleached).
+SEVERE_PROVINCES=[r for r in FORECAST_PROVINCES if r!="NW_Pacific"]
+def provinces_for(var,thr):
+	"""Coral reef provinces of the forecast / validation of a variable ("DHW" or "Bleaching") and threshold."""
+	return SEVERE_PROVINCES if var=="Bleaching" and thr>=30 else FORECAST_PROVINCES
 #Aggregation weights (user 2026-11-26, as the Coracle attribution, ../Coracle 1_reef_locations_sst/09_reef_area_aca.py): every
 #"% of locations" of the forecast products (19, 20, 83, 89, 90, 93, 99) is a % of coral reef AREA = Allen Coral Atlas benthic class
 #Coral/Algae area (km2) in the location's ~5 km footprint (data/reef_area_locations.csv, copied from ../Coracle/data/; locations
@@ -42,6 +49,11 @@ def reef_weights(coord_id):
 	if _REEF_AREA is None:
 		_REEF_AREA=pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)),"data","reef_area_locations.csv")).set_index("coord_id").reef_area_km2
 	return _REEF_AREA.reindex(coord_id).fillna(0).values.astype(float)
+def forecast_cells(coord_id,region):
+	"""Forecast locations (user 2026-12-06): reef locations of the forecast provinces with mapped Coral/Algae (Allen Coral Atlas benthic area > 0; 44,022 of
+	the 58,587 reef-extent locations). Used by every forecast product, map and DHW validation; the bleaching validation keeps all surveys."""
+	A=pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)),"data","reef_area_locations.csv")).set_index("coord_id").reef_area_km2
+	return np.isin(np.asarray(region,dtype=object).astype(str),FORECAST_PROVINCES)&(A.reindex(np.asarray(coord_id)).fillna(0).values>0)
 def hindcast_only(df,col="target"):
 	"""Rows whose target month is up to HINDCAST_END."""
 	return df[pd.DatetimeIndex(df[col]).to_period("M")<=HINDCAST_END]
