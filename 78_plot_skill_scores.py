@@ -34,54 +34,55 @@ D="data/skill/dhw4/"
 LO="model_outputs/v2_mixed/l5yo/"
 PO="model_outputs/past_only/"
 
-def draw(ax,T,metric,X,c,dx,free):
+def draw(ax,T,metric,X,P,c,dx):
 	d=T[T.metric==metric].drop_duplicates("x").set_index("x").reindex(X)
-	ax.plot(X+dx,d.value,"-",color=c,lw=0.9,zorder=2)
+	ax.plot(P+dx,d.value,"-",color=c,lw=0.9,zorder=2)
 	if metric.split("_P")[0] in TESTED:
 		ok=d.significant.notna().values
 		s=d.significant.where(d.significant.notna(),False).astype(bool).values
-		ax.scatter((X+dx)[ok],d.value.values[ok],s=6,color=c,facecolors=np.where(s[ok],c,"white"),linewidths=0.7,zorder=3)
+		ax.scatter((P+dx)[ok],d.value.values[ok],s=6,color=c,facecolors=np.where(s[ok],c,"white"),linewidths=0.7,zorder=3)
 	else:
-		ax.scatter(X+dx,d.value,s=6,color=c,linewidths=0.7,zorder=3)
+		ax.scatter(P+dx,d.value,s=6,color=c,linewidths=0.7,zorder=3)
 	return d.clim
 def figure(name,rows,X,xlab,xtick,series=None,legend=None):
 	"""rows: [(row label, frame with x, metric, value, clim, significant)]; series: [(colour, design)] for the comparison of two tests (tuned k only)."""
 	X=np.asarray(X,float)
+	P=np.where(X==0,-0.9,X)                 #observed-DHW point set apart from lead 1
 	fig,axs=plt.subplots(len(rows),len(COLS),figsize=(WIDTH,1.45*len(rows)+0.55),sharex=True,squeeze=False)
 	for i,(lab,T) in enumerate(rows):
 		for j,(m,ml,yl) in enumerate(COLS):
 			ax=axs[i,j]
 			if series:
 				for k,(c,des) in enumerate(series):
-					cl=draw(ax,T[T.design==des],m if m in FREE else m + "_P2",X,c,(k-0.5)*0.12,m in FREE)
+					cl=draw(ax,T[T.design==des],m if m in FREE else m + "_P2",X,P,c,(k-0.5)*0.12)
 					if m!="anom_corr":
 						ax.axhline(cl.dropna().iloc[0] if cl.notna().any() else np.nan,color=c,ls="--",lw=0.6,zorder=0)
 			else:
 				if m in FREE:
-					cl=draw(ax,T,m,X,CF,0,True)
+					cl=draw(ax,T,m,X,P,CF,0)
 				else:
-					draw(ax,T,m + "_P1",X,C50,-0.06*(X[-1]-X[0])/7,False)
-					cl=draw(ax,T,m + "_P2",X,CK,0.06*(X[-1]-X[0])/7,False)
+					draw(ax,T,m + "_P1",X,P,C50,-0.06*(X[-1]-X[0])/7)
+					cl=draw(ax,T,m + "_P2",X,P,CK,0.06*(X[-1]-X[0])/7)
 				if m!="anom_corr":
-					ax.plot(X,cl,color="0.3",ls="--",lw=0.6,zorder=1)
+					ax.plot(P,cl,color="0.3",ls="--",lw=0.6,zorder=1)
 			ax.axhline({"sedi":0,"anom_corr":0,"freq_bias":1}.get(m,np.nan),color="0.6",lw=0.5,zorder=0)
 			v=T[T.metric.str.startswith(m)].value
 			lo=min(yl[0],np.floor(v.min()*5)/5) if m in ("sedi","anom_corr") and v.notna().any() else (np.floor(v.min()*10)/10 if m=="roc" and v.min()<yl[0] else yl[0])
 			ax.set_ylim(lo,max(yl[1],np.ceil(v.max()*2)/2) if m=="freq_bias" else yl[1])
-			ax.set_xticks(X)
-			ax.set_xticklabels(xtick,fontsize=5)
+			ax.set_xticks(P)
+			ax.set_xticklabels(xtick)
 			ax.tick_params(labelsize=5.5,pad=1.5,length=2)
+			ax.tick_params(axis="x",labelsize=4.3 if len(X)==12 else 5.2)
 			ax.spines[["top","right"]].set_visible(False)
 			ax.grid(axis="y",color="0.92",lw=0.5)
 			if i==0:
 				ax.set_title(ml,fontsize=6.5,pad=4)
-			if i==len(rows)-1:
-				ax.set_xlabel(xlab,fontsize=6)
 		axs[i,0].set_ylabel(lab,fontsize=6)
 		axs[i,0].text(-0.42,1.06,"abcdef"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
 	mk=lambda c:Line2D([],[],color=c,marker="o",ms=3,lw=0.9)
 	h,l=legend or ([mk(CF),mk(C50),mk(CK),Line2D([],[],color="0.3",ls="--",lw=0.6)],["Independent of the rule","50% rule","Tuned k","Climatology"])
 	top=1-0.3/fig.get_figheight()
+	fig.supxlabel(xlab,fontsize=6.5,y=0.06/fig.get_figheight())
 	fig.legend(h,l,loc="upper center",ncol=len(h),frameon=False,fontsize=6.5)
 	fig.tight_layout(rect=(0,0,1,top),h_pad=0.6,w_pad=0.25)
 	fig.savefig(FIG + "skill_scores_" + name + ".png",dpi=300)

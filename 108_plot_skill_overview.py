@@ -28,9 +28,10 @@ G=G[G.threshold==4]
 SRC={"pastonly":["data/skill/dhw4/skill_pastonly.csv","model_outputs/past_only/t10/skill_vs_clim.csv","model_outputs/past_only/t30/skill_vs_clim.csv"],
 	"leaveout":["data/skill/dhw4/skill_leaveout.csv","model_outputs/v2_mixed/l5yo/skill_vs_clim.csv","model_outputs/v2_mixed/l5yo/t30/skill_vs_clim.csv"]}
 TIT=["Heat exposure (DHW ≥ 4 °C-weeks)","Bleaching (≥ 10% of colonies)","Severe bleaching (≥ 30% of colonies)"]
+PERIOD={"pastonly":["past-only test, 2016–2024"]*3,"leaveout":["leave-out test, 1985–2026"]+["leave-out test, 1987–2024"]*2}
 for design,files in SRC.items():
-	fig=plt.figure(figsize=(WIDTH,4.1))
-	gs=gridspec.GridSpec(2,3,figure=fig,height_ratios=[1.05,1],hspace=0.5,wspace=0.16,left=0.075,right=0.94,top=0.965,bottom=0.165)
+	fig=plt.figure(figsize=(WIDTH,4.25))
+	gs=gridspec.GridSpec(2,3,figure=fig,height_ratios=[1.05,1],hspace=0.52,wspace=0.16,left=0.075,right=0.925,top=0.945,bottom=0.16)
 	ax=fig.add_subplot(gs[0,:])
 	t0,t1=pd.Timestamp("2005-01-01"),G.target.max()
 	ax.axvspan(pd.Timestamp("2026-05-01"),t1+pd.Timedelta(days=20),color="0.93",lw=0,zorder=0)     #2026/27 forecast period
@@ -51,6 +52,7 @@ for design,files in SRC.items():
 	p=ax.get_position()
 	cb=fig.colorbar(plt.cm.ScalarMappable(cmap=cmap,norm=matplotlib.colors.BoundaryNorm(np.arange(0.5,8.5),7)),cax=fig.add_axes([p.x1+0.01,p.y0,0.01,p.height]),ticks=leads)
 	cb.set_label("Forecast lead month")
+	cb.ax.minorticks_off()
 	axes=[ax]
 	for i,(f,t) in enumerate(zip(files,TIT)):
 		ax=fig.add_subplot(gs[1,i])
@@ -65,7 +67,7 @@ for design,files in SRC.items():
 		ax.set_xticks(x)
 		ax.set_xticklabels(["Obs." if l==0 else str(l) for l in d.lead])
 		ax.set_xlabel("Forecast lead month")
-		ax.set_title(t,fontsize=7,pad=5)
+		ax.set_title(t + "\n" + PERIOD[design][i],fontsize=7,pad=4,linespacing=1.3)
 		ax.set_ylim(0,1.02)
 		ax.set_yticks(np.arange(0,1.01,0.2))
 		if i:

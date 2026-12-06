@@ -9,7 +9,7 @@
 #   21 / 35 exceedance and FAFR curves, global / per province                                  -> exceedance_FAFR_*
 #   52 GIF of 09 over inits; 85 forecast evolution over inits; 89 figures (all rules, by run_new_init.sh)
 #   91 hindcast-event figures of the other rules / variables; 95 attribution time series
-#   93 ts (trial with the top row of time series); 97 the other variants of the main forecast figure (uncertainty bands, DHW)
+#   93 without the top row of time series; 97 the other variants of the main forecast figure (uncertainty bands, DHW)
 # Usage (local): nohup bash submission_scripts/run_additional_diagnostics.sh <init YYYY-MM> [--local] > logs_v2/init_<init>/diagnostics.log 2>&1 &
 #   --local: skip the HPC step (62 then uses the monthly-map data already in data/monthly_maps/)
 INIT=$1
@@ -31,15 +31,15 @@ run $PY 62_plot_monthly_maps.py gif $SPEC
 run $PY 21_plot_exceedance_FAFR.py ${TAG}_leads2-7 $SPEC
 run $PY 35_plot_exceedance_FAFR_regions.py ${TAG}_leads2-7 $SPEC
 run $PY 52_timeseries_gif.py $SPEC
-run $PY 93_plot_attribution_overview.py $TAG $SPEC ts
-for r in k p50 kn; do
+run $PY 93_plot_attribution_overview.py $TAG $SPEC
+for r in k p50; do
 	for h in "" high; do
 		run $PY 85_plot_forecast_evolution.py $SPEC rule=$r $h
 		for mode in dhw bleaching; do run $PY 91_plot_hindcast_events.py $mode $SPEC rule=$r $h; done
 	done
 done
-run $PY 95_plot_attribution_timeseries.py bleaching $SPEC rule=kn high
-for a in "bleaching rule=kn" "bleaching rule=kn high" "dhw rule=k" "dhw rule=k high"; do
+run $PY 95_plot_attribution_timeseries.py bleaching $SPEC rule=k high
+for a in "bleaching rule=k" "bleaching rule=k high" "dhw rule=k" "dhw rule=k high"; do
 	for u in "" uncertainty uncertainty=raw uncertainty=rules; do run $PY 97_plot_nino_forecast_main.py $a $SPEC $u; done
 done
 step "done ($FAILED steps failed)"
