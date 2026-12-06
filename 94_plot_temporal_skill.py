@@ -11,7 +11,7 @@ apply_figstyle()
 
 #SI: temporal skill (user 2026-12-06; the former panels b and e of the skill breakdown, legacy/94, plus bleaching >= 10%): SEDI within individual cells (DHW >= 4, per calendar month) or
 #sites (bleaching, seasons), where the observed number of events of each cell / site is called in the years with the highest forecast, so only the timing is scored. Leave-out test.
-#Pooled (black; filled = significantly above zero, years / seasons permuted within province) and per coral reef province (bleaching provinces without a test: a few seasons hold most
+#Pooled (black; filled = significantly above zero, whole years / seasons permuted) and per coral reef province (bleaching provinces without a test: a few seasons hold most
 #events). >= 30% without the NW Pacific. Dashed (bleaching): the climatology, which only reflects the survey months of a site.
 #Usage: python 94_plot_temporal_skill.py -> figs/hindcast_validation/v2_mixed/skill/temporal_skill.png
 

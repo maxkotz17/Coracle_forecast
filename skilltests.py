@@ -110,8 +110,9 @@ def loyo_masks(years):
 #### Bleaching anomaly correlation (timing; as 75 since 2026-11-01) ####
 #Region-season means of observed and predicted heat-driven bleaching over the SAME surveys: surveys -> site-seasons, minus each site's mean over the evaluated
 #seasons (sites with >= 2 seasons), averaged per province-season (>= 10 surveys), province means removed; correlation pooled over the province-seasons.
-#Strata: El Nino = province-seasons with most surveys in the El Nino windows. Null: the predicted series permuted across seasons within each province
-#(independent of any rule, so one value for both rules; reference zero).
+#Strata: El Nino = province-seasons with most surveys in the El Nino windows. Null: the seasons of the predicted series permuted, the SAME permutation
+#for all provinces (whole seasons together, as the year swaps: provinces share the forecast run and the El Nino; pairs without a donor season dropped). Independent of any rule,
+#so one value for both rules; reference zero.
 def timing_rows(region,season,site,el,obs,pred,nperm=5000,test=("All",),**base):
 	"""pred {lead: predicted bleaching}; returns rows metric anom_corr and the province-season series."""
 	D=pd.DataFrame(dict(region=region,season=season,site=site,el=np.asarray(el,float),obs=obs,**{"s_" + str(l):v for l,v in pred.items()}))
@@ -132,17 +133,21 @@ def timing_rows(region,season,site,el,obs,pred,nperm=5000,test=("All",),**base):
 	for st,m in {"All":np.ones(len(RS),bool),"El Nino":(RS.el_frac>=0.5).values,"non-El Nino":(RS.el_frac<0.5).values}.items():
 		if m.sum()<4:
 			continue
-		rr=RS.region.values[m]
-		perm=np.tile(np.arange(m.sum()),(nperm,1))
-		for r in np.unique(rr):
-			k=np.flatnonzero(rr==r)
-			perm[:,k]=k[np.argsort(rng.random((nperm,len(k))),1)]
-		o=A.obs.values[m]
-		z=lambda a:(a-a.mean(-1,keepdims=True))/a.std(-1,keepdims=True)
+		ur,ri=np.unique(RS.region.values[m],return_inverse=True)
+		us,si=np.unique(RS.season.values[m],return_inverse=True)
+		perms=np.argsort(rng.random((nperm,len(us))),1)
+		def grid(v):
+			g=np.full((len(ur),len(us)),np.nan)
+			g[ri,si]=v
+			return g
+		O=grid(A.obs.values[m])
+		def corr(F):
+			ok=np.isfinite(F)&np.isfinite(O)
+			return np.corrcoef(F[ok],O[ok])[0,1] if ok.sum()>3 else np.nan
 		for l in pred:
-			f=A["s_" + str(l)].values[m]
-			v=float((z(f)*z(o)).mean())
-			p=pvalue((z(f[perm])*z(o)[None]).mean(1),v,False)
+			F=grid(A["s_" + str(l)].values[m])
+			v=float(corr(F))
+			p=pvalue(np.array([corr(F[:,q]) for q in perms]),v,False)
 			rows.append(dict(base,stratum=st,lead=l,metric="anom_corr",value=v,clim=0.0,p_value=p,significant=bool(p<ALPHA) if st in test else np.nan,
-				n_seasons=int(m.sum())))
+				n_seasons=int(m.sum()),n_years=len(us)))
 	return rows,RS

@@ -15,7 +15,7 @@ from impact import Impact,threshold_arg
 # 1 pooled scores and year-swap tests (skilltests.survey_scores), leads 1-7 and lead 0 = observed DHW; strata all / El Nino / non-El Nino / province; and the anomaly
 #   correlation of province-season mean bleaching (skilltests.timing_rows) -> skill_vs_clim.csv, timing_series.csv
 # 2 temporal skill: SEDI within sites over seasons (the observed number of bleached seasons of each site called from the top of the predicted mean bleaching), pooled
-#   and per province, vs the seasons permuted within province; column clim = the all-years climatology -> within_site_sedi.csv
+#   and per province, vs the seasons permuted (one order for all provinces); column clim = the all-years climatology -> within_site_sedi.csv
 #Season: calendar year (northern hemisphere) or July-June labelled by its second year (southern hemisphere).
 #Usage: python 75_bleaching_skill_leaveout.py <spec> [t30] (default 10%) -> model_outputs/<spec>/l5yo/[t30/]; needs 47 and 41 <spec> [t30] l5yo
 
@@ -97,11 +97,11 @@ def site_sedi(D_,f_):
 	w=np.clip((np.bincount(g,weights=yy)[g]-above)/tied,0,1)
 	h,fa=(w*yy).sum(),(w*~yy).sum()
 	return float(yesno_metrics(h,yy.sum()-h,fa,(~yy).sum()-fa)["sedi"])
-#Null: a random order of the seasons per province, each site's forecasts reassigned in that order
+#Null: a random order of the seasons, the same for all provinces (whole seasons together), each site's forecasts reassigned in that order
 gs=pd.factorize(SW.site)[0]
 ng=np.bincount(gs)
 st=(np.cumsum(ng)-ng)[gs]
-rs=pd.factorize(SW.region.astype(str)+"_"+SW.season.astype(str))[0]
+rs=pd.factorize(SW.season)[0]
 prm=np.random.default_rng(16)
 perm=[rankdata(gs*10.0+prm.random(rs.max()+1)[rs],method="ordinal")-1 for b in range(NPERM_S)]
 rows=[]

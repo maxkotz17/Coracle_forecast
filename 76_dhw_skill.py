@@ -20,7 +20,7 @@ from skilltests import swaps,pvalue,score_rows,test_roc_hist,sedi,ALPHA
 #value_area: the same with cells weighted by reef area (csv only).
 #Strata: all / El Nino windows / other target months; stratum tm01-tm12 (leaveout only) = target calendar months, for the figure by initialisation month.
 #Temporal skill (leaveout): SEDI within cell x calendar month over years (the observed number of years >= 4 called from the top of the member count), pooled and per
-#province, vs years permuted within province (200) -> dhw_within_site_sedi.csv.
+#province, vs years permuted (one order for all cells, 200) -> dhw_within_site_sedi.csv.
 #Usage: python 76_dhw_skill.py leaveout|pastonly (HPC, 8 CPUs for memory). Outputs: OUT_DIR/skill/dhw4/skill_<design>.csv (copy to data/skill/dhw4/)
 
 DESIGN=sys.argv[1]
@@ -199,7 +199,7 @@ if DESIGN=="leaveout":
 			w=np.clip((npos[:,None]-(rcum(tot,-1)-tot))/np.maximum(tot,1),0,1)
 			return np.stack([np.bincount(greg,weights=(w*h[...,k]).sum(-1),minlength=R_) for k in (1,0)],1)
 		v0=counts(f)
-		nul=np.stack([counts(np.take_along_axis(f,np.stack([prs.permutation(Yv) for r in range(R_)],1)[:,greg],0)) for b in range(200)])
+		nul=np.stack([counts(f[prs.permutation(Yv)]) for b in range(200)])
 		P_,N_=np.bincount(greg,weights=npos,minlength=R_),np.bincount(greg,weights=Yv-npos,minlength=R_)
 		for g,rm in [("All",np.ones(R_,bool))]+[(r,np.arange(R_)==i) for i,r in enumerate(PROV)]:
 			v=float(sedi(*v0[rm].sum(0),P_[rm].sum(),N_[rm].sum()))
