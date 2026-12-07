@@ -14,8 +14,7 @@ from skillplots import rlab
 #Output: tables/forecast_exposure_<init>_<spec>.{tex,pdf,jpg}, model_outputs/<spec>/forecast_exposure_<init>.csv.
 #All reef locations (user 2026-11-09): extra row beneath Global with the same exposed locations as % of ALL 74,338 forecast
 #reef locations (data/location_regions.csv), i.e. counting the provinces without a forecast (Tropical Eastern Pacific: too
-#few bleaching surveys; Red Sea & Arabia: no bleaching response; Central Pacific: no bleaching skill above the climatology;
-#rows "not forecast" with their location counts) and the 1,274 locations with CoralTemp gaps as not exposed; product
+#few bleaching surveys; Red Sea & Arabia; Central Pacific: no bleaching skill above the climatology; their "not forecast" rows were dropped 2026-12-07, user) and the 1,274 locations with CoralTemp gaps as not exposed; product
 #"<k|p50>_all" in the csv.
 #Weights (user 2026-11-26, as the Coracle attribution): % of coral reef AREA (Allen Coral Atlas Coral/Algae, coracle_utils.reef_weights),
 #numbers in brackets = locations; "All reef locations" = % of the Coral/Algae area of all 74,338 locations.
@@ -35,8 +34,6 @@ LR=LR[reef_weights(LR.coord_id.values)>0]
 NALL=len(LR)
 W=reef_weights(M.coord_id.values)
 WALL=reef_weights(LR.coord_id.values).sum()
-NOT_FORECAST=[("Tropical_Eastern_Pacific","too few bleaching surveys"),("Red_Sea","no bleaching response"),
-	("Central_Pacific","no bleaching skill above climatology")]
 groups=[(r,M.region==r) for r in FORECAST_PROVINCES]+[("Global",np.ones(len(M),bool))]
 rows=[]
 for prod,sx in PRODUCTS:
@@ -66,8 +63,6 @@ for prod,title in [("k","Tuned forecast rule (fraction of realisations $\\geq$ k
 	X=T[T["product"].isin([prod,prod + "_all"])]
 	for _,t in X.iterrows():
 		if t.region=="Global":
-			for r,why in NOT_FORECAST:
-				body.append(lab(r) + " (" + format(int((LR.region==r).sum()),",") + ") & \\multicolumn{8}{c}{\\textit{not forecast: " + why + "}} \\\\")
 			body.append("\\hline")
 		cells=[lab(t.region) + " (" + format(t.n,",") + ")"]+[f(t[k + "_" + s]) for k,_ in METRICS for s in ["fact","cf"]]
 		body.append(" & ".join(cells) + " \\\\")
