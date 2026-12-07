@@ -9,15 +9,17 @@ from skillplots import yesno_metrics
 #Climatological reference, like for like (user 2026-12-07): the 50% rule against the climatological probability with the 50% rule, the tuned k against the climatology with its own
 #tuned k. A climatology (or forecast) that never predicts an event, e.g. the 50% climatology of bleaching >= 30%, has an undefined SEDI; it cannot discriminate, so its SEDI is
 #set to 0 = no skill (user 2026-12-07), and every case is then tested the same way.
-#Tested: anomaly correlation, ROC area, SEDI. Not tested: hit rate, false alarm rate / ratio, bias (each can be improved by simply calling more or fewer events).
-#Testable strata (one rule for every score): at least MIN_YEARS = 5 years / seasons; with fewer, not even the most extreme of the 2^n swaps reaches 5% (significant = NaN).
+#Every score is tested (user 2026-12-07): anomaly correlation, ROC area, SEDI and hit rate one-sided higher, false alarm rate and false alarm ratio one-sided LOWER than the climatology with
+#the same rule; frequency bias two-sided different from 1 (significant = biased, not skilful). Hit rate and false alarms are to be read together with SEDI and bias (each improves by simply
+#calling more or fewer events). False alarm ratio where no event is ever predicted: undefined, set to that of a no-skill forecast = 1 - event frequency (as SEDI = 0).
+#Testable strata (one rule for every score): at least MIN_YEARS = 5 years / seasons (two-sided: 6); with fewer, not even the most extreme of the 2^n swaps reaches 5% (significant = NaN).
 #Significance of ROC and SEDI: paired year-swap permutation (DelSole & Tippett 2014): forecast and climatology exchanged in a random half of the years, whole
 #years together (user 2026-12-06: not province-years, whose forecast gains are not independent within years); one-sided 5%. All 2^n swaps when that is at most
-#NPERM (past-only: 9 years = 512, exact p), otherwise NPERM random swaps.
+#NPERM (past-only: 9 years = 512, exact p), otherwise NPERM random swaps. Hit rate and false alarms: the same swaps. Frequency bias: the same swaps between the numbers of predicted and of
+#observed events (null: exchangeable within years, so bias 1); their sum is fixed, so |predicted - observed| orders the swaps as |log bias| does.
 NPERM=20000
 ALPHA=0.05
 MIN_YEARS=5
-EXTRA=["hit_rate","false_alarm_rate","false_alarm_ratio","freq_bias"]
 
 def sedi(h,fa,npos,nneg):
 	return yesno_metrics(h,npos-h,fa,nneg-fa)["sedi"]
@@ -43,6 +45,24 @@ def test_sedi(yf,yc,pn,flips,exact):
 	d=flips@(yc-yf)
 	null=sedi0(tf[0]+d[:,0],tf[1]+d[:,1],P,N)-sedi0(tc[0]-d[:,0],tc[1]-d[:,1],P,N)
 	return vf,vc,pvalue(null,vf-vc,exact)
+def far0(h,fa,npos,nneg):
+	"""False alarm ratio with 1 - event frequency (no skill) for a forecast that never predicts an event."""
+	yes=np.asarray(h)+np.asarray(fa)
+	return np.where(yes==0,nneg/(npos+nneg),np.asarray(fa)/np.where(yes==0,1,yes))
+RATES={"hit_rate":(1,lambda h,fa,P,N:h/P),"false_alarm_rate":(-1,lambda h,fa,P,N:fa/N),"false_alarm_ratio":(-1,far0)}     #sign: +1 higher is better
+def test_rate(metric,yf,yc,pn,flips,exact):
+	"""Hit rate (higher) or false alarm rate / ratio (lower than the climatology), as test_sedi."""
+	sg,f=RATES[metric]
+	P,N=pn.sum(0)
+	tf,tc=yf.sum(0),yc.sum(0)
+	vf,vc=float(f(*tf,P,N)),float(f(*tc,P,N))
+	d=flips@(yc-yf)
+	null=f(tf[0]+d[:,0],tf[1]+d[:,1],P,N)-f(tc[0]-d[:,0],tc[1]-d[:,1],P,N)
+	return vf,vc,pvalue(sg*null,sg*(vf-vc),exact)
+def test_bias(yf,pn,flips,exact):
+	"""Two-sided p of frequency bias = 1: predicted and observed numbers of events exchanged in whole years."""
+	d=yf.sum(1)-pn[:,0]
+	return pvalue(np.abs((1-2*flips)@d),abs(d.sum()),exact)
 def _roc_test(W,npairs,flips,exact):
 	"""W[a][b] (year of event, year of non-event): Mann-Whitney wins of events scored by source a over non-events scored by source b."""
 	S=[1-flips,flips]
@@ -73,14 +93,17 @@ def contingency(yes,y,yi,ny):
 def score_rows(base,yf,yc,pn,roc,flips,exact):
 	"""Long-format rows (metric, value, clim, p_value, significant) from the per-year counts {"P1": 50% rule, "P2": tuned k} of forecast and climatology;
 	roc = (value, clim, p)."""
-	sig=lambda ok:bool(ok) if len(pn)>=MIN_YEARS else np.nan
+	sig=lambda ok,need=MIN_YEARS:bool(ok) if len(pn)>=need else np.nan
 	rows=[dict(base,metric="roc",value=roc[0],clim=roc[1],p_value=roc[2],significant=sig(roc[2]<ALPHA))]
-	P,N=pn.sum(0)
+	P=pn[:,0].sum()
 	for r in ("P1","P2"):
 		v,c,p=test_sedi(yf[r],yc[r],pn,flips,exact)
 		rows.append(dict(base,metric="sedi_" + r,value=v,clim=c,p_value=p,significant=sig(p<ALPHA and v>0)))
-		ef,ec=[yesno_metrics(y[r][:,0].sum(),P-y[r][:,0].sum(),y[r][:,1].sum(),N-y[r][:,1].sum()) for y in (yf,yc)]
-		rows+=[dict(base,metric=k + "_" + r,value=float(ef[k]),clim=float(ec[k])) for k in EXTRA]
+		for k in RATES:
+			v,c,p=test_rate(k,yf[r],yc[r],pn,flips,exact)
+			rows.append(dict(base,metric=k + "_" + r,value=v,clim=c,p_value=p,significant=sig(p<ALPHA)))
+		p=test_bias(yf[r],pn,flips,exact)
+		rows.append(dict(base,metric="freq_bias_" + r,value=yf[r].sum()/P,clim=yc[r].sum()/P,p_value=p,significant=sig(p<ALPHA,MIN_YEARS+1)))
 	return rows
 def survey_scores(y,years,strata,F,C,**base):
 	"""Bleaching at the validation surveys: F {lead: (score, yes 50% rule, yes tuned k)}, C (score, yes 50% rule, yes tuned k) of the climatology, strata {name: mask}."""

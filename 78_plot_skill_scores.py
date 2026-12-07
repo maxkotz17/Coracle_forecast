@@ -12,8 +12,9 @@ apply_figstyle()
 
 #SI skill-score figures and tables (user 2026-12-06), one layout for all: columns anomaly correlation | ROC area | SEDI | hit rate | false alarm rate | false alarm ratio |
 #frequency bias; 50% rule (blue) and tuned k (orange); anomaly correlation and ROC area do not depend on the rule (grey). Dashed: climatology with the same rule (none for the
-#anomaly correlation, reference zero). Markers only where a test exists (anomaly correlation, ROC area, SEDI; strata with >= 5 years / seasons): filled = significant at the one-sided 5%
-#level (skilltests.py). SEDI of a climatology or forecast that never predicts an event = 0 (no skill). Lead "Obs." = observed DHW through the impact models.
+#anomaly correlation, reference zero). Markers where a test exists (strata with >= 5 years / seasons; past-only bleaching: all surveys together only): filled = p < 0.05 (skilltests.py):
+#better than the climatology, one-sided (false alarm rate / ratio: lower); frequency bias: different from 1, two-sided, so filled = BIASED. A climatology or forecast that never
+#predicts an event: SEDI 0, false alarm ratio 1 - event frequency (no skill). Lead "Obs." = observed DHW through the impact models.
 #  dhw4_pastonly, dhw4_leaveout, bleaching10_pastonly, bleaching10_leaveout, bleaching30_pastonly, bleaching30_leaveout: rows all / El Nino / non-El Nino
 #  dhw4_leaveout_initmonth: rows lead months 1, 4, 7, x = initialisation month
 #  bleaching30_leaveout_fe_variants: rows = treatments of the impact models' fixed effects (87)
@@ -27,7 +28,6 @@ os.makedirs(FIG,exist_ok=True)
 COLS=[("anom_corr","Anomaly corr.",(-0.2,1)),("roc","ROC area",(0.5,1)),("sedi","SEDI",(-0.2,1)),("hit_rate","Hit rate",(0,1)),("false_alarm_rate","False alarm rate",(0,1)),
 	("false_alarm_ratio","False alarm ratio",(0,1)),("freq_bias","Frequency bias",(0,2))]
 FREE=("anom_corr","roc")
-TESTED=("anom_corr","roc","sedi")
 C50,CK,CF="#2a78d6","#eb6834","0.25"
 STRATA=[("All","All"),("El Nino","El Niño"),("non-El Nino","Non-El Niño")]
 D="data/skill/dhw4/"
@@ -37,10 +37,9 @@ PO="model_outputs/past_only/"
 def draw(ax,T,metric,X,P,c,dx):
 	d=T[T.metric==metric].drop_duplicates("x").set_index("x").reindex(X)
 	ax.plot(P+dx,d.value,"-",color=c,lw=0.9,zorder=2)
-	if metric.split("_P")[0] in TESTED:
-		ok=(d.significant.notna()&d.value.notna()).values
-		f=d.significant.where(d.significant.notna(),False).astype(bool).values
-		ax.scatter((P+dx)[ok],d.value.values[ok],s=6,color=c,facecolors=np.where(f[ok],c,"white"),linewidths=0.7,zorder=3)
+	ok=(d.significant.notna()&d.value.notna()).values
+	f=d.significant.astype(str).eq("True").values
+	ax.scatter((P+dx)[ok],d.value.values[ok],s=6,color=c,facecolors=np.where(f[ok],c,"white"),linewidths=0.7,zorder=3)
 	return d.clim
 def figure(name,rows,X,xlab,xtick,series=None,legend=None):
 	"""rows: [(row label, frame with x, metric, value, clim, significant)]; series: [(colour, design)] for the comparison of two tests (tuned k only)."""
@@ -103,7 +102,7 @@ def table(name,rows,xs,xn,caption,series=None):
 				cells=[lab.split("\n")[0].replace("≥","$\\geq$").replace("%","\\%") if first else "",ml + (", " + rl if rl else "")]
 				for x in xs:
 					v=d.value.get(x,np.nan)
-					cells.append(f(v) + (" (" + f(d.clim.get(x)) + ")" if m!="anom_corr" and not pd.isna(v) else "") + ("$^*$" if m in TESTED and d.significant.get(x,False)==True else ""))
+					cells.append(f(v) + (" (" + f(d.clim.get(x)) + ")" if m!="anom_corr" and not pd.isna(v) else "") + ("$^*$" if str(d.significant.get(x,""))=="True" else ""))
 				body.append(" & ".join(cells) + " \\\\")
 				first=False
 		body.append("\\hline")
@@ -132,8 +131,8 @@ def table(name,rows,xs,xn,caption,series=None):
 	for ext in ["aux","log"]:
 		os.remove(fn + "." + ext)
 
-REF=(" Values (climatology with the same rule; SEDI 0 where it never predicts an event); $^*$ significant at the one-sided 5\\% level (anomaly correlation: forecasts shuffled in time; ROC area and SEDI: better than the "
-	"climatology, paired permutation swapping whole years).")
+REF=(" Values (climatology with the same rule; where no event is ever predicted, SEDI is 0 and the false alarm ratio 1 minus the event frequency); $^*$ p $<$ 0.05: anomaly correlation above zero (forecasts shuffled in time); ROC area, "
+	"SEDI and hit rate higher, false alarm rate and ratio lower than the climatology (one-sided); frequency bias different from 1 (two-sided; paired permutations swapping whole years).")
 TEST={"pastonly":"past-only test (2016--2024; bias adjustment, %stuned k and climatology from earlier years only)","leaveout":"leave-out test (leave-5-years-out bias adjustment, leave-one-year-out %stuned k and climatology)"}
 def load(var,design):
 	if var=="dhw4":

@@ -13,6 +13,7 @@ from skilltests import survey_scores,timing_rows,k_tuned
 #same fit's DHW) and the climatology of the observed DHW at the survey location and calendar month in the years before Y (its own k tuned the same way). Provinces per
 #threshold: coracle_utils.provinces_for (no NW Pacific at >= 30%). Target: observed heat-driven bleaching (heat_driven_obs).
 #Scores, year-swap tests (9 years: all 512 swaps, exact) and anomaly correlation: skilltests.py, pooled over the test years, strata all / El Nino / non-El Nino.
+#Significance only for all surveys together (user 2026-12-07): no tests within El Nino / non-El Nino periods (3 and 8 years, most events in a few of them), for either design below.
 #Comparison (design "leaveout_2016-2024"): the leave-out test (75) on the same test years, with its own climatology and k.
 #Usage: python 106_bleaching_skill_pastonly.py (both thresholds) -> model_outputs/past_only/t<10|30>/skill_vs_clim.csv, surveys.parquet; bleaching_models.csv
 
@@ -116,6 +117,7 @@ for T in THRS:
 		(C.s_clim.values[a],C.yes50_clim.values[a].astype(bool),C.yes_clim.values[a].astype(bool)),design="leaveout_2016-2024")
 	rows+=timing_rows(reg[a],season[a],site[a],el[a],obs_adj[a],{l:Q["s_" + str(l)].values[a] for l in L},design="leaveout_2016-2024")[0]
 	R=pd.DataFrame(rows)
+	R.loc[R.stratum!="All",["p_value","significant"]]=np.nan
 	R.to_csv(od + "skill_vs_clim.csv",index=False)
 	pd.DataFrame(dict(survey=S.survey.values[m],year=yr[m],region=reg[m],elnino=el[m],obs_heat_driven=obs_adj[m],s_clim=s_clim[m],yes_clim=yes_clim[T][m],yes50_clim=yes50_clim[T][m],
 		**{"yes_" + str(l):yes[T][l][m] for l in L},**{"p_" + str(l):p[T][l][m] for l in L},**{"s_" + str(l):s[l][m] for l in L})).to_parquet(od + "surveys.parquet",index=False)
