@@ -11,9 +11,9 @@ from matplotlib.lines import Line2D
 apply_figstyle()
 
 #SI skill-score figures and tables (user 2026-12-06), one layout for all: columns anomaly correlation | ROC area | SEDI | hit rate | false alarm rate | false alarm ratio |
-#frequency bias; 50% rule (blue) and tuned k (orange); anomaly correlation and ROC area do not depend on the rule (grey). Dashed: climatology with its own tuned k (reference of
-#both rules; none for the anomaly correlation, reference zero). Filled markers (first three columns): significant at the one-sided 5% level (skilltests.py); no markers: too
-#few years / seasons for a test. Lead "Obs." = observed DHW through the impact models.
+#frequency bias; 50% rule (blue) and tuned k (orange); anomaly correlation and ROC area do not depend on the rule (grey). Dashed: climatology with the same rule (none for the
+#anomaly correlation, reference zero). Markers only where a test exists (anomaly correlation, ROC area, SEDI; strata with >= 5 years / seasons): filled = significant at the one-sided 5%
+#level (skilltests.py); diamonds = the climatology never predicts an event (SEDI undefined), tested against no skill. Lead "Obs." = observed DHW through the impact models.
 #  dhw4_pastonly, dhw4_leaveout, bleaching10_pastonly, bleaching10_leaveout, bleaching30_pastonly, bleaching30_leaveout: rows all / El Nino / non-El Nino
 #  dhw4_leaveout_initmonth: rows lead months 1, 4, 7, x = initialisation month
 #  bleaching30_leaveout_fe_variants: rows = treatments of the impact models' fixed effects (87)
@@ -38,11 +38,11 @@ def draw(ax,T,metric,X,P,c,dx):
 	d=T[T.metric==metric].drop_duplicates("x").set_index("x").reindex(X)
 	ax.plot(P+dx,d.value,"-",color=c,lw=0.9,zorder=2)
 	if metric.split("_P")[0] in TESTED:
-		ok=d.significant.notna().values
-		s=d.significant.where(d.significant.notna(),False).astype(bool).values
-		ax.scatter((P+dx)[ok],d.value.values[ok],s=6,color=c,facecolors=np.where(s[ok],c,"white"),linewidths=0.7,zorder=3)
-	else:
-		ax.scatter(P+dx,d.value,s=6,color=c,linewidths=0.7,zorder=3)
+		ok=(d.significant.notna()&d.value.notna()).values
+		f=d.significant.where(d.significant.notna(),False).astype(bool).values
+		nv=(d.clim_never.astype(str)=="True").values if "clim_never" in d else np.zeros(len(d),bool)
+		for mk,q in (("o",ok&~nv),("D",ok&nv)):
+			ax.scatter((P+dx)[q],d.value.values[q],s=6 if mk=="o" else 7,marker=mk,color=c,facecolors=np.where(f[q],c,"white"),linewidths=0.7,zorder=3)
 	return d.clim
 def figure(name,rows,X,xlab,xtick,series=None,legend=None):
 	"""rows: [(row label, frame with x, metric, value, clim, significant)]; series: [(colour, design)] for the comparison of two tests (tuned k only)."""
@@ -61,10 +61,12 @@ def figure(name,rows,X,xlab,xtick,series=None,legend=None):
 				if m in FREE:
 					cl=draw(ax,T,m,X,P,CF,0)
 				else:
-					draw(ax,T,m + "_P1",X,P,C50,-0.06*(X[-1]-X[0])/7)
+					c50=draw(ax,T,m + "_P1",X,P,C50,-0.06*(X[-1]-X[0])/7)
 					cl=draw(ax,T,m + "_P2",X,P,CK,0.06*(X[-1]-X[0])/7)
 				if m!="anom_corr":
-					ax.plot(P,cl,color="0.3",ls="--",lw=0.6,zorder=1)
+					ax.plot(P,cl,color=CF if m in FREE else CK,ls="--",lw=0.6,zorder=1)
+					if m not in FREE:
+						ax.plot(P,c50,color=C50,ls="--",lw=0.6,zorder=1)
 			ax.axhline({"sedi":0,"anom_corr":0,"freq_bias":1}.get(m,np.nan),color="0.6",lw=0.5,zorder=0)
 			v=T[T.metric.str.startswith(m)].value
 			lo=min(yl[0],np.floor(v.min()*5)/5) if m in ("sedi","anom_corr") and v.notna().any() else (np.floor(v.min()*10)/10 if m=="roc" and v.min()<yl[0] else yl[0])
@@ -79,11 +81,15 @@ def figure(name,rows,X,xlab,xtick,series=None,legend=None):
 				ax.set_title(ml,fontsize=6.5,pad=4)
 		axs[i,0].set_ylabel(lab,fontsize=6)
 		axs[i,0].text(-0.42,1.06,"abcdef"[i],transform=axs[i,0].transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-	mk=lambda c:Line2D([],[],color=c,marker="o",ms=3,lw=0.9)
-	h,l=legend or ([mk(CF),mk(C50),mk(CK),Line2D([],[],color="0.3",ls="--",lw=0.6)],["Independent of the rule","50% rule","Tuned k","Climatology"])
+	ln=lambda c:Line2D([],[],color=c,lw=1.1)
+	pt=lambda **k:Line2D([],[],color="0.3",lw=0,ms=3.2,**k)
+	h,l=legend or ([ln(CF),ln(C50),ln(CK),Line2D([],[],color="0.3",ls="--",lw=0.6)],["Independent of the rule","50% rule","Tuned k","Climatology (same rule)"])
+	h,l=h+[pt(marker="o"),pt(marker="o",mfc="white")],l+["p < 0.05","Not significant"]
+	if not series and any(("clim_never" in T) and (T.clim_never.astype(str)=="True").any() for _,T in rows):
+		h,l=h+[pt(marker="D",ms=3)],l+["Climatology never predicts events"]
 	top=1-0.3/fig.get_figheight()
 	fig.supxlabel(xlab,fontsize=6.5,y=0.06/fig.get_figheight())
-	fig.legend(h,l,loc="upper center",ncol=len(h),frameon=False,fontsize=6.5)
+	fig.legend(h,l,loc="upper center",ncol=len(h),frameon=False,fontsize=6,handlelength=1.5,columnspacing=1.1,handletextpad=0.5)
 	fig.tight_layout(rect=(0,0,1,top),h_pad=0.6,w_pad=0.25)
 	fig.savefig(FIG + "skill_scores_" + name + ".png",dpi=300)
 	plt.close(fig)
@@ -130,7 +136,7 @@ def table(name,rows,xs,xn,caption,series=None):
 	for ext in ["aux","log"]:
 		os.remove(fn + "." + ext)
 
-REF=(" Values (climatology with its own tuned k); $^*$ significant at the one-sided 5\\% level (anomaly correlation: forecasts shuffled in time; ROC area and SEDI: better than the "
+REF=(" Values (climatology with the same rule; blank: never predicts an event, then tested against no skill); $^*$ significant at the one-sided 5\\% level (anomaly correlation: forecasts shuffled in time; ROC area and SEDI: better than the "
 	"climatology, paired permutation swapping whole years).")
 TEST={"pastonly":"past-only test (2016--2024; bias adjustment, %stuned k and climatology from earlier years only)","leaveout":"leave-out test (leave-5-years-out bias adjustment, leave-one-year-out %stuned k and climatology)"}
 def load(var,design):
@@ -183,7 +189,7 @@ if want("bleaching30_comparison_2016-2024"):
 	T=pd.read_csv(PO + "t30/skill_vs_clim.csv").assign(x=lambda d:d.lead)
 	SER=[("#d62828","pastonly","past-only"),("k","leaveout_2016-2024","leave-out")]
 	rows=[(counts(T[T.design=="pastonly"],s,"bleaching30",l),T[T.stratum==s]) for s,l in STRATA]
-	mk=lambda c:Line2D([],[],color=c,marker="o",ms=3,lw=0.9)
+	mk=lambda c:Line2D([],[],color=c,lw=1.1)
 	figure("bleaching30_comparison_2016-2024",rows,range(8),"Forecast lead month",["Obs."]+[str(x) for x in range(1,8)],series=[s[:2] for s in SER],
 		legend=([mk("#d62828"),mk("k"),Line2D([],[],color="0.3",ls="--",lw=0.6)],["Past-only, tuned k","Leave-out, tuned k","Climatology of each test"]))
 	table("bleaching30_comparison_2016-2024",rows,[0,1,4,7],["Observed DHW","Lead 1","Lead 4","Lead 7"],"Hindcast skill for heat-driven bleaching $\\geq$ 30\\% (tuned k, without the NW Pacific) of the past-only and the "

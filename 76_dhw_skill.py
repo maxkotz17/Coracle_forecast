@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 from coracle_utils import *
-from skilltests import swaps,pvalue,score_rows,test_roc_hist,sedi,ALPHA
+from skilltests import swaps,pvalue,score_rows,test_roc_hist,sedi,ALPHA,MIN_YEARS
 
 #Hindcast skill for DHW >= 4 of the two independent tests (user 2026-12-06: one script and one scoring for both; replaces 76_dhw_vs_climatology, 104_dhw_past_only,
 #59_anomcorr_shuffle and 23 / 24, now in legacy/). Cells: forecast locations with Coral/Algae (coracle_utils.forecast_cells), each cell-month counted equally.
@@ -13,7 +13,7 @@ from skilltests import swaps,pvalue,score_rows,test_roc_hist,sedi,ALPHA
 # pastonly  every test year Y of 2016-2024 from the bias adjustment fit_2002-(Y-1) (57 fit=<Y-1>); k tuned on that fit's reforecasts of target months before
 #           Y, climatology from the years before Y
 # leaveout_2016-2024  the leaveout forecasts scored on the test years of pastonly
-#Climatology = frequency of observed DHW >= 4 per cell and calendar month (other / earlier years), with its own k tuned the same way; k per coral reef province
+#Climatology = frequency of observed DHW >= 4 per cell and calendar month (other / earlier years), with the 50% rule and with its own k tuned the same way (reference of the respective forecast rule); k per coral reef province
 #and lead to frequency bias 1. Scores and year-swap tests: skilltests.py (ROC, SEDI, H, F, FAR, bias of the 50% rule P1 and the tuned k P2).
 #Anomaly correlation: % of forecast cells with DHW >= 4 (ensemble mean of the members' % = mean probability over the cells) vs observed, every target month and
 #lead, each minus its own calendar-month mean over the evaluated years; null = target years of the forecast shuffled (5000), reference zero. Column clim 0.
@@ -88,7 +88,7 @@ def calls(h,b):
 #### Per lead, year and month: calls of the two rules and the tuned climatology, histograms, % of cells ####
 EY=list(range(Ny)) if DESIGN=="leaveout" else [y-years[0] for y in TEST_YEARS]
 B50=np.full(R_,500)
-K1,K2,KC,PN=[np.zeros((7,Ny,12,R_,2)) for _ in range(4)]
+K1,K2,KC1,KC,PN=[np.zeros((7,Ny,12,R_,2)) for _ in range(5)]
 HF,HC=[np.zeros((7,Ny,12,NB,2),np.int32) for _ in range(2)]
 EXT={k:np.full((7,Ny,12),np.nan) for k in ["fc","ob","fc_area","ob_area"]}
 krows=[]
@@ -100,7 +100,7 @@ def extent(l,yi,c,valid):
 			EXT["fc"][l,yi,m],EXT["ob"][l,yi,m]=100*p.mean(),100*o.mean()
 			EXT["fc_area"][l,yi,m],EXT["ob_area"][l,yi,m]=100*np.average(p,weights=area[v]),100*np.average(o,weights=area[v])
 def store(l,yi,hf,hc,bf,bc,c,valid):
-	K1[l,yi],K2[l,yi],KC[l,yi]=calls(hf,B50),calls(hf,bf),calls(hc,bc)
+	K1[l,yi],K2[l,yi],KC1[l,yi],KC[l,yi]=calls(hf,B50),calls(hf,bf),calls(hc,B50),calls(hc,bc)
 	PN[l,yi]=hf.sum(2)[...,::-1]
 	HF[l,yi],HC[l,yi]=hf.sum(1),hc.sum(1)
 	extent(l,yi,c,valid)
@@ -163,10 +163,10 @@ def evaluate(name,ys,strata):
 			pn=pn[use]
 			base=dict(design=name,stratum=st,lead=l+1,n=int(pn.sum()),n_events=int(pn[:,0].sum()),n_years=int(use.sum()),
 				eff_years=pn[:,0].sum()**2/(pn[:,0]**2).sum())
-			rows+=score_rows(base,S(K1),S(K2),S(KC),pn,test_roc_hist(Hh(HF),Hh(HC),flips,exact),flips,exact)
+			rows+=score_rows(base,{"P1":S(K1),"P2":S(K2)},{"P1":S(KC1),"P2":S(KC)},pn,test_roc_hist(Hh(HF),Hh(HC),flips,exact),flips,exact)
 			v=corr(AF,AO,M)
 			p=pvalue(np.array([corr(AF[q],AO,M) for q in perms]),v,False)
-			rows.append(dict(base,metric="anom_corr",value=v,clim=0.0,p_value=p,significant=bool(p<ALPHA),value_area=corr(WF,WO,M)))
+			rows.append(dict(base,metric="anom_corr",value=v,clim=0.0,p_value=p,significant=bool(p<ALPHA) if use.sum()>=MIN_YEARS else np.nan,value_area=corr(WF,WO,M)))
 	return rows
 strata={"All":np.ones((Ny,12),bool),"El Nino":eln,"non-El Nino":~eln}
 if DESIGN=="leaveout":

@@ -57,6 +57,7 @@ yes={T:{l:np.zeros(n,bool) for l in L} for T in THRS}
 s={l:np.full(n,np.nan) for l in L}
 s_clim=np.full(n,np.nan)
 yes_clim={T:np.zeros(n,bool) for T in THRS}
+yes50_clim={T:np.zeros(n,bool) for T in THRS}
 forms=[]
 for Y0 in TEST:
 	te=yr==Y0
@@ -88,6 +89,7 @@ for Y0 in TEST:
 	s_clim[te]=(tot/cnt)[te[m]]
 	for T in THRS:
 		q=exc[T]/cnt
+		yes50_clim[T][te]=(q>=0.5)[te[m]]
 		yes_clim[T][te]=(q>=k_tuned(q,obs_adj[m]>=T,reg[m],split))[te[m]]
 	print(Y0,int(te.sum()),"surveys; events",{T:int((obs_adj[te]>=T).sum()) for T in THRS},flush=True)
 os.makedirs(OUT,exist_ok=True)
@@ -101,7 +103,7 @@ for T in THRS:
 	m=np.isin(yr,TEST)&np.isin(reg,provinces_for("Bleaching",T))
 	y=obs_adj>=T
 	strata=lambda a:{"All":np.ones(a.sum(),bool),"El Nino":el[a],"non-El Nino":~el[a]}
-	rows=survey_scores(y[m],yr[m],strata(m),{l:(s[l][m],p[T][l][m]>=0.5,yes[T][l][m]) for l in L},(s_clim[m],yes_clim[T][m]),design="pastonly")
+	rows=survey_scores(y[m],yr[m],strata(m),{l:(s[l][m],p[T][l][m]>=0.5,yes[T][l][m]) for l in L},(s_clim[m],yes50_clim[T][m],yes_clim[T][m]),design="pastonly")
 	rows+=timing_rows(reg[m],season[m],site[m],el[m],obs_adj[m],{l:s[l][m] for l in L},design="pastonly")[0]
 	#Leave-out test on the same years (surveys with leave-5-years-out forecasts at every lead)
 	LO="model_outputs/v2_mixed/l5yo/" + ("" if T==10 else "t" + str(T) + "/")
@@ -111,11 +113,11 @@ for T in THRS:
 	a=m&np.isfinite(Q[["p_" + str(l) for l in L]].values).all(1)
 	ql={l:Q["p_" + str(l)].values[a] for l in L}
 	rows+=survey_scores(y[a],yr[a],strata(a),{l:(Q["s_" + str(l)].values[a],ql[l]>=0.5,ql[l]>=K.reindex(list(zip(reg[a],np.full(a.sum(),l),yr[a]))).values) for l in L},
-		(C.s_clim.values[a],C.yes_clim.values[a].astype(bool)),design="leaveout_2016-2024")
+		(C.s_clim.values[a],C.yes50_clim.values[a].astype(bool),C.yes_clim.values[a].astype(bool)),design="leaveout_2016-2024")
 	rows+=timing_rows(reg[a],season[a],site[a],el[a],obs_adj[a],{l:Q["s_" + str(l)].values[a] for l in L},design="leaveout_2016-2024")[0]
 	R=pd.DataFrame(rows)
 	R.to_csv(od + "skill_vs_clim.csv",index=False)
-	pd.DataFrame(dict(survey=S.survey.values[m],year=yr[m],region=reg[m],elnino=el[m],obs_heat_driven=obs_adj[m],s_clim=s_clim[m],yes_clim=yes_clim[T][m],
+	pd.DataFrame(dict(survey=S.survey.values[m],year=yr[m],region=reg[m],elnino=el[m],obs_heat_driven=obs_adj[m],s_clim=s_clim[m],yes_clim=yes_clim[T][m],yes50_clim=yes50_clim[T][m],
 		**{"yes_" + str(l):yes[T][l][m] for l in L},**{"p_" + str(l):p[T][l][m] for l in L},**{"s_" + str(l):s[l][m] for l in L})).to_parquet(od + "surveys.parquet",index=False)
 	print(">=",T,"%:",int(m.sum()),"surveys past-only,",int(a.sum()),"leave-out")
 	x=R[(R.stratum=="All")&R.metric.isin(["anom_corr","roc","sedi_P1","sedi_P2","freq_bias_P2"])]

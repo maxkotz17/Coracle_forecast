@@ -102,7 +102,7 @@ rows=[]
 for v in "abc":
 	yy=Y[v]
 	F_={l:(sF[v][l],pF[v][l]>=0.5,pF[v][l]>=k_tuned(pF[v][l],yy,reg,LM)) for l in L}
-	rows+=survey_scores(yy,yr,{"All":np.ones(n,bool)},F_,(sC[v],pC[v]>=k_tuned(pC[v],yy,reg,LM)),design="leaveout",variant=v)
+	rows+=survey_scores(yy,yr,{"All":np.ones(n,bool)},F_,(sC[v],pC[v]>=0.5,pC[v]>=k_tuned(pC[v],yy,reg,LM)),design="leaveout",variant=v)
 	tr,_=timing_rows(reg,season,site,el,P.obs_adj.values if v=="b" else obs,{l:sF[v][l] for l in L},design="leaveout",variant=v)
 	rows+=[r for r in tr if r["stratum"]=="All"]
 	print("variant",v,"done",flush=True)

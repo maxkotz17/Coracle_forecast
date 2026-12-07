@@ -14,8 +14,9 @@ apply_figstyle()
 
 #Figure 1 (user 2026-12-06), two versions to choose from with the co-authors: skill_overview_pastonly.png and skill_overview_leaveout.png.
 # a      % of coral reef area (Coral/Algae) with DHW >= 4, observed and in every initialisation (98; static bias adjustment of the forecasts, 50% of 25 members)
-# b-d    SEDI for DHW >= 4, bleaching >= 10% (five provinces) and bleaching >= 30% (without the NW Pacific) by lead month: 50% rule and tuned k, climatology (own tuned k)
-#        dashed, filled = significantly better than the climatology (paired permutation swapping whole years, one-sided 5%). "Obs." = observed DHW through the impact models.
+# b-d    SEDI for DHW >= 4, bleaching >= 10% (five provinces) and bleaching >= 30% (without the NW Pacific) by lead month: 50% rule and tuned k, climatology with the
+#        same rule dashed, filled = significantly better than it (paired permutation swapping whole years, one-sided 5%); diamonds = that climatology never predicts an event (SEDI
+#        undefined), tested against no skill. "Obs." = observed DHW through the impact models.
 #Past-only: test years 2016-2024; leave-out: all hindcast years (DHW 1985 - April 2026, bleaching surveys 1987-2024). Full scores: 78.
 #Usage: python 108_plot_skill_overview.py -> figs/hindcast_validation/v2_mixed/skill/
 
@@ -62,8 +63,12 @@ for design,files in SRC.items():
 			d=T[T.metric==m].sort_values("lead")
 			x=np.where(d.lead==0,XO,d.lead)
 			ax.plot(x,d.value,color=c,lw=lw,zorder=3 if m=="sedi_P2" else 2)
-			ax.scatter(x,d.value,s=11,color=c,facecolors=np.where(d.significant.astype(str)=="True",c,"white"),linewidths=0.8,zorder=4)
-		ax.axhline(d.clim.iloc[0],color="k",ls="--",lw=0.8,zorder=1)
+			nv=(d.clim_never.astype(str)=="True").values
+			f=(d.significant.astype(str)=="True").values
+			for mk,q in (("o",~nv),("D",nv)):
+				ax.scatter(x[q],d.value.values[q],s=11,marker=mk,color=c,facecolors=np.where(f[q],c,"white"),linewidths=0.8,zorder=4)
+			if d.clim.notna().any():
+				ax.axhline(d.clim.dropna().iloc[0],color=c,ls="--",lw=0.8,zorder=1)
 		ax.set_xticks(x)
 		ax.set_xticklabels(["Obs." if l==0 else str(l) for l in d.lead])
 		ax.set_xlabel("Forecast lead month")
@@ -79,9 +84,9 @@ for design,files in SRC.items():
 		a.spines[["top","right"]].set_visible(False)
 		a.grid(axis="y",color="0.92",lw=0.5)
 		a.text(-0.01,1.05,l,transform=a.transAxes,fontweight="bold",fontsize=LETTER,ha="right")
-	mk=lambda **k:Line2D([],[],marker="o",ms=3.3,**k)
-	fig.legend([mk(color=CK,lw=1.6),mk(color=C50,lw=1.2),Line2D([],[],color="k",ls="--",lw=0.8),mk(color="0.3",lw=0),mk(color="0.3",lw=0,mfc="white")],
-		["Tuned k","50% rule","Climatology","Better than climatology (p < 0.05)","Not significant"],frameon=False,loc="lower center",ncol=5,fontsize=6.5,handlelength=1.8,columnspacing=1.6)
+	pt=lambda **k:Line2D([],[],color="0.3",lw=0,ms=3.5,**k)
+	fig.legend([Line2D([],[],color=CK,lw=1.6),Line2D([],[],color=C50,lw=1.2),Line2D([],[],color="0.3",ls="--",lw=0.8),pt(marker="o"),pt(marker="o",mfc="white"),pt(marker="D",ms=3.2)],
+		["Tuned k","50% rule","Climatology (same rule)","p < 0.05","Not significant","Climatology never predicts events"],frameon=False,loc="lower center",ncol=6,fontsize=6.2,handlelength=1.8,columnspacing=1.4)
 	fig.savefig(FIG + "skill_overview_" + design + ".png",dpi=300)
 	plt.close(fig)
 	print("Saved",FIG + "skill_overview_" + design + ".png")

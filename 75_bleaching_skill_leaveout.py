@@ -61,14 +61,14 @@ for j,Y in enumerate(Z["years"]):
 p_clim,s_clim=exc/nyr,tot/nyr
 s_clim_all=(tot+tot_own)/(nyr+n_own)     #all years incl. the survey's own: the same value in every year of a site (reference of test 2)
 k_clim=k_tuned(p_clim,y,reg,loyo_masks(yr))
-pd.DataFrame(dict(survey=P.survey.values,p_clim=p_clim,s_clim=s_clim,n_years=nyr,yes_clim=p_clim>=k_clim)).to_parquet(OUT + "clim_loyo_survey.parquet",index=False)
+pd.DataFrame(dict(survey=P.survey.values,p_clim=p_clim,s_clim=s_clim,n_years=nyr,yes_clim=p_clim>=k_clim,yes50_clim=p_clim>=0.5)).to_parquet(OUT + "clim_loyo_survey.parquet",index=False)
 print("LOYO climatology: years per survey",int(nyr.min()),"-",int(nyr.max()),"; mean p_clim",round(float(p_clim.mean()),3),flush=True)
 
 #### 1 Pooled scores and anomaly correlation ####
 K=pd.read_csv(OUT + "bleaching_agreement_k_regional.csv").set_index(["group","lead","held_out_year"]).k
 F={l:(P["s_" + str(l)].values,P["p_" + str(l)].values>=0.5,P["p_" + str(l)].values>=K.reindex(list(zip(reg,np.full(n,l),yr))).values) for l in L}
 strata={"All":np.ones(n,bool),"El Nino":el,"non-El Nino":~el,**{r:reg==r for r in PROV}}
-rows=survey_scores(y,yr,strata,F,(s_clim,p_clim>=k_clim),design="leaveout")
+rows=survey_scores(y,yr,strata,F,(s_clim,p_clim>=0.5,p_clim>=k_clim),design="leaveout")
 season=yr+((S.Latitude_Degrees.values<0)&(P.Date_Month.values>=7))
 site=(S.dataset.fillna("coracle").astype(str)+"_"+S.Site_ID.astype(str)).values
 tr,RS=timing_rows(reg,season,site,el,P.obs_adj.values,{l:P["s_" + str(l)].values for l in L},design="leaveout")
