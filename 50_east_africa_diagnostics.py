@@ -51,7 +51,7 @@ shift=np.stack([S.values[doy_month==m].mean(0) for m in range(1,13)])*dgmt
 
 #Forecast monthly-mean hotspot per location, member and lead month
 mmm=P.MMM.values
-lookup=np.full(P.coord_id.max()+1,-1)
+lookup=np.full(pd.read_csv("data/pixel_map.csv",usecols=["coord_id"]).coord_id.max()+1,-1)     #every location of the forecast files, not only the cells used
 lookup[cid]=np.arange(len(cid))
 NMEM=51
 fc=np.full((NLEAD,len(cid),NMEM),np.nan)
