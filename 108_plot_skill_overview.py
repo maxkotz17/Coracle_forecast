@@ -70,7 +70,7 @@ for design,files in SRC.items():
 		ax.set_xticklabels(["Obs." if l==0 else str(l) for l in d.lead])
 		ax.set_xlabel("Forecast lead month")
 		ax.set_title(t + "\n" + PERIOD[design][i],fontsize=7,pad=4,linespacing=1.3)
-		ax.set_ylim(0,1.02)
+		ax.set_ylim(-0.06,1.02)
 		ax.set_yticks(np.arange(0,1.01,0.2))
 		if i:
 			ax.set_yticklabels([])

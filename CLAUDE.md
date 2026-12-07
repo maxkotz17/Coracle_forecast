@@ -70,10 +70,11 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
 - **Percentages quoted** = % of the reef area of ALL FIVE forecast provinces, at every threshold ("Global"; NW Pacific counted as not severely bleached, 4.7% of the area).
 - **One tuned rule `k`** per threshold (10%: 41, 30%: 41 t30, DHW: 79); the "10% k for every threshold" and the nested `kn` are gone. Checked: with separate k no forecast area is called at 30% but
   not at 10% (all 2026 inits and leads, fact and cf; only the observed-without-warming series of the Caribbean has a small inversion, <= 2% of area); hindcast surveys <= 1% outside the NW Pacific (there up to 23%). Press files keep the suffix `kn` for this rule.
-- **Two hindcast tests scored identically** (`skilltests.py`): past-only (2016-2024) and leave-out (all years); DHW 76_dhw_skill, bleaching 106 / 75. One climatology (own tuned k) is the reference of both
-  rules. Tests keep whole years / seasons together over all provinces: ROC and SEDI = year swaps (20,000, or all 512 for the 9 past-only years), anomaly correlation and temporal skill = seasons / years
-  permuted jointly. Province-year swaps rejected (user 2026-12-06): no more power (effective event years 4.0 -> 5.2 at 30%), gains not independent within years. Strata whose test cannot reach 5%
-  (past-only El Nino, < 5 years) get no markers.
+- **Two hindcast tests scored identically** (`skilltests.py`): past-only (2016-2024) and leave-out (all years); DHW 76_dhw_skill, bleaching 106 / 75. References like for like (user 2026-12-07): 50% rule vs climatology with the 50% rule, tuned k vs
+  climatology with its own tuned k; SEDI of a climatology / forecast that never predicts an event is undefined and set to 0 (no skill; the 50% climatology of bleaching >= 30% and of every past-only bleaching case), then
+  tested like all others. Tested: anomaly correlation, ROC, SEDI (markers); hit rate, false alarms and bias are not tested (lines only). Tests keep whole years / seasons together over all provinces: ROC and SEDI = year swaps (20,000, or all 512 for the 9 past-only years), anomaly correlation and temporal skill = seasons / years
+  permuted jointly. Province-year swaps rejected (user 2026-12-06): no more power (effective event years 4.0 -> 5.2 at 30%), gains not independent within years. One testability rule for every score: strata with < 5
+  years / seasons (past-only El Nino: 3 for bleaching, 4 for DHW; at most 2^n swaps, so p >= 0.06) get no markers.
 - Results, tuned-k SEDI leads 1-7 (* p < 0.05): DHW >= 4 past-only 0.97-0.77, leave-out 0.97-0.72 (all *). Bleaching >= 10%: past-only 0.67* 0.58* 0.45 0.52 0.47 0.52 0.49 (climatology 0.38), leave-out 0.68* 0.62* 0.51
   0.48 0.51* 0.50* 0.50* (0.34). Bleaching >= 30%: past-only 0.80* 0.52 0.42 0.51 0.42 0.48 0.52 (0.21; ~4 effective years), leave-out 0.70* 0.57* 0.53* 0.60 (p 0.052) 0.53* 0.49* 0.53* (0.19). Anomaly correlation of bleaching:
   leave-out significant at every lead, past-only to lead 4.
