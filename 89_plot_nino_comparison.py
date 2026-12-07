@@ -72,7 +72,7 @@ O=pd.DataFrame(rows)
 O["start"]=O.month.dt.year-(O.month.dt.month<5)
 O.to_csv("data/obs_nino_region_timeseries_" + SPEC + "_" + RULE + ("_high" if HIGH else "") + ".csv",index=False)
 #Denominators as in 19
-chk=T[(T.lead_month==1)].groupby(["region","variable"]).nlocations.first()
+chk=T[(T.lead_month==1)&(((T.variable=="DHW")&(T.threshold==TD))|((T.variable=="Bleaching")&(T.threshold==TB)))].groupby(["region","variable"]).nlocations.first()
 for (r,v),n in chk.items():
 	no=O[(O.region==r)&(O.variable==v)].nlocations.iloc[0]
 	if no!=n:

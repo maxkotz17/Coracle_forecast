@@ -59,26 +59,6 @@ GBR,Great Barrier Reef,2026-10-01,observed,0.0
 GBR,Great Barrier Reef,2026-08-01,observed_without_warming,0.0
 GBR,Great Barrier Reef,2026-09-01,observed_without_warming,0.0
 GBR,Great Barrier Reef,2026-10-01,observed_without_warming,0.0
-NW_Pacific,NW Pacific,2026-11-01,forecast,0.0
-NW_Pacific,NW Pacific,2026-12-01,forecast,0.0
-NW_Pacific,NW Pacific,2027-01-01,forecast,0.0
-NW_Pacific,NW Pacific,2027-02-01,forecast,0.0
-NW_Pacific,NW Pacific,2027-03-01,forecast,0.0
-NW_Pacific,NW Pacific,2027-04-01,forecast,0.0
-NW_Pacific,NW Pacific,2027-05-01,forecast,0.0
-NW_Pacific,NW Pacific,2026-11-01,forecast_without_warming,0.0
-NW_Pacific,NW Pacific,2026-12-01,forecast_without_warming,0.0
-NW_Pacific,NW Pacific,2027-01-01,forecast_without_warming,0.0
-NW_Pacific,NW Pacific,2027-02-01,forecast_without_warming,0.0
-NW_Pacific,NW Pacific,2027-03-01,forecast_without_warming,0.0
-NW_Pacific,NW Pacific,2027-04-01,forecast_without_warming,0.0
-NW_Pacific,NW Pacific,2027-05-01,forecast_without_warming,0.0
-NW_Pacific,NW Pacific,2026-08-01,observed,0.0
-NW_Pacific,NW Pacific,2026-09-01,observed,0.0
-NW_Pacific,NW Pacific,2026-10-01,observed,0.0
-NW_Pacific,NW Pacific,2026-08-01,observed_without_warming,0.0
-NW_Pacific,NW Pacific,2026-09-01,observed_without_warming,0.0
-NW_Pacific,NW Pacific,2026-10-01,observed_without_warming,0.0
 Western_Indian_Ocean,Western Indian Ocean,2026-11-01,forecast,12.07
 Western_Indian_Ocean,Western Indian Ocean,2026-12-01,forecast,12.65
 Western_Indian_Ocean,Western Indian Ocean,2027-01-01,forecast,24.27

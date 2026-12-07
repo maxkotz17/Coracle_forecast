@@ -69,7 +69,7 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
   model, not of the region. Bleaching >= 10% and DHW keep all five provinces.
 - **Percentages quoted** = % of the reef area of ALL FIVE forecast provinces, at every threshold ("Global"; NW Pacific counted as not severely bleached, 4.7% of the area).
 - **One tuned rule `k`** per threshold (10%: 41, 30%: 41 t30, DHW: 79); the "10% k for every threshold" and the nested `kn` are gone. Checked: with separate k no forecast area is called at 30% but
-  not at 10% (inits Aug / Oct / Nov 2026, all leads, fact and cf); hindcast surveys <= 1% outside the NW Pacific (there up to 23%). Press files keep the suffix `kn` for this rule.
+  not at 10% (all 2026 inits and leads, fact and cf; only the observed-without-warming series of the Caribbean has a small inversion, <= 2% of area); hindcast surveys <= 1% outside the NW Pacific (there up to 23%). Press files keep the suffix `kn` for this rule.
 - **Two hindcast tests scored identically** (`skilltests.py`): past-only (2016-2024) and leave-out (all years); DHW 76_dhw_skill, bleaching 106 / 75. One climatology (own tuned k) is the reference of both
   rules. Tests keep whole years / seasons together over all provinces: ROC and SEDI = year swaps (20,000, or all 512 for the 9 past-only years), anomaly correlation and temporal skill = seasons / years
   permuted jointly. Province-year swaps rejected (user 2026-12-06): no more power (effective event years 4.0 -> 5.2 at 30%), gains not independent within years. Strata whose test cannot reach 5%

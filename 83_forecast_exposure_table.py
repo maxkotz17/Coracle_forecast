@@ -76,7 +76,7 @@ caption=("Forecast and counterfactual exposure of coral reef locations to heat s
 	" (forecast initialised " + pd.Period(INIT,"M").strftime("%B %Y") + "): percentage of the coral reef area (Allen Coral Atlas Coral/Algae habitat) of the forecast locations (number of locations in brackets) where the "
 	"threshold is reached at any time in this period, in the forecast (F) and in the counterfactual forecast without current "
 	"warming (CF). Bleaching is the modelled heat-driven bleaching (zero-DHW baseline) of the coral reef province's impact model; "
-	"no severe bleaching ($\\geq$ 30\\%) is forecast in the NW Pacific, whose impact model levels off below this level (--). Exposure: the fraction of the 1000 realisations (forecast "
+	"severe bleaching ($\\geq$ 30\\%) is not evaluated in the NW Pacific (--), whose impact model levels off below this level; its reef area counts as not severely bleached in the global values. Exposure: the fraction of the 1000 realisations (forecast "
 	"member $\\times$ warming-slope sample $\\times$ impact-parameter draw; for DHW the forecast members) reaching the threshold "
 	"is at least k, tuned per threshold, coral reef province and lead month to an unbiased frequency over the hindcasts (upper block), or at least 50\\% (lower block). "
 	"Global: percentage of the reef area of all five forecast coral reef provinces, for every threshold; All reef locations: the same exposed area as a percentage of the reef area of all " + format(NALL,",") + " reef "

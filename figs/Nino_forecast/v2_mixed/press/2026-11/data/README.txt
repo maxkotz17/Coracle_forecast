@@ -20,5 +20,7 @@ written once per initialisation to figs/Nino_forecast/<spec>/press/<init>/data/ 
  README.txt               this description
 Rules (user 2026-12-02: both versions stored and plotted the same way): p50 = a reef location counts as severely bleached when >= 50%
 of the realisations reach 30% (conservative lower bound); kn = when the fraction reaches the k tuned per province and lead month to a
-frequency bias of 1 in the hindcasts (k tuned at 30%, nested in the 10% call; the main product of the paper, Figure 2). Observed series use
+frequency bias of 1 in the hindcasts (the main product of the paper, Figure 2). Observed series use
 the same rule on observed DHW (lead-0 k for kn).
+Update 2026-12-06 (user): only reef cells with Coral/Algae habitat (Allen Coral Atlas) are shown; no NW Pacific (its bleaching model does not reach 30%, so there is no
+severe-bleaching forecast there). File names unchanged: suffix kn = the tuned k (now simply the k tuned at 30%, rule "k" of 19 / 99).
