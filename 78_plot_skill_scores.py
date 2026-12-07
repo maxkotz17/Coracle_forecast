@@ -13,7 +13,7 @@ apply_figstyle()
 #SI skill-score figures and tables (user 2026-12-06), one layout for all: columns anomaly correlation | ROC area | SEDI | hit rate | false alarm rate | false alarm ratio |
 #frequency bias; 50% rule (blue) and tuned k (orange); anomaly correlation and ROC area do not depend on the rule (grey). Dashed: climatology with the same rule (none for the
 #anomaly correlation, reference zero). Markers only where a test exists (anomaly correlation, ROC area, SEDI; strata with >= 5 years / seasons): filled = significant at the one-sided 5%
-#level (skilltests.py); diamonds = the climatology never predicts an event (SEDI undefined), tested against no skill. Lead "Obs." = observed DHW through the impact models.
+#level (skilltests.py). SEDI of a climatology or forecast that never predicts an event = 0 (no skill). Lead "Obs." = observed DHW through the impact models.
 #  dhw4_pastonly, dhw4_leaveout, bleaching10_pastonly, bleaching10_leaveout, bleaching30_pastonly, bleaching30_leaveout: rows all / El Nino / non-El Nino
 #  dhw4_leaveout_initmonth: rows lead months 1, 4, 7, x = initialisation month
 #  bleaching30_leaveout_fe_variants: rows = treatments of the impact models' fixed effects (87)
@@ -40,9 +40,7 @@ def draw(ax,T,metric,X,P,c,dx):
 	if metric.split("_P")[0] in TESTED:
 		ok=(d.significant.notna()&d.value.notna()).values
 		f=d.significant.where(d.significant.notna(),False).astype(bool).values
-		nv=(d.clim_never.astype(str)=="True").values if "clim_never" in d else np.zeros(len(d),bool)
-		for mk,q in (("o",ok&~nv),("D",ok&nv)):
-			ax.scatter((P+dx)[q],d.value.values[q],s=6 if mk=="o" else 7,marker=mk,color=c,facecolors=np.where(f[q],c,"white"),linewidths=0.7,zorder=3)
+		ax.scatter((P+dx)[ok],d.value.values[ok],s=6,color=c,facecolors=np.where(f[ok],c,"white"),linewidths=0.7,zorder=3)
 	return d.clim
 def figure(name,rows,X,xlab,xtick,series=None,legend=None):
 	"""rows: [(row label, frame with x, metric, value, clim, significant)]; series: [(colour, design)] for the comparison of two tests (tuned k only)."""
@@ -85,8 +83,6 @@ def figure(name,rows,X,xlab,xtick,series=None,legend=None):
 	pt=lambda **k:Line2D([],[],color="0.3",lw=0,ms=3.2,**k)
 	h,l=legend or ([ln(CF),ln(C50),ln(CK),Line2D([],[],color="0.3",ls="--",lw=0.6)],["Independent of the rule","50% rule","Tuned k","Climatology (same rule)"])
 	h,l=h+[pt(marker="o"),pt(marker="o",mfc="white")],l+["p < 0.05","Not significant"]
-	if not series and any(("clim_never" in T) and (T.clim_never.astype(str)=="True").any() for _,T in rows):
-		h,l=h+[pt(marker="D",ms=3)],l+["Climatology never predicts events"]
 	top=1-0.3/fig.get_figheight()
 	fig.supxlabel(xlab,fontsize=6.5,y=0.06/fig.get_figheight())
 	fig.legend(h,l,loc="upper center",ncol=len(h),frameon=False,fontsize=6,handlelength=1.5,columnspacing=1.1,handletextpad=0.5)
@@ -136,7 +132,7 @@ def table(name,rows,xs,xn,caption,series=None):
 	for ext in ["aux","log"]:
 		os.remove(fn + "." + ext)
 
-REF=(" Values (climatology with the same rule; blank: never predicts an event, then tested against no skill); $^*$ significant at the one-sided 5\\% level (anomaly correlation: forecasts shuffled in time; ROC area and SEDI: better than the "
+REF=(" Values (climatology with the same rule; SEDI 0 where it never predicts an event); $^*$ significant at the one-sided 5\\% level (anomaly correlation: forecasts shuffled in time; ROC area and SEDI: better than the "
 	"climatology, paired permutation swapping whole years).")
 TEST={"pastonly":"past-only test (2016--2024; bias adjustment, %stuned k and climatology from earlier years only)","leaveout":"leave-out test (leave-5-years-out bias adjustment, leave-one-year-out %stuned k and climatology)"}
 def load(var,design):

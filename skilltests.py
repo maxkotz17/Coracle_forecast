@@ -7,8 +7,8 @@ from skillplots import yesno_metrics
 #Scores of one stratum and lead: ROC area (continuous score), SEDI and hit rate / false alarm rate / false alarm ratio / frequency bias of two yes/no
 #rules (P1 = 50% rule, P2 = k tuned to frequency bias 1), and the anomaly correlation (below). Every cell / survey counts equally.
 #Climatological reference, like for like (user 2026-12-07): the 50% rule against the climatological probability with the 50% rule, the tuned k against the climatology with its own
-#tuned k. A climatology that never predicts an event (50% rule: every bleaching >= 30% case) has an undefined SEDI (column clim NaN, clim_never True); such a forecast cannot
-#discriminate, so it enters the test with SEDI 0 (no skill). The test is still needed: a small positive SEDI can arise by chance.
+#tuned k. A climatology (or forecast) that never predicts an event, e.g. the 50% climatology of bleaching >= 30%, has an undefined SEDI; it cannot discriminate, so its SEDI is
+#set to 0 = no skill (user 2026-12-07), and every case is then tested the same way.
 #Tested: anomaly correlation, ROC area, SEDI. Not tested: hit rate, false alarm rate / ratio, bias (each can be improved by simply calling more or fewer events).
 #Testable strata (one rule for every score): at least MIN_YEARS = 5 years / seasons; with fewer, not even the most extreme of the 2^n swaps reaches 5% (significant = NaN).
 #Significance of ROC and SEDI: paired year-swap permutation (DelSole & Tippett 2014): forecast and climatology exchanged in a random half of the years, whole
@@ -36,13 +36,13 @@ def pvalue(null,obs,exact):
 	c=(null[ok]>=obs-1e-12).sum()
 	return c/ok.sum() if exact else (c+1)/(ok.sum()+1)
 def test_sedi(yf,yc,pn,flips,exact):
-	"""yf, yc (year, [hits, false alarms]) of forecast and climatology, pn (year, [events, non-events]) -> SEDI, climatology SEDI (NaN if it never predicts an event), p."""
+	"""yf, yc (year, [hits, false alarms]) of forecast and climatology, pn (year, [events, non-events]) -> SEDI, climatology SEDI, p (0 where no event is ever predicted)."""
 	P,N=pn.sum(0)
 	tf,tc=yf.sum(0),yc.sum(0)
-	vf,vc=float(sedi(*tf,P,N)),float(sedi(*tc,P,N))
+	vf,vc=float(sedi0(*tf,P,N)),float(sedi0(*tc,P,N))
 	d=flips@(yc-yf)
 	null=sedi0(tf[0]+d[:,0],tf[1]+d[:,1],P,N)-sedi0(tc[0]-d[:,0],tc[1]-d[:,1],P,N)
-	return vf,vc,pvalue(null,vf-float(sedi0(*tc,P,N)),exact)
+	return vf,vc,pvalue(null,vf-vc,exact)
 def _roc_test(W,npairs,flips,exact):
 	"""W[a][b] (year of event, year of non-event): Mann-Whitney wins of events scored by source a over non-events scored by source b."""
 	S=[1-flips,flips]
@@ -71,14 +71,14 @@ def test_roc_hist(hf,hc,flips,exact):
 def contingency(yes,y,yi,ny):
 	return np.stack([np.bincount(yi[yes&y],minlength=ny),np.bincount(yi[yes&~y],minlength=ny)],1).astype(float)
 def score_rows(base,yf,yc,pn,roc,flips,exact):
-	"""Long-format rows (metric, value, clim, p_value, significant, clim_never) from the per-year counts {"P1": 50% rule, "P2": tuned k} of forecast and climatology;
+	"""Long-format rows (metric, value, clim, p_value, significant) from the per-year counts {"P1": 50% rule, "P2": tuned k} of forecast and climatology;
 	roc = (value, clim, p)."""
 	sig=lambda ok:bool(ok) if len(pn)>=MIN_YEARS else np.nan
 	rows=[dict(base,metric="roc",value=roc[0],clim=roc[1],p_value=roc[2],significant=sig(roc[2]<ALPHA))]
 	P,N=pn.sum(0)
 	for r in ("P1","P2"):
 		v,c,p=test_sedi(yf[r],yc[r],pn,flips,exact)
-		rows.append(dict(base,metric="sedi_" + r,value=v,clim=c,p_value=p,significant=sig(p<ALPHA and v>0),clim_never=bool(yc[r].sum()==0)))
+		rows.append(dict(base,metric="sedi_" + r,value=v,clim=c,p_value=p,significant=sig(p<ALPHA and v>0)))
 		ef,ec=[yesno_metrics(y[r][:,0].sum(),P-y[r][:,0].sum(),y[r][:,1].sum(),N-y[r][:,1].sum()) for y in (yf,yc)]
 		rows+=[dict(base,metric=k + "_" + r,value=float(ef[k]),clim=float(ec[k])) for k in EXTRA]
 	return rows
