@@ -7,7 +7,7 @@ from coracle_utils import FORECAST_PROVINCES,LATEST_INIT,reef_weights,provinces_
 from skillplots import rlab
 
 #Forecast risk table (user 2026-12-08), one table without caption for DHW >= 4, heat-driven bleaching >= 10% and >= 30%, cells "forecast (counterfactual)": % of the coral reef area of
-#each province at > 50% chance, > 30% chance (> 33% in the csv) and above the tuned k, in the forecast and in the counterfactual without current warming. Chance = fraction of members (DHW forecast) / of the 1000 realisations
+#each province at > 50% chance, > 33% chance (> 30% in the csv) and above the tuned k, in the forecast and in the counterfactual without current warming. Chance = fraction of members (DHW forecast) / of the 1000 realisations
 #reaching the threshold at any time in lead months 2-7 (19's P_*); tuned k = the fraction in any single lead month reaches k(province, lead) (19's exposed_*, as table 83).
 #Rows: the four provinces chosen by the user (TABLE_PROVINCES) and their combined reef area (user 2026-12-08); the csv also holds the Tropical Atlantic and Global (all five forecast provinces).
 #Second version _noNWP (user 2026-12-08): without the NW Pacific in any row or denominator (total = Three_provinces).
@@ -28,7 +28,7 @@ METRICS=[("DHW4","DHW",4,"DHW $\\geq$ 4",kd[kd.threshold==4]),
 	("Bleaching10","Bleaching",10,"Bleaching $\\geq$ 10\\%",pd.read_csv(KB + "bleaching_agreement_k_regional_allyears.csv")),
 	("Bleaching30","Bleaching",30,"Bleaching $\\geq$ 30\\%",pd.read_csv(KB + "t30/bleaching_agreement_k_regional_allyears.csv"))]
 LEVELS=["p50","p33","p30","k"]          #csv
-SHOWN={"p50":"$>$50\\%","p30":"$>$30\\%","k":"tuned-k\\%"}          #table columns
+SHOWN={"p50":"$>$50\\%","p33":"$>$33\\%","k":"tuned-k\\%"}          #table columns
 lab=lambda g:"All " + g.split("_")[0].lower() + " provinces" if g in VERSIONS else rlab[g].replace("&","\\&")
 f=lambda v:"--" if pd.isna(v) else "$<$1" if 0<v<0.5 else "$>$99" if 99.5<=v<100-1e-6 else format(v,".0f")
 rows=[]
