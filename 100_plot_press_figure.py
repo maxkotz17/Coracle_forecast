@@ -33,6 +33,7 @@ from skillplots import rlab
 #Map quantity: likelihood of bleaching >= 30% at any time in lead months 2-7 (0.25 deg cells; OrRd), colour bar "Likelihood of severe
 #bleaching (%)". Only reefs with a forecast are drawn (user 2026-11-30: no "other reefs"). _outlines: with the coral reef province outlines
 #(coral_region_outlines.geojson); the composite's leader lines point to the outline either way.
+#Tropical Atlantic time series (user 2026-12-08): observed from May 2026, header = % at risk at any time in May-October 2026 (observed).
 #Time series: % of reef area with severe bleaching under the rule, forecast (red) and forecast without current warming (blue) of the latest
 #initialisation; observed August-October 2026 (black) and observed without warming (blue); the segment from the last observed month to the
 #first forecast month is drawn in the observed colour (the forecast starts in the initialisation month). Header "Up to X% of reefs (Y%
@@ -71,7 +72,7 @@ T=pd.read_csv(DATA + "timeseries_" + RULE + ".csv",parse_dates=["month"])
 H=pd.read_csv(DATA + "headline_" + RULE + ".csv").set_index("region")
 ENV={f["properties"]["region"]:shapely.geometry.shape(f["geometry"]) for f in json.load(open(DATA + "coral_region_outlines.geojson"))["features"]}
 F=T[T.series.str.startswith("forecast")]
-X0=T[T.series=="observed"].month.min()
+X0=T[T.series=="observed"].groupby("region").month.min()      #August 2026, Tropical Atlantic May 2026
 W0,W1=F.month.min(),F.month.max()
 
 #### Map helpers ####
@@ -133,12 +134,18 @@ def ts_panel(ax,reg,ylabel=True):
 		ax.plot(pd.concat([o.month,x.month.iloc[:1]]),np.r_[o.pct_reef_area.values,x.pct_reef_area.values[:1]],color=ocol,lw=1.5,
 			solid_capstyle="round",zorder=5 if fs=="forecast" else 3.5)
 	f,c=H.loc[reg,"peak_forecast_pct"],H.loc[reg,"peak_forecast_without_warming_pct"]
-	ax.set_title(rlab[reg],loc="left",fontsize=8.5,fontweight="bold",pad=12)
-	ax.text(0,1.03,"Up to " + str(int(round(f))) + "% of reefs (" + str(int(round(c))) + "% without warming)",transform=ax.transAxes,fontsize=6.8,color="0.3")
-	ax.set_xlim(X0-pd.Timedelta(days=12),W1+pd.Timedelta(days=12))
-	mm=pd.date_range(X0,W1,freq="MS")
+	txt="Up to " + str(int(round(f))) + "% of reefs (" + str(int(round(c))) + "% without warming)"
+	season=np.isfinite(H.loc[reg,"observed_may_oct_2026_pct"])        #Tropical Atlantic: observed season, any time in May-October 2026 (user 2026-12-08)
+	if season:
+		f,c=H.loc[reg,"observed_may_oct_2026_pct"],H.loc[reg,"observed_may_oct_2026_without_warming_pct"]
+		txt=str(int(round(f))) + "% of reefs" + (" at risk" if RULE=="kn" else "") + " in May\u2013October 2026\n(" + str(int(round(c))) + "% without warming)"
+	ax.set_title(rlab[reg],loc="left",fontsize=8.5,fontweight="bold",pad=21 if season else 12)
+	ax.text(0,1.03,txt,transform=ax.transAxes,fontsize=6.8,color="0.3")
+	x0=X0[reg]
+	ax.set_xlim(x0-pd.Timedelta(days=12),W1+pd.Timedelta(days=12))
+	mm=pd.date_range(x0,W1,freq="MS")
 	ax.set_xticks(mm)
-	ax.set_xticklabels([(m.strftime("%b") + ("\n" + str(m.year) if m.month in (8,2) else "")) if m.month in (8,11,2,5) else "" for m in mm])
+	ax.set_xticklabels([(m.strftime("%b") + ("\n" + str(m.year) if m==x0 or m.month==2 else "")) if m.month in (8,11,2,5) else "" for m in mm])
 	ax.set_ylim(-2,104)
 	ax.set_yticks([0,25,50,75,100])
 	if ylabel:

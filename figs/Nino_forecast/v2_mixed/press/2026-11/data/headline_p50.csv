@@ -1,5 +1,5 @@
-region,province,peak_forecast_pct,peak_forecast_without_warming_pct
-Western_Indian_Ocean,Western Indian Ocean,94.6,9.6
-Coral_Triangle,Coral Triangle,33.3,0.0
-GBR,Great Barrier Reef,89.9,0.0
-Caribbean,Tropical Atlantic,52.4,3.5
+region,province,peak_forecast_pct,peak_forecast_without_warming_pct,observed_may_oct_2026_pct,observed_may_oct_2026_without_warming_pct
+Western_Indian_Ocean,Western Indian Ocean,94.6,9.6,,
+Coral_Triangle,Coral Triangle,33.3,0.0,,
+GBR,Great Barrier Reef,89.9,0.0,,
+Caribbean,Tropical Atlantic,52.4,3.5,65.8,0.0

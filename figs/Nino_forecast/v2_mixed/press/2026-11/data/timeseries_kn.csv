@@ -13,9 +13,15 @@ Caribbean,Tropical Atlantic,2027-02-01,forecast_without_warming,0.0
 Caribbean,Tropical Atlantic,2027-03-01,forecast_without_warming,0.62
 Caribbean,Tropical Atlantic,2027-04-01,forecast_without_warming,3.76
 Caribbean,Tropical Atlantic,2027-05-01,forecast_without_warming,4.88
+Caribbean,Tropical Atlantic,2026-05-01,observed,0.17
+Caribbean,Tropical Atlantic,2026-06-01,observed,0.31
+Caribbean,Tropical Atlantic,2026-07-01,observed,12.32
 Caribbean,Tropical Atlantic,2026-08-01,observed,39.88
 Caribbean,Tropical Atlantic,2026-09-01,observed,60.3
 Caribbean,Tropical Atlantic,2026-10-01,observed,76.35
+Caribbean,Tropical Atlantic,2026-05-01,observed_without_warming,0.0
+Caribbean,Tropical Atlantic,2026-06-01,observed_without_warming,0.0
+Caribbean,Tropical Atlantic,2026-07-01,observed_without_warming,0.0
 Caribbean,Tropical Atlantic,2026-08-01,observed_without_warming,0.0
 Caribbean,Tropical Atlantic,2026-09-01,observed_without_warming,0.48
 Caribbean,Tropical Atlantic,2026-10-01,observed_without_warming,1.76

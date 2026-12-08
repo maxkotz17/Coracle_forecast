@@ -49,6 +49,7 @@ for i in $INITS; do
 done
 A="$A $(py ev15 00:30:00 8 - 90_hindcast_event_series.py 2015 $SPEC) $(py ev23 00:30:00 8 - 90_hindcast_event_series.py 2023 $SPEC)"
 A="$A $(py ocf 00:30:00 8 - 99_obs_cf_2026.py $SPEC)"
+A="$A $(py ocen 00:30:00 8 - 112_obs_central_2026.py Caribbean)"     #Tropical Atlantic May-October 2026, read by 100_press_data.py
 step "submitted HPC jobs: $A"
 wait_ok "$A"
 for i in $INITS; do
@@ -56,7 +57,7 @@ for i in $INITS; do
 	fetch $FA/pixel_metrics_${T}_$SPEC.csv $FA/region_timeseries_pixels_${T}_$SPEC.csv $FA/forecast_stats_pixels_${T}_leads2-7_$SPEC.csv \
 		$FA/FAFR_curves_pixels_${T}_leads2-7_$SPEC.csv $FA/exceedance_curves_pixels_${T}_leads2-7_$SPEC.csv data
 done
-fetch $FA/hindcast_event_2015_$SPEC.csv $FA/hindcast_event_2023_$SPEC.csv $FA/obs_cf_2026_$SPEC.csv data
+fetch $FA/hindcast_event_2015_$SPEC.csv $FA/hindcast_event_2023_$SPEC.csv $FA/obs_cf_2026_$SPEC.csv $FA/obs_central_2026_Caribbean.csv data
 
 # 5 tables and figures (local)
 run $PY 86_province_mapping_table.py

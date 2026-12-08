@@ -7,9 +7,10 @@ Press-figure data (user 2026-12-02): every number drawn in the press figures, as
 written once per initialisation to figs/Nino_forecast/<spec>/press/<init>/data/ (100_plot_press_figure.py plots from these files only):
  timeseries_<rule>.csv    one row per province x month x series: % of coral reef area with severe bleaching (heat-driven bleaching
                           >= 30% of colonies) under forecast rule <rule>; series = observed, observed_without_warming (Aug-Oct 2026,
-                          99), forecast, forecast_without_warming (latest initialisation, lead months 1-7, 19's region time series)
+                          Tropical Atlantic May-Oct 2026; 99), forecast, forecast_without_warming (latest initialisation, lead months 1-7, 19's region time series)
  headline_<rule>.csv      per province: peak % of reef area of the forecast and of the forecast without warming ("Up to X% of reefs
-                          (Y% without warming)")
+                          (Y% without warming)"); Tropical Atlantic: also the % of reef area at risk at ANY time in May-October 2026 from
+                          observed heat stress, with and without warming (112), which is the header of its time series
  map_forecast_likelihood.csv   0.25 deg cells: likelihood (%) of severe bleaching at any time in lead months 2-7 = median over the
                           cell's reef locations of the fraction of the 1000 realisations (51 members x warming-slope samples x impact-model
                           parameter draws) reaching 30% (19's P_Bleaching30_fact); the same for both rules

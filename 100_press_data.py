@@ -12,9 +12,10 @@ from impact import Impact
 #written once per initialisation to figs/Nino_forecast/<spec>/press/<init>/data/ (100_plot_press_figure.py plots from these files only):
 # timeseries_<rule>.csv    one row per province x month x series: % of coral reef area with severe bleaching (heat-driven bleaching
 #                          >= 30% of colonies) under forecast rule <rule>; series = observed, observed_without_warming (Aug-Oct 2026,
-#                          99), forecast, forecast_without_warming (latest initialisation, lead months 1-7, 19's region time series)
+#                          Tropical Atlantic May-Oct 2026; 99), forecast, forecast_without_warming (latest initialisation, lead months 1-7, 19's region time series)
 # headline_<rule>.csv      per province: peak % of reef area of the forecast and of the forecast without warming ("Up to X% of reefs
-#                          (Y% without warming)")
+#                          (Y% without warming)"); Tropical Atlantic: also the % of reef area at risk at ANY time in May-October 2026 from
+#                          observed heat stress, with and without warming (112), which is the header of its time series
 # map_forecast_likelihood.csv   0.25 deg cells: likelihood (%) of severe bleaching at any time in lead months 2-7 = median over the
 #                          cell's reef locations of the fraction of the 1000 realisations (51 members x warming-slope samples x impact-model
 #                          parameter draws) reaching 30% (19's P_Bleaching30_fact); the same for both rules
@@ -44,7 +45,7 @@ FOCUS=["Western_Indian_Ocean","Coral_Triangle","GBR"]
 ALL=FOCUS+["Caribbean"]
 SRC={"p50":"p50","kn":"k"}               #file suffix -> rule of 19 / 99
 EXT_CA=[-98,-58,8,31]                   #Caribbean map box: Gulf of Mexico, Florida and the Bahamas included
-OBS_FROM="2026-08-01"                   #observed months shown before the forecast (as the figures)
+OBS_FROM={"Caribbean":"2026-05-01"}      #observed months shown before the forecast: from August 2026, Tropical Atlantic its whole season (user 2026-12-08)
 res=0.25
 LA=pd.read_csv("data/location_regions.csv")
 def cells(D):
@@ -59,7 +60,8 @@ def inbox(D,ext):
 T=pd.read_csv("data/region_timeseries_pixels_" + tag + "_" + SPEC + ".csv")
 T=T[(T.variable=="Bleaching")&(T.threshold==30)&T.region.isin(ALL)]
 O=pd.read_csv("data/obs_cf_2026_" + SPEC + ".csv")
-O=O[(O.variable=="Bleaching")&(O.threshold==30)&O.region.isin(ALL)&(O.month>=OBS_FROM)]
+O=O[(O.variable=="Bleaching")&(O.threshold==30)&O.region.isin(ALL)&(O.month>=O.region.map(OBS_FROM).fillna("2026-08-01"))]
+SEASON=pd.read_csv("data/obs_central_2026_Caribbean.csv").query("threshold==30 and window=='2026-05/2026-10'").set_index(["rule","scenario"]).value
 for rule in RULES:
 	f=T[T.rule==SRC[rule]].assign(series=lambda d:d.scenario.map({"fact":"forecast","cf":"forecast_without_warming"}),pct=lambda d:d["median"])
 	o=O[O.rule==SRC[rule]].assign(series=lambda d:d.scenario.map({"fact":"observed","cf":"observed_without_warming"}))
@@ -72,6 +74,8 @@ for rule in RULES:
 	H=f.groupby(["region","series"]).pct.max().unstack()
 	H=pd.DataFrame({"province":H.index.map(rlab),"peak_forecast_pct":H.forecast.round(1),
 		"peak_forecast_without_warming_pct":H.forecast_without_warming.round(1)}).loc[ALL]
+	for c,scen in [("observed_may_oct_2026_pct","fact"),("observed_may_oct_2026_without_warming_pct","cf")]:
+		H[c]=pd.Series({"Caribbean":round(SEASON[(SRC[rule],scen)],1)})
 	H.to_csv(OUT + "headline_" + rule + ".csv",index_label="region")
 	print(rule,"\n",H.round(0).to_string())
 
@@ -89,7 +93,7 @@ B=IM.bleach(np.broadcast_to(OB.peak_dhw.values[:,None],(len(OB),N_REAL)),np.full
 OB["likelihood_pct"]=100*(B>=30).mean(1)        #bleaching increases with DHW, so the peak month gives the likelihood at any time of the season
 k0=pd.read_csv("model_outputs/" + SPEC + "/t30/bleaching_agreement_k_regional_allyears.csv").set_index(["group","lead"]).k[("Caribbean",0)]
 w=reef_weights(OB.index.values)
-print("Tropical Atlantic, observed May-October 2026: % of reef area at risk of severe bleaching (tuned k",k0,"):",round(100*w@(OB.likelihood_pct>=100*k0)/w.sum(),2))
+assert abs(100*w@(OB.likelihood_pct>=100*k0)/w.sum()-SEASON[("k","fact")])<0.05        #map and time-series header (112) agree
 MO=inbox(cells(OB),EXT_CA).groupby(["lat","lon"])[["peak_dhw","likelihood_pct"]].median().reset_index()
 MO["peak_dhw"]=MO.peak_dhw.round(2)
 MO["likelihood_pct"]=MO.likelihood_pct.round(1)
