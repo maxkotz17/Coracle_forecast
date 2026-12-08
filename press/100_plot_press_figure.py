@@ -29,7 +29,7 @@ import json
 #                                                  bleaching in May-October 2026 from the observed DHW (user 2026-12-08; replaces the maps of
 #                                                  the forecast likelihood and of the central estimate of % bleached)
 # timeseries_<province>[_high_risk]     one time series per province with a severe-bleaching forecast (incl. Tropical Atlantic; no NW Pacific since 2026-12-06); timeseries_legend[_high_risk]
-#Map quantity: likelihood of bleaching >= 30% at any time in lead months 2-7 (0.25 deg cells; OrRd), colour bar "Likelihood of severe
+#Map quantity: likelihood of bleaching >= 30% at any time in lead months 2-7 (0.25 deg cells; OrRd), colour bar "Risk of severe
 #bleaching (%)". Only reefs with a forecast are drawn (user 2026-11-30: no "other reefs"). _outlines: with the coral reef province outlines
 #(coral_region_outlines.geojson); the composite's leader lines point to the outline either way.
 #Tropical Atlantic time series (user 2026-12-08): observed from May 2026, header = % at risk at any time in May-October 2026 (observed).
@@ -75,7 +75,7 @@ X0=T[T.series=="observed"].groupby("region").month.min()      #August 2026, Trop
 W0,W1=F.month.min(),F.month.max()
 
 #### Map helpers ####
-P_BOUNDS=[0,20,40,60,80,100]
+P_BOUNDS=[0,25,50,75,100]
 P_CMAP=mcolors.ListedColormap(plt.get_cmap("OrRd")(np.linspace(0.2,1,len(P_BOUNDS)-1)))
 def map_axes(fig,rect,ext):
 	"""Equal Earth map clipped to ext along meridians / parallels (curved sides), Coracle background."""
@@ -167,8 +167,8 @@ LEGEND={False:[Line2D([],[],color=c,lw=1.5,label=l) for c,l in [(OCOL,"Observed"
 	True:[Line2D([],[],color=c,lw=w,ls=ls,label=l + r) for c,l in [(OCOL,"Observed"),(FCOL,"Forecast"),(CCOL,"Without global warming")]
 		for w,ls,r in [(1.5,"-"," at risk"),(1.3,DASH," at high risk")]]}
 LEG=dict(ncol=3,frameon=False,handlelength=2.4,columnspacing=1.6)
-P_TITLE="Likelihood of severe bleaching (%)"
-P_LAB=["0","20","40","60","80","100"]
+P_TITLE="Risk of severe bleaching (%)"
+P_LAB=[str(b) for b in P_BOUNDS]
 
 #### Composite and maps, with and without outlines ####
 for draw in [False,True]:
@@ -202,7 +202,7 @@ for draw in [False,True]:
 	axm,proj=map_axes(fig,[0,0.14,1,0.86],EXT_CA)
 	norm=points(axm,inbox(MO,EXT_CA),"likelihood_pct",P_CMAP,P_BOUNDS,4)
 	outline(axm,proj,"Caribbean",EXT_CA,draw,min_area=0.3)
-	colorbar(fig,[0.3,0.05,0.4,0.025],P_CMAP,norm,P_BOUNDS,"Likelihood of severe bleaching, May\u2013October 2026 (%)",P_LAB)
+	colorbar(fig,[0.3,0.05,0.4,0.025],P_CMAP,norm,P_BOUNDS,"Risk of severe bleaching, May\u2013October 2026 (%)",P_LAB)
 	save(fig,"map_caribbean_likelihood_observed2026" + sx)
 
 #### Time series, one file per province and version ####

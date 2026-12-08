@@ -15,9 +15,9 @@ the coastlines):
 | Figure | Shows | Data files |
 |---|---|---|
 | `composite` | Indo-Pacific map with the time series of its three regions | those of the next two rows |
-| `map_indopacific` | Likelihood of severe bleaching, December 2026 - May 2027 (forecast) | `map_forecast_likelihood.csv` |
+| `map_indopacific` | Risk (likelihood, %) of severe bleaching, December 2026 - May 2027 (forecast) | `map_forecast_likelihood.csv` |
 | `timeseries_<region>`, `timeseries_legend` | % of reefs at risk of severe bleaching per month, with and without global warming | `timeseries_kn.csv`, `headline_kn.csv` |
-| `map_caribbean_likelihood_observed2026` | Likelihood of severe bleaching, May - October 2026 (from observed heat stress) | `map_caribbean_likelihood_observed2026.csv` |
+| `map_caribbean_likelihood_observed2026` | Risk (likelihood, %) of severe bleaching, May - October 2026 (from observed heat stress) | `map_caribbean_likelihood_observed2026.csv` |
 
 - `_high_risk` in a figure name: "at risk" (solid lines) and "at high risk" (dashed lines) together; adds `timeseries_p50.csv` and `headline_p50.csv`.
 - Both map files also hold the likelihood without current global warming for the same cells (column `likelihood_without_warming_pct`, next to
