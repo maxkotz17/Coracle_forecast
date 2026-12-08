@@ -8,7 +8,7 @@
 #   22 observed monthly DHW (8 parts) -> 19 regional series / per-location metrics and 20 exceedance curves of the init, 88 observed El Nino
 #   windows, 99 observed and counterfactual observed 2026 extent; 57 cell counts of the init's year -> 98 (Figure 1a beyond the hindcasts)
 # 2 copy the outputs to data/
-# 3 local: tables 83 and 110; Figure 3 (92), Figure 4 (93 ts); observed series of 2026 and past El Ninos (89, both rules; needed by 91 / 97); past El Ninos (91 bleaching k / p50,
+# 3 local: tables 83, 110 and 111; Figure 3 (92), Figure 4 (93 ts); observed series of 2026 and past El Ninos (89, both rules; needed by 91 / 97); past El Ninos (91 bleaching k / p50,
 #   severe and >= 10%); Figure 2 (97 bleaching high paper) and its >= 10% version (97 bleaching paper); press data and figures (100_press_data, 100_plot rule=p50 / kn)
 # Usage (local): nohup bash submission_scripts/run_new_init.sh <init YYYY-MM> [--local] > logs_v2/init_<init>/driver.log 2>&1 &
 #   --local: skip 1-2 (figures and tables again from the outputs already in data/)
@@ -42,6 +42,7 @@ fi
 # 3. Tables and figures of the paper
 run $PY 83_forecast_exposure_table.py $INIT $SPEC
 run $PY 110_risk_level_table.py $INIT $SPEC
+run $PY 111_fafr_table.py $INIT $SPEC
 run $PY 92_plot_maps_simple.py $TAG $SPEC
 run $PY 93_plot_attribution_overview.py $TAG $SPEC ts
 for r in k p50; do
