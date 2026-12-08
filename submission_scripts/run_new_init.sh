@@ -41,7 +41,7 @@ fi
 
 # 3. Tables and figures of the paper
 run $PY 83_forecast_exposure_table.py $INIT $SPEC
-run $PY 110_risk_level_tables.py $INIT $SPEC
+run $PY 110_risk_level_table.py $INIT $SPEC
 run $PY 92_plot_maps_simple.py $TAG $SPEC
 run $PY 93_plot_attribution_overview.py $TAG $SPEC ts
 for r in k p50; do
