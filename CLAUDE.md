@@ -344,6 +344,7 @@ All reef locations: `run_forecast_pixels.sh <init> <part 1-8>` (05 with locset `
   products and evaluation (formerly "impact regions"; the paper text explains where provinces are combined or the Coral
   Triangle split). Use this term in all figures, tables, captions and comments; code identifiers keep `region`
   (`impact_regions.csv`, `region` columns, `skillplots.rlab`).
+- "Moderate bleaching" = heat-driven bleaching >= 10% (user 2026-12-08, y axis of the past El Nino figures, 91; includes severe, so define it in captions).
 - "Severe bleaching" (user 2026-11-30) = heat-driven bleaching >= 30% of colonies, in all figures, tables, captions and press material;
   never "mass bleaching" for this local >= 30% impact. "Mass bleaching" is fine for widespread / global exposure (user 2026-12-08, e.g. the press report title).
 - Press report (Google Doc "Coral Bleaching Forecast", id 1TmjAk_rIeCWNQomt09fDwVRpu3ulB6mGhLrHUiFHt4g; regions GBR, Coral Triangle, Western Indian Ocean, plus the observed Tropical Atlantic 2026): wording proposed by the user

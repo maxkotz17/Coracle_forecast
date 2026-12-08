@@ -72,7 +72,7 @@ def panel(ax,y,var,thr,reg,step="3MS",fmt="%b\n%Y"):
 	ax.grid(axis="y",color="0.9",lw=0.5)
 	return o.nlocations.iloc[0] if len(o) else 0
 
-ylab={"DHW":"Reef area with DHW ≥ " + str(TD) + " (%)","Bleaching":"Share of reef area at risk of " + ("severe " if HIGH else "") + "bleaching (%)"}     #user 2026-12-08, as Figure 2
+ylab={"DHW":"Reef area with DHW ≥ " + str(TD) + " (%)","Bleaching":"Share of reef area at risk of " + ("severe" if HIGH else "moderate") + " bleaching (%)"}     #user 2026-12-08, as Figure 2
 nrow=int(np.ceil((len(regions)-1)/2))
 fig=plt.figure(figsize=(WIDTH,(2.4+1.65*nrow)*(1 if len(COLS)==2 else 0.85)))
 outer=gridspec.GridSpec(1,len(COLS),figure=fig,wspace=0.18 if len(COLS)==2 else 0.14,left=0.08,right=0.99,top=0.97,bottom=0.1)
