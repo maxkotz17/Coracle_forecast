@@ -4,7 +4,7 @@
 |---|---|
 | `100_plot_press_figure.py` | Makes every figure in `<forecast month>/figures/`, using only the files in `<forecast month>/data/` |
 | `2026-11/data/` | The numbers behind the figures (November 2026 forecast); every file is described in its `README.txt` |
-| `2026-11/figures/` | The figures: `.svg` (editable text) and `.png`; composites also as `.pdf` |
+| `2026-11/figures/` | The figures: `.svg` (editable text) and `.png` |
 
 To make the figures again (from any folder; needs Python with numpy, pandas, matplotlib, cartopy and shapely, and internet the first time for
 the coastlines):

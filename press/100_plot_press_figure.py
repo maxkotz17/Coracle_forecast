@@ -23,7 +23,7 @@ import json
 #names) and, suffix _high_risk, tuned k (solid, "at risk") together with the 50% rule (dashed, "at high risk" = at least half of the realisations reach
 #severe bleaching); the 50% rule is never plotted alone. Maps show the likelihood (rule-free). Every element as .svg (editable text,
 #svg.fonttype none) with a .png preview (user 2026-11-30):
-# composite[_high_risk][_outlines]      map of the Western Indian Ocean - Coral Triangle - GBR with the three pop-out time series (+ .pdf)
+# composite[_high_risk][_outlines]      map of the Western Indian Ocean - Coral Triangle - GBR with the three pop-out time series
 # map_indopacific[_outlines]                       that map alone
 # map_caribbean_likelihood_observed2026[_outlines]   the Caribbean (not the whole Tropical Atlantic province) alone: likelihood of severe
 #                                                  bleaching in May-October 2026 from the observed DHW (user 2026-12-08; replaces the maps of
@@ -57,11 +57,11 @@ matplotlib.rcParams.update({"font.size":7.5,"axes.labelsize":7.5,"xtick.labelsiz
 	"svg.fonttype":"none"})
 res=0.25
 
-def save(fig,name,pdf=False):
-	for ext in ["svg","png"]+(["pdf"] if pdf else []):
+def save(fig,name):
+	for ext in ["svg","png"]:
 		fig.savefig(OUT + name + "." + ext,dpi=300,bbox_inches="tight")
 	plt.close(fig)
-	print("Saved",OUT + name + ".{svg,png" + (",pdf" if pdf else "") + "}")
+	print("Saved",OUT + name + ".{svg,png}")
 
 #### Data (100_press_data.py) ####
 MP=pd.read_csv(DATA + "map_forecast_likelihood.csv").sort_values("likelihood_pct",kind="stable")
@@ -188,7 +188,7 @@ for draw in [False,True]:
 			xy=pts[np.argmin(((axm.transData.transform(pts)-top)**2).sum(1))]
 			fig.add_artist(ConnectionPatch(xyA=(0.5,lead),coordsA=ax.transAxes,xyB=xy,coordsB=axm.transData,color="black",lw=0.6,zorder=10))
 		fig.legend(handles=LEGEND[high],loc="lower center",bbox_to_anchor=(0.5,-0.035 if high else -0.005),**LEG)
-		save(fig,"composite" + ("_high_risk" if high else "") + sx,pdf=True)
+		save(fig,"composite" + ("_high_risk" if high else "") + sx)
 	#Indo-Pacific map alone
 	fig=plt.figure(figsize=(WIDTH,3.0))
 	axm,proj=map_axes(fig,[0,0,1,1],EXT_IP)
