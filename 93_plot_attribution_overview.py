@@ -113,7 +113,7 @@ ax.legend(handles=[Line2D([],[],marker="o",ls="",color=(0.75,0.75,0.75,1),ms=3,l
 	Line2D([],[],marker="o",ls="",color=NOFC_COLOR,ms=3,label="Reefs without a forecast")],frameon=False,
 	borderaxespad=0,handletextpad=0.2,**(dict(loc="upper left",bbox_to_anchor=(0.4,0.14),bbox_transform=fig.transFigure,fontsize=6.5) if TS
 	else dict(loc="lower left",bbox_to_anchor=(0.62,0.02),fontsize=5.5)))
-ax.text(0.0,1.04,letters[0],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
+ax.text(0.0,1.04 if TS else 1.03,letters[0],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
 
 #### b, c: curves (21's panels) ####
 if not TS:
