@@ -13,16 +13,16 @@ import cartopy.feature as cfeature
 from matplotlib.lines import Line2D
 apply_figstyle()
 
-#Simplified forecast maps (user 2026-11-05), 2 x 2, DHW left | bleaching right, all forecast locations (19's pixel_metrics)
+#Simplified forecast maps (user 2026-11-05; Figure 3), four maps stacked vertically since 2026-12-08 (user), all forecast locations (19's pixel_metrics)
 #binned to 0.25 deg (medians, as 12):
 # a peak DHW (ensemble median; 19 peak_DHW = maximum over the forecast of the member-median monthly DHW)
-# b peak heat-driven bleaching (19 peak_bleach = impact model (central parameters) of that peak DHW)
-# c probability of DHW >= 4 (fraction of members reaching it in the stats window, lead months 2-7; 19 P_DHW4_fact)
-# d probability of heat-driven bleaching >= 30% (fraction of the 1000 realisations, window as c; 19 P_Bleaching30_fact)
+# b probability of DHW >= 4 (fraction of members reaching it in the stats window, lead months 2-7; 19 P_DHW4_fact)
+# c peak heat-driven bleaching (19 peak_bleach = impact model (central parameters) of that peak DHW)
+# d probability of heat-driven bleaching >= 30% (fraction of the 1000 realisations, window as b; 19 P_Bleaching30_fact)
 #Locations: forecast cells with Coral/Algae (19, user 2026-12-06).
 #Dark grey dots: reef locations of the provinces without a forecast (Red Sea & Arabia, Central Pacific, Tropical Eastern Pacific;
 #user 2026-11-13); map centred on 160E (mapstyle.py).
-#Colours as 12's maps_combined: peak DHW OrRd, peak bleaching RdPu, probabilities Blues (same scale for c and d).
+#Colours as 12's maps_combined: peak DHW OrRd, peak bleaching RdPu, probabilities Blues (same scale for b and d).
 #Usage: python 92_plot_maps_simple.py [tag, default <coracle_utils.LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed]
 #-> figs/Nino_forecast/<spec>/maps_simple_pixels_<tag>.png
 
@@ -39,9 +39,9 @@ D=P.groupby(["lat","lon"])[["peak_DHW","peak_bleach","P_DHW4_fact","P_Bleaching3
 from mapstyle import proj,data_crs,base_map,nonforecast_dots,NOFC_COLOR
 def scatter(ax,df,col,cmap,norm):
 	df=df[np.isfinite(df[col])].sort_values(col)
-	ax.scatter(df.lon,df.lat,c=cmap(norm(df[col].values)),s=0.5,lw=0,transform=data_crs,zorder=2)
-def colorbar_h(fig,ax,cmap,norm,label,ticks):
-	cb=fig.colorbar(plt.cm.ScalarMappable(cmap=cmap,norm=norm),ax=ax,orientation="horizontal",fraction=0.08,pad=0.03,aspect=30,shrink=0.8)
+	ax.scatter(df.lon,df.lat,c=cmap(norm(df[col].values)),s=0.9,lw=0,transform=data_crs,zorder=2)
+def colorbar_v(fig,ax,cmap,norm,label,ticks):
+	cb=fig.colorbar(plt.cm.ScalarMappable(cmap=cmap,norm=norm),ax=ax,orientation="vertical",fraction=0.03,pad=0.015,aspect=14,shrink=0.92)
 	cb.set_label(label)
 	cb.set_ticks(ticks)
 
@@ -56,21 +56,19 @@ p_bounds=[0,0.2,0.4,0.6,0.8,1.0]
 p_cmap=mcolors.ListedColormap(plt.get_cmap("Blues")(np.linspace(0.15,1,len(p_bounds)-1)))
 p_norm=mcolors.BoundaryNorm(p_bounds,p_cmap.N)
 
-fig,axs=plt.subplots(2,2,figsize=(WIDTH,3.7),subplot_kw={"projection":proj},layout="constrained")
-for i,ax in enumerate(axs.ravel()):
+PANELS=[("peak_DHW",dhw_cmap,dhw_norm,"Peak DHW (°C-weeks),\nensemble median",dhw_bounds),
+	("P_DHW4_fact",p_cmap,p_norm,"Probability of\nDHW ≥ 4 °C-weeks",p_bounds),
+	("peak_bleach",bl_cmap,bl_norm,"Peak heat-driven bleaching (%),\nensemble median",bl_bounds),
+	("P_Bleaching30_fact",p_cmap,p_norm,"Probability of heat-driven\nbleaching ≥ 30%",p_bounds)]
+fig,axs=plt.subplots(4,1,figsize=(WIDTH,7.9),subplot_kw={"projection":proj},layout="constrained")
+for i,(ax,(col,cmap,norm,label,ticks)) in enumerate(zip(axs,PANELS)):
 	base_map(ax)
-	nonforecast_dots(ax,provinces=SEVERE_PROVINCES if i==3 else FORECAST_PROVINCES)     #d: no severe-bleaching forecast in the NW Pacific (user 2026-12-06)
-	ax.text(0.0,1.03,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
-scatter(axs[0,0],D,"peak_DHW",dhw_cmap,dhw_norm)
-colorbar_h(fig,axs[0,0],dhw_cmap,dhw_norm,"Peak DHW (°C-weeks), ensemble median",dhw_bounds)
-scatter(axs[0,1],D,"peak_bleach",bl_cmap,bl_norm)
-colorbar_h(fig,axs[0,1],bl_cmap,bl_norm,"Peak heat-driven bleaching (%), ensemble median",bl_bounds)
-scatter(axs[1,0],D,"P_DHW4_fact",p_cmap,p_norm)
-colorbar_h(fig,axs[1,0],p_cmap,p_norm,"Probability of DHW ≥ 4 °C-weeks",p_bounds)
-scatter(axs[1,1],D,"P_Bleaching30_fact",p_cmap,p_norm)
-colorbar_h(fig,axs[1,1],p_cmap,p_norm,"Probability of heat-driven bleaching ≥ 30%",p_bounds)
+	nonforecast_dots(ax,s=0.9,provinces=SEVERE_PROVINCES if i==3 else FORECAST_PROVINCES)     #d: no severe-bleaching forecast in the NW Pacific (user 2026-12-06)
+	ax.text(0.0,1.02,"abcd"[i],transform=ax.transAxes,fontweight="bold",fontsize=LETTER)
+	scatter(ax,D,col,cmap,norm)
+	colorbar_v(fig,ax,cmap,norm,label,ticks)
 fig.legend(handles=[Line2D([],[],marker="o",ls="",color=NOFC_COLOR,ms=2.5,label="Reefs without a forecast")],frameon=False,
-	loc="lower center",bbox_to_anchor=(0.5,-0.075),handletextpad=0.2)
+	loc="upper center",bbox_to_anchor=(0.46,0.005),handletextpad=0.2)
 fn=FIGDIR + "maps_simple_pixels_" + tag + ".png"
 fig.savefig(fn,dpi=300,bbox_inches="tight")
 print("Saved",fn)

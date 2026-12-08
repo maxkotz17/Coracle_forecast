@@ -31,6 +31,8 @@ apply_figstyle()
 #2026-12-06 (user): panel letters a, b, ... in the paper variants; Figure 2 = "bleaching high paper" (severe, >= 30%: Global + the four provinces with a severe-bleaching forecast,
 #legend in the sixth slot), SI / Extended Data version = "bleaching paper" (>= 10%: Global + five provinces incl. NW Pacific); rule k = k tuned at the threshold shown.
 #Global = % of the reef area of all five forecast provinces at both thresholds.
+#2026-12-08 (user), paper variants: only the latest initialisation (tuned k solid, 50% rule dashed) and 2026 observed up to the month before it; one observed line per event, all with
+#the tuned k (lead-0 k); y axis "at risk of severe bleaching".
 #Usage: python 97_plot_nino_forecast_main.py [bleaching|dhw] [spec, default v2_mixed] [rule=k|p50, default k] [high] [uncertainty[=raw]] [paper]
 #-> figs/Nino_forecast/<spec>/nino_forecast_<bleaching|dhw>_<rule>[_high][_unc|_uncraw|_paper].png
 
@@ -90,7 +92,8 @@ if PAPER:
 	L=F[(F.init==INITS[-1])].month
 	W0,W1=L.min(),L.max()
 	ylab={"DHW":"Share of reef area experiencing DHW ≥ " + str(TD) + " °C-weeks (%)",
-		"Bleaching":"Share of reef area experiencing " + ("severe " if HIGH else "") + "bleaching ≥ " + str(TB) + "% (%)"}
+		"Bleaching":"Share of reef area at risk of " + ("severe bleaching (%)" if HIGH else "bleaching ≥ " + str(TB) + "% (%)")}
+	OBS[2026]=OBS[2026][OBS[2026].month<W0]
 	fig,axs=plt.subplots(2,3,figsize=(WIDTH,4.3),sharex=True,sharey=True,gridspec_kw=dict(hspace=0.32,wspace=0.1,left=0.075,right=0.99,top=0.95,bottom=0.12))
 	for ax,reg in zip(axs.flat,regions):
 		ax.axvspan(W0-pd.Timedelta(days=15),W1+pd.Timedelta(days=15),color="#f0f0f0",lw=0,zorder=0)
@@ -98,11 +101,10 @@ if PAPER:
 			o=OBS[y][OBS[y].region==reg].sort_values("month")
 			ax.plot(o.month,o.pct,color=OCOL[y],lw=1.5 if y==2026 else 1.1,solid_capstyle="round",zorder=5 if y==2026 else 2)
 		d=F[F.region==reg]
-		for i in INITS:
-			x=d[d.init==i].sort_values("month")
-			ax.plot(x.month,x.pct,color=FCOL,lw=1.1,solid_capstyle="round",zorder=4)
+		x=d[d.init==INITS[-1]].sort_values("month")
+		ax.plot(x.month,x.pct,color=FCOL,lw=1.5,solid_capstyle="round",zorder=4)
 		x=R50.loc[reg].sort_index()
-		ax.plot(x.index,x.pct,color=FCOL,lw=1.1,ls=(0,(3,1.5)),zorder=3)
+		ax.plot(x.index,x.pct,color=FCOL,lw=1.3,ls=(0,(3,1.5)),zorder=3)
 		ax.set_title("     " + lab[reg],loc="left",fontsize=8,fontweight="bold",pad=4)
 		ax.text(0,1.0,"abcdef"[regions.index(reg)],transform=ax.transAxes+matplotlib.transforms.ScaledTranslation(0,4/72,fig.dpi_scale_trans),fontweight="bold",
 			fontsize=LETTER,ha="left",va="baseline")
@@ -117,18 +119,16 @@ if PAPER:
 		ax.spines[["left","bottom"]].set_linewidth(0.6)
 		ax.grid(axis="y",color="0.75",lw=0.5,ls=(0,(3,3)),zorder=1)
 	fig.supylabel(ylab[VAR],fontsize=7,x=0.012)
-	h=[Line2D([],[],color=FCOL,lw=1.1,label="Forecasts 2026/27"),
-		Line2D([],[],color=FCOL,lw=1.1,ls=(0,(3,1.5)),label="Forecast lower bound (50% rule)"),
-		Line2D([],[],color=OCOL[2026],lw=1.5,label="Observed 2026/27"),
-		Line2D([],[],color=OCOL[2023],lw=1.1,label="Observed 2023/24"),
-		Line2D([],[],color=OCOL[2015],lw=1.1,label="Observed 2015/16")]
+	TR=" (tuned risk)" if RULE=="k" else " (50% risk)"
+	h=[Line2D([],[],color=FCOL,lw=1.5,label="Forecast" + TR),Line2D([],[],color=FCOL,lw=1.3,ls=(0,(3,1.5)),label="Forecast (50% risk)")]
+	h+=[Line2D([],[],color=OCOL[y],lw=1.5 if y==2026 else 1.1,label=OLAB[y] + TR) for y in (2026,2023,2015)]
 	if len(regions)<axs.size:                #severe bleaching: legend in the free slot, month labels on the panel above it
 		last=axs.flat[len(regions)]
 		last.axis("off")
 		axs[0,-1].tick_params(labelbottom=True)
 		last.legend(handles=h,loc="center left",frameon=False,handlelength=2.2,labelspacing=0.9)
 	else:
-		fig.legend(handles=h,loc="lower center",ncol=5,frameon=False,bbox_to_anchor=(0.53,0.01),handlelength=2.2,columnspacing=1.6)
+		fig.legend(handles=h,loc="lower center",ncol=3,frameon=False,bbox_to_anchor=(0.53,-0.025),handlelength=2.2,columnspacing=1.6)
 	fn="figs/Nino_forecast/" + SPEC + "/nino_forecast_" + MODE + "_" + RULE + ("_high" if HIGH else "") + "_paper.png"
 	fig.savefig(fn,dpi=300,bbox_inches="tight")
 	fig.savefig(fn.replace(".png",".pdf"),bbox_inches="tight")
