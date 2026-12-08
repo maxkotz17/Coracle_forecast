@@ -51,9 +51,9 @@ done
 for r in k p50; do for h in "" high; do run $PY 91_plot_hindcast_events.py bleaching $SPEC rule=$r $h; done; done
 for h in "" high; do run $PY 97_plot_nino_forecast_main.py bleaching $SPEC rule=k $h paper; done
 run $PY 108_plot_skill_overview.py     #Figure 1a includes the new initialisation
-# Press figures (data for the press team in figs/Nino_forecast/<spec>/press/<init>/data/, figures in figures/)
+# Press figures (data for the press team in press/<init>/data/, figures in press/<init>/figures/)
 run_or_stop $PY 100_press_data.py $TAG $SPEC
-run $PY 100_plot_press_figure.py $TAG $SPEC
+run $PY press/100_plot_press_figure.py $INIT
 step "done ($FAILED local steps failed); other views of the forecast: submission_scripts/run_additional_diagnostics.sh $INIT"
 grep -l "Traceback" $L/*.log || true
 [ $FAILED -eq 0 ]

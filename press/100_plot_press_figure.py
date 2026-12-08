@@ -1,9 +1,9 @@
 import sys
 import os
+import glob
 import numpy as np
 import pandas as pd
 import matplotlib
-from figstyle import WIDTH
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
@@ -15,13 +15,11 @@ import cartopy.feature as cfeature
 import shapely
 import shapely.geometry
 import json
-from coracle_utils import LATEST_INIT
-from skillplots import rlab
 
 #Press-release figures (user 2026-11-14; layout after Figure 2 of the Climate Impact Lab El Nino report, Sept 2026): severe bleaching
 #(heat-driven bleaching >= 30%) forecast over the next six months. Plotted ONLY from the data files of 100_press_data.py
-#(figs/Nino_forecast/<spec>/press/<init>/data/, the files shared with the press team; README.txt there), so run that first.
-#All figures in figs/Nino_forecast/<spec>/press/<init>/figures/ (user 2026-12-08). Time series in two versions: tuned k alone ("at risk"; plain file
+#(press/<init>/data/, the files shared with the press team; README.txt there). Self-contained: no other module of this repository is needed (user 2026-12-08).
+#All figures in press/<init>/figures/ (user 2026-12-08). Time series in two versions: tuned k alone ("at risk"; plain file
 #names) and, suffix _high_risk, tuned k (solid, "at risk") together with the 50% rule (dashed, "at high risk" = at least half of the realisations reach
 #severe bleaching); the 50% rule is never plotted alone. Maps show the likelihood (rule-free). Every element as .svg (editable text,
 #svg.fonttype none) with a .png preview (user 2026-11-30):
@@ -39,11 +37,12 @@ from skillplots import rlab
 #initialisation; observed August-October 2026 (black) and observed without warming (blue); the segment from the last observed month to the
 #first forecast month is drawn in the observed colour (the forecast starts in the initialisation month). Header "Up to X% of reefs (Y%
 #without warming)" = headline_<rule>.csv. The global variant of 2026-11-26 was replaced by the separate Caribbean maps (user 2026-11-30).
-#Usage: python 100_plot_press_figure.py [tag, default <LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed]
+#Usage (from any folder): python press/100_plot_press_figure.py [initialisation YYYY-MM, default the latest in press/]
 
-tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
-SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
-BASE="figs/Nino_forecast/" + SPEC + "/press/" + tag[:7] + "/"
+HERE=os.path.dirname(os.path.abspath(__file__))
+INIT=sys.argv[1] if len(sys.argv)>1 else sorted(os.path.basename(os.path.dirname(d)) for d in glob.glob(os.path.join(HERE,"20??-??","data")))[-1]
+BASE=os.path.join(HERE,INIT,"")
+WIDTH=183/25.4                          #183 mm (Nature double column)
 DATA=BASE + "data/"
 OUT=BASE + "figures/"
 os.makedirs(OUT,exist_ok=True)
@@ -70,6 +69,7 @@ MO=pd.read_csv(DATA + "map_caribbean_likelihood_observed2026.csv").sort_values("
 T=pd.concat([pd.read_csv(DATA + "timeseries_" + r + ".csv",parse_dates=["month"]).assign(rule=r) for r in ("kn","p50")])
 H={r:pd.read_csv(DATA + "headline_" + r + ".csv").set_index("region") for r in ("kn","p50")}
 ENV={f["properties"]["region"]:shapely.geometry.shape(f["geometry"]) for f in json.load(open(DATA + "coral_region_outlines.geojson"))["features"]}
+NAME=H["kn"].province                    #region -> name shown
 F=T[T.series.str.startswith("forecast")]
 X0=T[T.series=="observed"].groupby("region").month.min()      #August 2026, Tropical Atlantic May 2026
 W0,W1=F.month.min(),F.month.max()
@@ -146,7 +146,7 @@ def ts_panel(ax,reg,ylabel=True,high=False):
 			ax.plot(pd.concat([o.month,x.month.iloc[:1]]),np.r_[o.pct_reef_area.values,x.pct_reef_area.values[:1]],color=ocol,
 				zorder=5 if fs=="forecast" else 3.5,**sty)
 	txt=header(reg,high)
-	ax.set_title(rlab[reg],loc="left",fontsize=8.5,fontweight="bold",pad=21 if "\n" in txt else 12)
+	ax.set_title(NAME[reg],loc="left",fontsize=8.5,fontweight="bold",pad=21 if "\n" in txt else 12)
 	ax.text(0,1.03,txt,transform=ax.transAxes,fontsize=6.8,color="0.3")
 	x0=X0[reg]
 	ax.set_xlim(x0-pd.Timedelta(days=12),W1+pd.Timedelta(days=12))

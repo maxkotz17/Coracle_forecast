@@ -13,3 +13,4 @@ legacy/bleaching_additions/exploratory/*/data/
 legacy/bleaching_additions/exploratory/*/figs/
 legacy/bleaching_additions/exploratory/*/tables/
 legacy/bleaching_additions/exploratory/*/.Rhistory
+!press/**/*.png

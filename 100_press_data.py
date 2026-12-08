@@ -9,7 +9,7 @@ from skillplots import rlab
 from impact import Impact
 
 #Press-figure data (user 2026-12-02): every number drawn in the press figures, as plain files for the press team's graphic designer,
-#written once per initialisation to figs/Nino_forecast/<spec>/press/<init>/data/ (100_plot_press_figure.py plots from these files only):
+#written once per initialisation to press/<init>/data/ (press/100_plot_press_figure.py plots from these files only):
 # timeseries_<rule>.csv    one row per province x month x series: % of coral reef area with severe bleaching (heat-driven bleaching
 #                          >= 30% of colonies) under forecast rule <rule>; series = observed, observed_without_warming (Aug-Oct 2026,
 #                          Tropical Atlantic May-Oct 2026; 99), forecast, forecast_without_warming (latest initialisation, lead months 1-7, 19's region time series)
@@ -39,7 +39,7 @@ from impact import Impact
 
 tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
-OUT="figs/Nino_forecast/" + SPEC + "/press/" + tag[:7] + "/data/"
+OUT="press/" + tag[:7] + ("" if SPEC=="v2_mixed" else "_" + SPEC) + "/data/"
 os.makedirs(OUT,exist_ok=True)
 RULES={"p50":"at high risk: at least 50% of realisations reach severe bleaching","kn":"at risk: tuned k (main product, frequency bias 1 in the hindcasts)"}
 FOCUS=["Western_Indian_Ocean","Coral_Triangle","GBR"]
