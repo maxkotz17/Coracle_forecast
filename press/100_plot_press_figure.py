@@ -28,6 +28,7 @@ import json
 # map_caribbean_likelihood_observed2026[_outlines]   the Caribbean (not the whole Tropical Atlantic province) alone: likelihood of severe
 #                                                  bleaching in May-October 2026 from the observed DHW (user 2026-12-08; replaces the maps of
 #                                                  the forecast likelihood and of the central estimate of % bleached)
+# map_indopacific_without_warming, map_caribbean_likelihood_observed2026_without_warming   the same two maps without current global warming
 # timeseries_<province>[_high_risk]     one time series per province with a severe-bleaching forecast (incl. Tropical Atlantic; no NW Pacific since 2026-12-06); timeseries_legend[_high_risk]
 #Map quantity: likelihood of bleaching >= 30% at any time in lead months 2-7 (0.25 deg cells; OrRd), colour bar "Chance of severe
 #bleaching (%)". Only reefs with a forecast are drawn (user 2026-11-30: no "other reefs"). _outlines: with the coral reef province outlines
@@ -204,6 +205,19 @@ for draw in [False,True]:
 	outline(axm,proj,"Caribbean",EXT_CA,draw,min_area=0.3)
 	colorbar(fig,[0.3,0.05,0.4,0.025],P_CMAP,norm,P_BOUNDS,"Chance of severe bleaching, May\u2013October 2026 (%)",P_LAB)
 	save(fig,"map_caribbean_likelihood_observed2026" + sx)
+
+#### Maps without current global warming (user 2026-12-08: maps alone, no outlines), same layout, colours and scale ####
+CF="likelihood_without_warming_pct"
+fig=plt.figure(figsize=(WIDTH,3.0))
+axm,proj=map_axes(fig,[0,0,1,1],EXT_IP)
+norm=points(axm,inbox(MP[MP.region.isin(FOCUS)],EXT_IP).sort_values(CF,kind="stable"),CF,P_CMAP,P_BOUNDS,1.6)
+colorbar(fig,[0.12,0.84,0.17,0.025],P_CMAP,norm,P_BOUNDS,"Chance of severe bleaching\nwithout global warming (%)",P_LAB)
+save(fig,"map_indopacific_without_warming")
+fig=plt.figure(figsize=(WIDTH*0.6,3.2))
+axm,proj=map_axes(fig,[0,0.14,1,0.86],EXT_CA)
+norm=points(axm,inbox(MO,EXT_CA).sort_values(CF,kind="stable"),CF,P_CMAP,P_BOUNDS,4)
+colorbar(fig,[0.3,0.05,0.4,0.025],P_CMAP,norm,P_BOUNDS,"Chance of severe bleaching without global warming, May\u2013Oct 2026 (%)",P_LAB)
+save(fig,"map_caribbean_likelihood_observed2026_without_warming")
 
 #### Time series, one file per province and version ####
 for high in [False,True]:
