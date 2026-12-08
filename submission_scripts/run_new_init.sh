@@ -9,7 +9,7 @@
 #   windows, 99 observed and counterfactual observed 2026 extent; 57 cell counts of the init's year -> 98 (Figure 1a beyond the hindcasts)
 # 2 copy the outputs to data/
 # 3 local: tables 83, 110 and 111; Figure 3 (92), Figure 4 (93 ts); observed series of 2026 and past El Ninos (89, both rules; needed by 91 / 97); past El Ninos (91 bleaching k / p50,
-#   severe and >= 10%); Figure 2 (97 bleaching high paper) and its >= 10% version (97 bleaching paper); press data and figures (100_press_data, 100_plot rule=p50 / kn)
+#   severe and >= 10%); Figure 2 (97 bleaching high paper) and its >= 10% version (97 bleaching paper); press data and figures (100_press_data, 100_plot)
 # Usage (local): nohup bash submission_scripts/run_new_init.sh <init YYYY-MM> [--local] > logs_v2/init_<init>/driver.log 2>&1 &
 #   --local: skip 1-2 (figures and tables again from the outputs already in data/)
 INIT=$1
@@ -51,9 +51,9 @@ done
 for r in k p50; do for h in "" high; do run $PY 91_plot_hindcast_events.py bleaching $SPEC rule=$r $h; done; done
 for h in "" high; do run $PY 97_plot_nino_forecast_main.py bleaching $SPEC rule=k $h paper; done
 run $PY 108_plot_skill_overview.py     #Figure 1a includes the new initialisation
-# Press figures (data for the press team in figs/Nino_forecast/<spec>/press/<init>/data/)
+# Press figures (data for the press team in figs/Nino_forecast/<spec>/press/<init>/data/, figures in figures/)
 run_or_stop $PY 100_press_data.py $TAG $SPEC
-for r in p50 kn; do run $PY 100_plot_press_figure.py $TAG $SPEC rule=$r; done
+run $PY 100_plot_press_figure.py $TAG $SPEC
 step "done ($FAILED local steps failed); other views of the forecast: submission_scripts/run_additional_diagnostics.sh $INIT"
 grep -l "Traceback" $L/*.log || true
 [ $FAILED -eq 0 ]

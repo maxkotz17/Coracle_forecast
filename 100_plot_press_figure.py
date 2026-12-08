@@ -21,15 +21,16 @@ from skillplots import rlab
 #Press-release figures (user 2026-11-14; layout after Figure 2 of the Climate Impact Lab El Nino report, Sept 2026): severe bleaching
 #(heat-driven bleaching >= 30%) forecast over the next six months. Plotted ONLY from the data files of 100_press_data.py
 #(figs/Nino_forecast/<spec>/press/<init>/data/, the files shared with the press team; README.txt there), so run that first.
-#Two versions with the same elements (user 2026-12-02), one folder each: figs/Nino_forecast/<spec>/press/<init>/<rule>/, rule p50 (>= 50% of
-#realisations, conservative) or kn (tuned k, the paper's main product); only the time series and their headlines differ, the maps
-#show the likelihood (rule-free). Every element as .svg (editable text, svg.fonttype none) with a .png preview (user 2026-11-30):
-# composite[_outlines]      map of the Western Indian Ocean - Coral Triangle - GBR with the three pop-out time series (+ .pdf)
+#All figures in figs/Nino_forecast/<spec>/press/<init>/figures/ (user 2026-12-08). Time series in two versions: tuned k alone ("at risk"; plain file
+#names) and, suffix _high_risk, tuned k (solid, "at risk") together with the 50% rule (dashed, "at high risk" = at least half of the realisations reach
+#severe bleaching); the 50% rule is never plotted alone. Maps show the likelihood (rule-free). Every element as .svg (editable text,
+#svg.fonttype none) with a .png preview (user 2026-11-30):
+# composite[_high_risk][_outlines]      map of the Western Indian Ocean - Coral Triangle - GBR with the three pop-out time series (+ .pdf)
 # map_indopacific[_outlines]                       that map alone
 # map_caribbean_likelihood_observed2026[_outlines]   the Caribbean (not the whole Tropical Atlantic province) alone: likelihood of severe
 #                                                  bleaching in May-October 2026 from the observed DHW (user 2026-12-08; replaces the maps of
 #                                                  the forecast likelihood and of the central estimate of % bleached)
-# timeseries_<province>     one time series per province with a severe-bleaching forecast (incl. Tropical Atlantic; no NW Pacific since 2026-12-06); timeseries_legend
+# timeseries_<province>[_high_risk]     one time series per province with a severe-bleaching forecast (incl. Tropical Atlantic; no NW Pacific since 2026-12-06); timeseries_legend[_high_risk]
 #Map quantity: likelihood of bleaching >= 30% at any time in lead months 2-7 (0.25 deg cells; OrRd), colour bar "Likelihood of severe
 #bleaching (%)". Only reefs with a forecast are drawn (user 2026-11-30: no "other reefs"). _outlines: with the coral reef province outlines
 #(coral_region_outlines.geojson); the composite's leader lines point to the outline either way.
@@ -38,15 +39,13 @@ from skillplots import rlab
 #initialisation; observed August-October 2026 (black) and observed without warming (blue); the segment from the last observed month to the
 #first forecast month is drawn in the observed colour (the forecast starts in the initialisation month). Header "Up to X% of reefs (Y%
 #without warming)" = headline_<rule>.csv. The global variant of 2026-11-26 was replaced by the separate Caribbean maps (user 2026-11-30).
-#Usage: python 100_plot_press_figure.py [tag, default <LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed] [rule=p50|kn, default p50]
+#Usage: python 100_plot_press_figure.py [tag, default <LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed]
 
 tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
-RULE=next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("rule=")),"p50")
-assert RULE in ("p50","kn"),RULE
 BASE="figs/Nino_forecast/" + SPEC + "/press/" + tag[:7] + "/"
 DATA=BASE + "data/"
-OUT=BASE + RULE + "/"
+OUT=BASE + "figures/"
 os.makedirs(OUT,exist_ok=True)
 FOCUS=["Western_Indian_Ocean","Coral_Triangle","GBR"]
 ALL=FOCUS+["Caribbean"]
@@ -66,10 +65,10 @@ def save(fig,name,pdf=False):
 	print("Saved",OUT + name + ".{svg,png" + (",pdf" if pdf else "") + "}")
 
 #### Data (100_press_data.py) ####
-MP=pd.read_csv(DATA + "map_forecast_likelihood.csv").sort_values("likelihood_pct")
-MO=pd.read_csv(DATA + "map_caribbean_likelihood_observed2026.csv").sort_values("likelihood_pct")
-T=pd.read_csv(DATA + "timeseries_" + RULE + ".csv",parse_dates=["month"])
-H=pd.read_csv(DATA + "headline_" + RULE + ".csv").set_index("region")
+MP=pd.read_csv(DATA + "map_forecast_likelihood.csv").sort_values("likelihood_pct",kind="stable")
+MO=pd.read_csv(DATA + "map_caribbean_likelihood_observed2026.csv").sort_values("likelihood_pct",kind="stable")
+T=pd.concat([pd.read_csv(DATA + "timeseries_" + r + ".csv",parse_dates=["month"]).assign(rule=r) for r in ("kn","p50")])
+H={r:pd.read_csv(DATA + "headline_" + r + ".csv").set_index("region") for r in ("kn","p50")}
 ENV={f["properties"]["region"]:shapely.geometry.shape(f["geometry"]) for f in json.load(open(DATA + "coral_region_outlines.geojson"))["features"]}
 F=T[T.series.str.startswith("forecast")]
 X0=T[T.series=="observed"].groupby("region").month.min()      #August 2026, Tropical Atlantic May 2026
@@ -110,7 +109,7 @@ def colorbar(fig,rect,cmap,norm,bounds,title,labels=None,extend=False):
 	cb.set_ticklabels(labels or [str(b) for b in bounds])
 	cb.outline.set_linewidth(0.4)
 	cax.tick_params(length=2,width=0.4,labelsize=6.5)
-	cax.set_title(title,fontsize=7,loc="left",pad=3)
+	cax.set_title(title,fontsize=7,loc="center",pad=3)
 def outline(ax,proj,reg,ext,draw,min_area=2):
 	"""Province outline within ext (drawn if draw); returns its points in map coordinates (for leader lines)."""
 	g=ENV[reg].intersection(shapely.box(ext[0],ext[2],ext[1],ext[3]))
@@ -124,22 +123,30 @@ def outline(ax,proj,reg,ext,draw,min_area=2):
 	return np.concatenate(pts)
 
 #### Time-series helper ####
-def ts_panel(ax,reg,ylabel=True):
-	ax.axvspan(W0-pd.Timedelta(days=15),W1+pd.Timedelta(days=15),color="#f0f0f0",lw=0,zorder=0)
-	for fs,os_,col,ocol in [("forecast_without_warming","observed_without_warming",CCOL,CCOL),("forecast","observed",FCOL,OCOL)]:
-		x=T[(T.region==reg)&(T.series==fs)].sort_values("month")
-		o=T[(T.region==reg)&(T.series==os_)].sort_values("month")
-		ax.plot(x.month,x.pct_reef_area,color=col,lw=1.5,solid_capstyle="round",zorder=4 if fs=="forecast" else 3)
-		#last observed month -> first forecast month in the observed colour (the forecast starts in the initialisation month)
-		ax.plot(pd.concat([o.month,x.month.iloc[:1]]),np.r_[o.pct_reef_area.values,x.pct_reef_area.values[:1]],color=ocol,lw=1.5,
-			solid_capstyle="round",zorder=5 if fs=="forecast" else 3.5)
-	f,c=H.loc[reg,"peak_forecast_pct"],H.loc[reg,"peak_forecast_without_warming_pct"]
-	txt="Up to " + str(int(round(f))) + "% of reefs (" + str(int(round(c))) + "% without warming)"
-	season=np.isfinite(H.loc[reg,"observed_may_oct_2026_pct"])        #Tropical Atlantic: observed season, any time in May-October 2026 (user 2026-12-08)
+DASH=(0,(2.2,1.6))
+def header(reg,high):
+	"""Numbers above the panel: peak of the forecast; Tropical Atlantic the observed season, any time in May-October 2026 (user 2026-12-08)."""
+	season=np.isfinite(H["kn"].loc[reg,"observed_may_oct_2026_pct"])
+	cols=["observed_may_oct_2026_pct","observed_may_oct_2026_without_warming_pct"] if season else ["peak_forecast_pct","peak_forecast_without_warming_pct"]
+	(f,c),(fh,ch)=[[str(int(round(v))) + "%" for v in H[r].loc[reg,cols]] for r in ("kn","p50")]
+	if high:
+		return ("May\u2013Oct 2026: " if season else "Up to ") + f + " at risk, " + fh + " at high risk\n(" + c + " and " + ch + " without warming)"
 	if season:
-		f,c=H.loc[reg,"observed_may_oct_2026_pct"],H.loc[reg,"observed_may_oct_2026_without_warming_pct"]
-		txt=str(int(round(f))) + "% of reefs" + (" at risk" if RULE=="kn" else "") + " in May\u2013October 2026\n(" + str(int(round(c))) + "% without warming)"
-	ax.set_title(rlab[reg],loc="left",fontsize=8.5,fontweight="bold",pad=21 if season else 12)
+		return f + " of reefs at risk in May\u2013October 2026\n(" + c + " without warming)"
+	return "Up to " + f + " of reefs (" + c + " without warming)"
+def ts_panel(ax,reg,ylabel=True,high=False):
+	ax.axvspan(W0-pd.Timedelta(days=15),W1+pd.Timedelta(days=15),color="#f0f0f0",lw=0,zorder=0)
+	for rule in ["kn","p50"] if high else ["kn"]:
+		sty=dict(lw=1.5,solid_capstyle="round") if rule=="kn" else dict(lw=1.3,ls=DASH)
+		for fs,os_,col,ocol in [("forecast_without_warming","observed_without_warming",CCOL,CCOL),("forecast","observed",FCOL,OCOL)]:
+			t=T[(T.region==reg)&(T.rule==rule)].sort_values("month")
+			x,o=t[t.series==fs],t[t.series==os_]
+			ax.plot(x.month,x.pct_reef_area,color=col,zorder=4 if fs=="forecast" else 3,**sty)
+			#last observed month -> first forecast month in the observed colour (the forecast starts in the initialisation month)
+			ax.plot(pd.concat([o.month,x.month.iloc[:1]]),np.r_[o.pct_reef_area.values,x.pct_reef_area.values[:1]],color=ocol,
+				zorder=5 if fs=="forecast" else 3.5,**sty)
+	txt=header(reg,high)
+	ax.set_title(rlab[reg],loc="left",fontsize=8.5,fontweight="bold",pad=21 if "\n" in txt else 12)
 	ax.text(0,1.03,txt,transform=ax.transAxes,fontsize=6.8,color="0.3")
 	x0=X0[reg]
 	ax.set_xlim(x0-pd.Timedelta(days=12),W1+pd.Timedelta(days=12))
@@ -149,42 +156,46 @@ def ts_panel(ax,reg,ylabel=True):
 	ax.set_ylim(-2,104)
 	ax.set_yticks([0,25,50,75,100])
 	if ylabel:
-		ax.set_ylabel("Reefs with severe bleaching (%)")
+		ax.set_ylabel("Reefs at risk of\nsevere bleaching (%)")
 	else:
 		ax.set_yticklabels([])
 	ax.tick_params(length=2.5,width=0.6,color="black")
 	ax.spines[["top","right"]].set_visible(False)
 	ax.spines[["left","bottom"]].set_linewidth(0.6)
 	ax.grid(axis="y",color="0.75",lw=0.5,ls=(0,(3,3)),zorder=1)
-LEGEND=[Line2D([],[],color=OCOL,lw=1.5,label="Observed"),Line2D([],[],color=FCOL,lw=1.5,label="Forecast"),
-	Line2D([],[],color=CCOL,lw=1.5,label="Without global warming")]
+LEGEND={False:[Line2D([],[],color=c,lw=1.5,label=l) for c,l in [(OCOL,"Observed"),(FCOL,"Forecast"),(CCOL,"Without global warming")]],
+	True:[Line2D([],[],color=c,lw=w,ls=ls,label=l + r) for c,l in [(OCOL,"Observed"),(FCOL,"Forecast"),(CCOL,"Without global warming")]
+		for w,ls,r in [(1.5,"-"," at risk"),(1.3,DASH," at high risk")]]}
+LEG=dict(ncol=3,frameon=False,handlelength=2.4,columnspacing=1.6)
 P_TITLE="Likelihood of severe bleaching (%)"
 P_LAB=["0","20","40","60","80","100"]
 
 #### Composite and maps, with and without outlines ####
 for draw in [False,True]:
 	sx="_outlines" if draw else ""
-	#composite
-	fig=plt.figure(figsize=(WIDTH,5.0))
-	axm,proj=map_axes(fig,[0.02,0.43,0.96,0.55],EXT_IP)
-	norm=points(axm,inbox(MP[MP.region.isin(FOCUS)],EXT_IP),"likelihood_pct",P_CMAP,P_BOUNDS,1.6)
-	colorbar(fig,[0.112,0.9,0.13,0.014],P_CMAP,norm,P_BOUNDS,P_TITLE,P_LAB)
-	for k,reg in enumerate(FOCUS):
-		pts=outline(axm,proj,reg,EXT_IP,draw)
-		ax=fig.add_axes([0.07+k*0.315,0.1,0.26,0.24])
-		ts_panel(ax,reg,k==0)
-		top=ax.transAxes.transform((0.5,1.3))
-		xy=pts[np.argmin(((axm.transData.transform(pts)-top)**2).sum(1))]
-		fig.add_artist(ConnectionPatch(xyA=(0.5,1.3),coordsA=ax.transAxes,xyB=xy,coordsB=axm.transData,color="black",lw=0.6,zorder=10))
-	fig.legend(handles=LEGEND,loc="lower center",ncol=3,frameon=False,bbox_to_anchor=(0.5,-0.005),handlelength=2.2,columnspacing=1.6)
-	save(fig,"composite" + sx,pdf=True)
+	#composite, tuned k alone and with the 50% rule
+	for high in [False,True]:
+		fig=plt.figure(figsize=(WIDTH,5.0))
+		axm,proj=map_axes(fig,[0.02,0.43,0.96,0.55],EXT_IP)
+		norm=points(axm,inbox(MP[MP.region.isin(FOCUS)],EXT_IP),"likelihood_pct",P_CMAP,P_BOUNDS,1.6)
+		colorbar(fig,[0.15,0.9,0.13,0.014],P_CMAP,norm,P_BOUNDS,P_TITLE,P_LAB)
+		y,h,lead=(0.115,0.22,1.41) if high else (0.1,0.24,1.3)
+		for k,reg in enumerate(FOCUS):
+			pts=outline(axm,proj,reg,EXT_IP,draw)
+			ax=fig.add_axes([0.07+k*0.315,y,0.26,h])
+			ts_panel(ax,reg,k==0,high)
+			top=ax.transAxes.transform((0.5,lead))
+			xy=pts[np.argmin(((axm.transData.transform(pts)-top)**2).sum(1))]
+			fig.add_artist(ConnectionPatch(xyA=(0.5,lead),coordsA=ax.transAxes,xyB=xy,coordsB=axm.transData,color="black",lw=0.6,zorder=10))
+		fig.legend(handles=LEGEND[high],loc="lower center",bbox_to_anchor=(0.5,-0.035 if high else -0.005),**LEG)
+		save(fig,"composite" + ("_high_risk" if high else "") + sx,pdf=True)
 	#Indo-Pacific map alone
 	fig=plt.figure(figsize=(WIDTH,3.0))
 	axm,proj=map_axes(fig,[0,0,1,1],EXT_IP)
 	norm=points(axm,inbox(MP[MP.region.isin(FOCUS)],EXT_IP),"likelihood_pct",P_CMAP,P_BOUNDS,1.6)
 	for reg in FOCUS:
 		outline(axm,proj,reg,EXT_IP,draw)
-	colorbar(fig,[0.09,0.84,0.17,0.025],P_CMAP,norm,P_BOUNDS,P_TITLE,P_LAB)
+	colorbar(fig,[0.12,0.84,0.17,0.025],P_CMAP,norm,P_BOUNDS,P_TITLE,P_LAB)
 	save(fig,"map_indopacific" + sx)
 	#Caribbean: likelihood from the observed DHW of May-October 2026
 	fig=plt.figure(figsize=(WIDTH*0.6,3.2))
@@ -194,11 +205,13 @@ for draw in [False,True]:
 	colorbar(fig,[0.3,0.05,0.4,0.025],P_CMAP,norm,P_BOUNDS,"Likelihood of severe bleaching, May\u2013October 2026 (%)",P_LAB)
 	save(fig,"map_caribbean_likelihood_observed2026" + sx)
 
-#### Time series, one file per province ####
-for reg in ALL:
-	fig=plt.figure(figsize=(2.6,2.0))
-	ts_panel(fig.add_axes([0.2,0.18,0.75,0.62]),reg)
-	save(fig,"timeseries_" + reg)
-fig=plt.figure(figsize=(4.5,0.3))
-fig.legend(handles=LEGEND,loc="center",ncol=3,frameon=False,handlelength=2.2,columnspacing=1.6)
-save(fig,"timeseries_legend")
+#### Time series, one file per province and version ####
+for high in [False,True]:
+	sx="_high_risk" if high else ""
+	for reg in ALL:
+		fig=plt.figure(figsize=(2.6,2.0))
+		ts_panel(fig.add_axes([0.2,0.18,0.75,0.62]),reg,high=high)
+		save(fig,"timeseries_" + reg + sx)
+	fig=plt.figure(figsize=(5.5 if high else 4.5,0.45 if high else 0.3))
+	fig.legend(handles=LEGEND[high],loc="center",**LEG)
+	save(fig,"timeseries_legend" + sx)

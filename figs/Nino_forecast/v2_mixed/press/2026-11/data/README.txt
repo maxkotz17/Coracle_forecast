@@ -1,7 +1,7 @@
 Data of the press figures, initialisation 2026-11 (v2_mixed), written by 100_press_data.py.
 All percentages are % of coral reef area (Allen Coral Atlas Coral/Algae area). Severe bleaching = heat-driven bleaching of at least 30%
 of coral colonies. 'Without warming' = the same forecast with the local sea-surface warming associated with current global warming removed.
-Months are the first day of each calendar month. Rules: p50 = 50% of realisations (conservative lower bound); kn = tuned k (main product, frequency bias 1 in the hindcasts).
+Months are the first day of each calendar month. Rules: p50 = at high risk: at least 50% of realisations reach severe bleaching; kn = at risk: tuned k (main product, frequency bias 1 in the hindcasts).
 
 Press-figure data (user 2026-12-02): every number drawn in the press figures, as plain files for the press team's graphic designer,
 written once per initialisation to figs/Nino_forecast/<spec>/press/<init>/data/ (100_plot_press_figure.py plots from these files only):
@@ -29,3 +29,4 @@ Update 2026-12-06 (user): only reef cells with Coral/Algae habitat (Allen Coral 
 severe-bleaching forecast there). File names unchanged: suffix kn = the tuned k (now simply the k tuned at 30%, rule "k" of 19 / 99).
 Update 2026-12-08 (user): Caribbean map = likelihood of severe bleaching from the observed DHW of May-October 2026; the central estimate of % bleached and the
 Caribbean part of the forecast likelihood map were dropped. "At risk of severe bleaching" = tuned k (kn) in every province, observed or forecast.
+Figures in ../figures/: "at risk" = kn (solid lines), "at high risk" = p50 (dashed lines, only in the files with suffix _high_risk).

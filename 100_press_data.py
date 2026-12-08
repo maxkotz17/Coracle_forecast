@@ -34,13 +34,14 @@ from impact import Impact
 #severe-bleaching forecast there). File names unchanged: suffix kn = the tuned k (now simply the k tuned at 30%, rule "k" of 19 / 99).
 #Update 2026-12-08 (user): Caribbean map = likelihood of severe bleaching from the observed DHW of May-October 2026; the central estimate of % bleached and the
 #Caribbean part of the forecast likelihood map were dropped. "At risk of severe bleaching" = tuned k (kn) in every province, observed or forecast.
+#Figures in ../figures/: "at risk" = kn (solid lines), "at high risk" = p50 (dashed lines, only in the files with suffix _high_risk).
 #Usage: python 100_press_data.py [tag, default <LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed]
 
 tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
 SPEC=next((a for a in sys.argv[1:] if a in ("v2_mixed","v2_linear")),"v2_mixed")
 OUT="figs/Nino_forecast/" + SPEC + "/press/" + tag[:7] + "/data/"
 os.makedirs(OUT,exist_ok=True)
-RULES={"p50":"50% of realisations (conservative lower bound)","kn":"tuned k (main product, frequency bias 1 in the hindcasts)"}
+RULES={"p50":"at high risk: at least 50% of realisations reach severe bleaching","kn":"at risk: tuned k (main product, frequency bias 1 in the hindcasts)"}
 FOCUS=["Western_Indian_Ocean","Coral_Triangle","GBR"]
 ALL=FOCUS+["Caribbean"]
 SRC={"p50":"p50","kn":"k"}               #file suffix -> rule of 19 / 99

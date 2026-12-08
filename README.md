@@ -30,7 +30,7 @@ everything that reads the forecast data (`/esarchive/Coracle/...`) runs on the H
 | **2 Hindcast validation** | HPC: 22 / 57 (observed DHW, member counts), 76 (DHW skill, leave-out and past-only), 79 (DHW k), 26 / 71 / 103 (DHW at the bleaching surveys). Local: 47 / 41 (bleaching probabilities, tuned k), 75 (leave-out), 106 (past-only), 80 / 87 (fixed effects) | `run_l5yo.sh`, `run_expanding_window.sh` (HPC), then `run_validation.sh` |
 | **3 Forecast, per initialisation** | HPC: 05 forecast and counterfactual DHW, 19 per-location metrics and regional time series, 20 exceedance curves, 22 / 88 observed DHW, 99 observed 2026 extent, 57 / 98 Figure 1a series | `run_new_init.sh <init>` |
 | **4 Paper figures and tables** | Figure 1: 108 (past-only and leave-out versions) · Figure 2: 97 (`bleaching high paper`; ≥ 10% version `bleaching paper`) · Figure 3: 92 · Figure 4: 93 `ts` (+ functions of 21) · SI: 78, 94 (skill), 91 (past El Niños), 48-51 (Western Indian Ocean diagnostics) · tables 83 (forecast exposure), 110 (reef area at > 50% / > 33% chance and tuned k), 111 (FAFR), 78 (skill), 86 and 74 (provinces, data sources) | `run_validation.sh` (Figure 1, skill SI), `run_new_init.sh` (Figures 2-4, SI 9-10, tables 83, 110 and 111) |
-| **5 Press figures** | 100_press_data.py (all plotted numbers as csv / geojson), 100_plot_press_figure.py `rule=p50\|kn` | `run_new_init.sh` |
+| **5 Press figures** | 100_press_data.py (all plotted numbers as csv / geojson), 100_plot_press_figure.py | `run_new_init.sh` |
 | **6 Additional views** (not in the paper yet) | 09, 12, 21, 35, 52, 61 / 62, 85, 89 / 91 figures, 95, 97 variants | `run_additional_diagnostics.sh <init>` |
 
 ## Adding a new initialisation (monthly)
@@ -47,9 +47,9 @@ everything that reads the forecast data (`/esarchive/Coracle/...`) runs on the H
 - `data/` all numbers drawn in the press figures, with a `README.txt`: time series and headline numbers per rule
   (`timeseries_<rule>.csv`, `headline_<rule>.csv`), forecast likelihood map (`map_forecast_likelihood.csv`), Caribbean likelihood map
   from the observed heat stress of May-October 2026 (`map_caribbean_likelihood_observed2026.csv`), province outlines (`coral_region_outlines.geojson`).
-- `kn/` (on GitHub) and `p50/` (local only) the same figure elements (.svg with editable text, .png previews) for the two forecast rules: `p50` = at least 50% of
-  the forecast realisations reach severe bleaching (conservative lower bound), `kn` = the tuned threshold used as the main product in the
-  paper. Maps are the same in both; time series and headline numbers differ.
+- `figures/` all figure elements (.svg with editable text, .png previews). Time series and composites come in two versions: "at risk" alone (tuned k,
+  the main product of the paper; data files `_kn`) and, suffix `_high_risk`, "at risk" (solid) together with "at high risk" (dashed; at least 50% of
+  the forecast realisations reach severe bleaching; data files `_p50`). Maps show the likelihood and are the same for both.
 
 Terms: severe bleaching = heat-driven bleaching of at least 30% of coral colonies; percentages are of coral reef area (Allen Coral Atlas);
 "without warming" = the forecast with the local warming associated with current global warming removed.
