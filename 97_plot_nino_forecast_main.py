@@ -103,6 +103,9 @@ if PAPER:
 		d=F[F.region==reg]
 		x=d[d.init==INITS[-1]].sort_values("month")
 		ax.plot(x.month,x.pct,color=FCOL,lw=1.5,solid_capstyle="round",zorder=4)
+		#last observed month -> first forecast month (tuned k) in the observed colour, as the press figures (user 2026-12-08)
+		o=OBS[2026][OBS[2026].region==reg].sort_values("month")
+		ax.plot([o.month.iloc[-1],x.month.iloc[0]],[o.pct.iloc[-1],x.pct.iloc[0]],color=OCOL[2026],lw=1.5,solid_capstyle="round",zorder=5)
 		x=R50.loc[reg].sort_index()
 		ax.plot(x.index,x.pct,color=FCOL,lw=1.3,ls=(0,(3,1.5)),zorder=3)
 		ax.set_title("     " + lab[reg],loc="left",fontsize=8,fontweight="bold",pad=4)
