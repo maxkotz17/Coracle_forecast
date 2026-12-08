@@ -12,7 +12,8 @@ preinit=importlib.import_module("04_preinit_obs")
 #in the window, from observed CoralTemp DHW (scenario fact) and from DHW without current warming (cf = hotspot - central slope x dGMT, as 99 but the central regression slope of 18).
 #rule "central" = central impact-model parameters and central slope (no tuned k, no realisations); for comparison "k" / "p50" = 99's rules, met in at least one month of the window
 #(1000 realisations: parameter draw x slope sample).
-#Output: OUT_DIR/obs_central_2026_<region>.csv (copy to data/). Usage (HPC, 8 CPUs, ~5 min): python 112_obs_central_2026.py [region, default Caribbean] [first month] [last month]
+#Output: OUT_DIR/obs_central_2026_<region>.csv; per reef location obs_likelihood_2026_<region>.csv = fraction of the 1000 realisations reaching bleaching >= 30% at any time in the window
+#(P30_fact, P30_cf; press maps, 100_press_data.py) and k_fact / k_cf = the tuned-k rule met in at least one month (copy both to data/). Usage (HPC, 8 CPUs, ~5 min): python 112_obs_central_2026.py [region, default Caribbean] [first month] [last month]
 
 args=sys.argv[1:]
 REG=args[0] if args else "Caribbean"
@@ -34,6 +35,7 @@ def monthly_dhw(h):
 	d[83:]=(c[84:]-c[:-84])/7
 	return np.stack([np.nanmax(d[months==m],axis=0) for m in umonths])
 rows=[]
+locs=[]
 area=0
 for part in range(1,9):
 	S,_=load_slopes("pixels" + str(part))
@@ -49,6 +51,7 @@ for part in range(1,9):
 	w=reef_weights(ids)
 	models=np.full(len(ids),REG)
 	F=monthly_dhw(H)
+	loc=pd.DataFrame({"coord_id":ids})
 	_,sample_idx=realisation_map(1,S.shape[0])
 	Cs=np.stack([monthly_dhw(H-S[s][doy-1]*dGMT) for s in range(S.shape[0])])
 	for scen,cen in [("fact",F),("cf",monthly_dhw(H-c[doy-1]*dGMT))]:
@@ -58,20 +61,26 @@ for part in range(1,9):
 		rows.append((scen,"mean_bleaching","",w@b))
 		rows.append((scen,"mean_peak_dhw","",w@cen.max(0)))
 		p=[]
+		hit=np.zeros((len(ids),N_REAL),bool)
 		for mi in range(len(umonths)):
 			X=np.broadcast_to(F[mi][:,None],(len(ids),N_REAL)) if scen=="fact" else Cs[sample_idx,mi,:].T
 			Bm=np.clip(IM.bleach(X,models,eps=eps),0,100)
+			hit|=Bm>=30
 			p.append([(Bm>=t).mean(1) for t in (10,30)])
 		p=np.array(p).max(0)
+		loc["P30_" + scen]=hit.mean(1)
+		loc["k_" + scen]=p[1]>=KK[30]
 		for i,t in enumerate((10,30)):
 			rows.append((scen,"k",t,w@(p[i]>=KK[t])))
 			rows.append((scen,"p50",t,w@(p[i]>=0.5)))
+	locs.append(loc)
 	area+=w.sum()
 	print("Part",part,len(ids),"locations",flush=True)
 T=pd.DataFrame(rows,columns=["scenario","rule","threshold","value"]).groupby(["rule","threshold","scenario"]).value.sum().reset_index()
 T["value"]/=area
 T.loc[T.rule.isin(["central","k","p50"]),"value"]*=100
 T.insert(0,"region",REG)
+pd.concat(locs).to_csv(OUT_DIR + "obs_likelihood_2026_" + REG + ".csv",index=False)
 T["window"]=A + "/" + B
 T.to_csv(OUT_DIR + "obs_central_2026_" + REG + ".csv",index=False)
 print(T.round(2).to_string())
