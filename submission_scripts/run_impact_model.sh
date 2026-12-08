@@ -57,7 +57,7 @@ for i in $INITS; do
 	fetch $FA/pixel_metrics_${T}_$SPEC.csv $FA/region_timeseries_pixels_${T}_$SPEC.csv $FA/forecast_stats_pixels_${T}_leads2-7_$SPEC.csv \
 		$FA/FAFR_curves_pixels_${T}_leads2-7_$SPEC.csv $FA/exceedance_curves_pixels_${T}_leads2-7_$SPEC.csv data
 done
-fetch $FA/hindcast_event_2015_$SPEC.csv $FA/hindcast_event_2023_$SPEC.csv $FA/obs_cf_2026_$SPEC.csv $FA/obs_central_2026_Caribbean.csv data
+fetch $FA/hindcast_event_2015_$SPEC.csv $FA/hindcast_event_2023_$SPEC.csv $FA/obs_cf_2026_$SPEC.csv $FA/obs_central_2026_Caribbean.csv $FA/obs_likelihood_2026_Caribbean.csv data
 
 # 5 tables and figures (local)
 run $PY 86_province_mapping_table.py

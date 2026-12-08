@@ -20,6 +20,9 @@ the coastlines):
 | `map_caribbean_likelihood_observed2026` | Likelihood of severe bleaching, May - October 2026 (from observed heat stress) | `map_caribbean_likelihood_observed2026.csv` |
 
 - `_high_risk` in a figure name: "at risk" (solid lines) and "at high risk" (dashed lines) together; adds `timeseries_p50.csv` and `headline_p50.csv`.
+- Both map files also hold the likelihood without current global warming for the same cells (column `likelihood_without_warming_pct`, next to
+  `likelihood_pct`); it is not drawn in the figures. In a few cells (e.g. SW Madagascar, Gulf of Carpentaria) it is slightly higher than with warming,
+  because the estimated local temperature trend there is weak or negative in the season that matters.
 - `_outlines` in a figure name: with the outlines of the regions (`coral_region_outlines.geojson`).
 - At risk (`_kn` files) = the main forecast product, with a threshold tuned so that the number of severe bleaching events predicted for past
   years matches the number observed. At high risk (`_p50` files) = at least a 50% chance of severe bleaching.

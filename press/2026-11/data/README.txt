@@ -14,10 +14,13 @@ written once per initialisation to press/<init>/data/ (press/100_plot_press_figu
  map_forecast_likelihood.csv   0.25 deg cells: likelihood (%) of severe bleaching at any time in lead months 2-7 = median over the
                           cell's reef locations of the fraction of the 1000 realisations (51 members x warming-slope samples x impact-model
                           parameter draws) reaching 30% (19's P_Bleaching30_fact); the same for both rules
-                          Western Indian Ocean, Coral Triangle and GBR only (Tropical Atlantic: next file)
+                          Western Indian Ocean, Coral Triangle and GBR only (Tropical Atlantic: next file).
+                          likelihood_pct = the forecast; likelihood_without_warming_pct = the same forecast without current global warming
  map_caribbean_likelihood_observed2026.csv   0.25 deg cells of the Caribbean: likelihood (%) of severe bleaching at any time in May-October
                           2026 given the OBSERVED heat stress (not a forecast) = median over the cell's reef locations of the fraction of
-                          the 1000 impact-model parameter draws reaching 30% at the peak observed monthly DHW (peak_dhw, 88)
+                          the 1000 impact-model parameter draws reaching 30% at the peak observed monthly DHW (peak_dhw, 88).
+                          likelihood_pct = with the observed heat stress; likelihood_without_warming_pct = with current global warming
+                          removed from the observed temperatures (1000 parameter draws x warming-slope samples, 112)
  coral_region_outlines.geojson   smoothed outlines of the coral reef provinces (lon / lat): Western Indian Ocean, Coral Triangle (minus its
                           neighbours), GBR (2 deg buffer, 6 deg closing of all reef locations) and Caribbean (map box only, 0.6 / 1.5 deg)
  README.txt               this description
