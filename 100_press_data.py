@@ -20,7 +20,7 @@ from impact import Impact
 #                          parameter draws) reaching 30% (19's P_Bleaching30_fact); the same for both rules
 # map_caribbean_observed2026.csv   0.25 deg cells of the Caribbean: peak observed monthly DHW of May-October 2026 (median over the cell's
 #                          locations, 88) and heat-driven bleaching (%) predicted from it (impact model, central parameters); rule-free
-# province_outlines.geojson   smoothed outlines of the coral reef provinces (lon / lat): Western Indian Ocean, Coral Triangle (minus its
+# coral_region_outlines.geojson   smoothed outlines of the coral reef provinces (lon / lat): Western Indian Ocean, Coral Triangle (minus its
 #                          neighbours), GBR (2 deg buffer, 6 deg closing of all reef locations) and Caribbean (map box only, 0.6 / 1.5 deg)
 # README.txt               this description
 #Rules (user 2026-12-02: both versions stored and plotted the same way): p50 = a reef location counts as severely bleached when >= 50%
@@ -95,9 +95,16 @@ ENV={reg:envelope(reg,2,6) for reg in FOCUS}
 ENV["Caribbean"]=envelope("Caribbean",0.6,1.5,EXT_CA)          #tighter: the global smoothing spans the whole Gulf at this scale
 #Coral Triangle minus its neighbours, so outlines meet instead of crossing (Torres Strait, Andaman Sea / Bay of Bengal)
 ENV["Coral_Triangle"]=ENV["Coral_Triangle"].difference(shapely.union_all([ENV["GBR"],ENV["Western_Indian_Ocean"]]))
+#Western Indian Ocean as one outline (user 2026-12-08): its Myanmar reefs joined to Sri Lanka by a band across the Bay of Bengal (no reefs in it),
+#corners rounded; never into the Coral Triangle (only a reef-free sliver of its outline at 91E, 15N is cut off)
+ENV["Coral_Triangle"]=ENV["Coral_Triangle"].difference(shapely.box(90,14.68,91.5,16))
+w=ENV["Western_Indian_Ocean"]
+band=shapely.LineString([(81.5,10.5),(92.5,16.5)]).buffer(2)
+ENV["Western_Indian_Ocean"]=w.union(w.union(band).buffer(2).buffer(-2).intersection(shapely.box(79,5,97,24)).difference(ENV["Coral_Triangle"])).simplify(0.2)
+assert ENV["Western_Indian_Ocean"].geom_type=="Polygon"
 gj={"type":"FeatureCollection","features":[{"type":"Feature","properties":{"region":r,"province":rlab[r]},
 	"geometry":json.loads(shapely.to_geojson(g))} for r,g in ENV.items()]}
-json.dump(gj,open(OUT + "province_outlines.geojson","w"))
+json.dump(gj,open(OUT + "coral_region_outlines.geojson","w"))
 
 #### README ####
 src=open(__file__).read().split("#Usage")[0]

@@ -32,7 +32,7 @@ from skillplots import rlab
 # timeseries_<province>     one time series per province with a severe-bleaching forecast (incl. Tropical Atlantic; no NW Pacific since 2026-12-06); timeseries_legend
 #Map quantity: likelihood of bleaching >= 30% at any time in lead months 2-7 (0.25 deg cells; OrRd), colour bar "Likelihood of severe
 #bleaching (%)". Only reefs with a forecast are drawn (user 2026-11-30: no "other reefs"). _outlines: with the coral reef province outlines
-#(province_outlines.geojson); the composite's leader lines point to the outline either way.
+#(coral_region_outlines.geojson); the composite's leader lines point to the outline either way.
 #Time series: % of reef area with severe bleaching under the rule, forecast (red) and forecast without current warming (blue) of the latest
 #initialisation; observed August-October 2026 (black) and observed without warming (blue); the segment from the last observed month to the
 #first forecast month is drawn in the observed colour (the forecast starts in the initialisation month). Header "Up to X% of reefs (Y%
@@ -69,7 +69,7 @@ MP=pd.read_csv(DATA + "map_forecast_likelihood.csv").sort_values("likelihood_pct
 MO=pd.read_csv(DATA + "map_caribbean_observed2026.csv").sort_values("bleaching_pct")
 T=pd.read_csv(DATA + "timeseries_" + RULE + ".csv",parse_dates=["month"])
 H=pd.read_csv(DATA + "headline_" + RULE + ".csv").set_index("region")
-ENV={f["properties"]["region"]:shapely.geometry.shape(f["geometry"]) for f in json.load(open(DATA + "province_outlines.geojson"))["features"]}
+ENV={f["properties"]["region"]:shapely.geometry.shape(f["geometry"]) for f in json.load(open(DATA + "coral_region_outlines.geojson"))["features"]}
 F=T[T.series.str.startswith("forecast")]
 X0=T[T.series=="observed"].month.min()
 W0,W1=F.month.min(),F.month.max()

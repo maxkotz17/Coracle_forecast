@@ -15,7 +15,7 @@ written once per initialisation to figs/Nino_forecast/<spec>/press/<init>/data/ 
                           parameter draws) reaching 30% (19's P_Bleaching30_fact); the same for both rules
  map_caribbean_observed2026.csv   0.25 deg cells of the Caribbean: peak observed monthly DHW of May-October 2026 (median over the cell's
                           locations, 88) and heat-driven bleaching (%) predicted from it (impact model, central parameters); rule-free
- province_outlines.geojson   smoothed outlines of the coral reef provinces (lon / lat): Western Indian Ocean, Coral Triangle (minus its
+ coral_region_outlines.geojson   smoothed outlines of the coral reef provinces (lon / lat): Western Indian Ocean, Coral Triangle (minus its
                           neighbours), GBR (2 deg buffer, 6 deg closing of all reef locations) and Caribbean (map box only, 0.6 / 1.5 deg)
  README.txt               this description
 Rules (user 2026-12-02: both versions stored and plotted the same way): p50 = a reef location counts as severely bleached when >= 50%

@@ -46,8 +46,8 @@ everything that reads the forecast data (`/esarchive/Coracle/...`) runs on the H
 `figs/Nino_forecast/v2_mixed/press/<init>/`:
 - `data/` all numbers drawn in the press figures, with a `README.txt`: time series and headline numbers per rule
   (`timeseries_<rule>.csv`, `headline_<rule>.csv`), forecast likelihood map (`map_forecast_likelihood.csv`), Caribbean 2026 observed map
-  (`map_caribbean_observed2026.csv`), province outlines (`province_outlines.geojson`).
-- `p50/` and `kn/` the same figure elements (.svg with editable text, .png previews) for the two forecast rules: `p50` = at least 50% of
+  (`map_caribbean_observed2026.csv`), province outlines (`coral_region_outlines.geojson`).
+- `kn/` (on GitHub) and `p50/` (local only) the same figure elements (.svg with editable text, .png previews) for the two forecast rules: `p50` = at least 50% of
   the forecast realisations reach severe bleaching (conservative lower bound), `kn` = the tuned threshold used as the main product in the
   paper. Maps are the same in both; time series and headline numbers differ.
 
