@@ -4,7 +4,7 @@ import json
 import numpy as np
 import pandas as pd
 import shapely
-from coracle_utils import LATEST_INIT,forecast_cells
+from coracle_utils import LATEST_INIT,N_REAL,forecast_cells,reef_weights
 from skillplots import rlab
 from impact import Impact
 
@@ -18,8 +18,10 @@ from impact import Impact
 # map_forecast_likelihood.csv   0.25 deg cells: likelihood (%) of severe bleaching at any time in lead months 2-7 = median over the
 #                          cell's reef locations of the fraction of the 1000 realisations (51 members x warming-slope samples x impact-model
 #                          parameter draws) reaching 30% (19's P_Bleaching30_fact); the same for both rules
-# map_caribbean_observed2026.csv   0.25 deg cells of the Caribbean: peak observed monthly DHW of May-October 2026 (median over the cell's
-#                          locations, 88) and heat-driven bleaching (%) predicted from it (impact model, central parameters); rule-free
+#                          Western Indian Ocean, Coral Triangle and GBR only (Tropical Atlantic: next file)
+# map_caribbean_likelihood_observed2026.csv   0.25 deg cells of the Caribbean: likelihood (%) of severe bleaching at any time in May-October
+#                          2026 given the OBSERVED heat stress (not a forecast) = median over the cell's reef locations of the fraction of
+#                          the 1000 impact-model parameter draws reaching 30% at the peak observed monthly DHW (peak_dhw, 88)
 # coral_region_outlines.geojson   smoothed outlines of the coral reef provinces (lon / lat): Western Indian Ocean, Coral Triangle (minus its
 #                          neighbours), GBR (2 deg buffer, 6 deg closing of all reef locations) and Caribbean (map box only, 0.6 / 1.5 deg)
 # README.txt               this description
@@ -29,6 +31,8 @@ from impact import Impact
 #the same rule on observed DHW (lead-0 k for kn).
 #Update 2026-12-06 (user): only reef cells with Coral/Algae habitat (Allen Coral Atlas) are shown; no NW Pacific (its bleaching model does not reach 30%, so there is no
 #severe-bleaching forecast there). File names unchanged: suffix kn = the tuned k (now simply the k tuned at 30%, rule "k" of 19 / 99).
+#Update 2026-12-08 (user): Caribbean map = likelihood of severe bleaching from the observed DHW of May-October 2026; the central estimate of % bleached and the
+#Caribbean part of the forecast likelihood map were dropped. "At risk of severe bleaching" = tuned k (kn) in every province, observed or forecast.
 #Usage: python 100_press_data.py [tag, default <LATEST_INIT>_dGMT2025_coraltemp] [spec, default v2_mixed]
 
 tag=next((a for a in sys.argv[1:] if a.startswith("20")),LATEST_INIT + "_dGMT2025_coraltemp")
@@ -72,7 +76,7 @@ for rule in RULES:
 	print(rule,"\n",H.round(0).to_string())
 
 #### Maps (rule-free) ####
-P=cells(pd.read_csv("data/pixel_metrics_" + tag + "_" + SPEC + ".csv").query("valid_Bleaching30"))
+P=cells(pd.read_csv("data/pixel_metrics_" + tag + "_" + SPEC + ".csv").query("valid_Bleaching30 and region in @FOCUS"))
 MP=P.groupby(["region","lat","lon"]).P_Bleaching30_fact.median().reset_index()
 MP["likelihood_pct"]=(100*MP.pop("P_Bleaching30_fact")).round(1)
 MP.insert(1,"province",MP.region.map(rlab))
@@ -80,9 +84,16 @@ MP.to_csv(OUT + "map_forecast_likelihood.csv",index=False)
 X=pd.read_parquet("data/obs_dhw_nino_windows.parquet")
 X=X[(X.month>="2026-05-01")&(X.month<="2026-10-01")]
 OB=LA[(LA.region=="Caribbean")&forecast_cells(LA.coord_id.values,LA.region.values)].set_index("coord_id").join(X.groupby("coord_id").dhw.max().rename("peak_dhw"),how="inner").dropna(subset=["peak_dhw"])
-OB["bleaching_pct"]=np.clip(Impact(SPEC).bleach(OB.peak_dhw.values,np.full(len(OB),"Caribbean")),0,100)
-MO=inbox(cells(OB),EXT_CA).groupby(["lat","lon"])[["peak_dhw","bleaching_pct"]].median().round(2).reset_index()
-MO.to_csv(OUT + "map_caribbean_observed2026.csv",index=False)
+IM=Impact(SPEC)
+B=IM.bleach(np.broadcast_to(OB.peak_dhw.values[:,None],(len(OB),N_REAL)),np.full(len(OB),"Caribbean"),eps=IM.draws(N_REAL,np.random.default_rng(42)))     #draws as 19 / 99
+OB["likelihood_pct"]=100*(B>=30).mean(1)        #bleaching increases with DHW, so the peak month gives the likelihood at any time of the season
+k0=pd.read_csv("model_outputs/" + SPEC + "/t30/bleaching_agreement_k_regional_allyears.csv").set_index(["group","lead"]).k[("Caribbean",0)]
+w=reef_weights(OB.index.values)
+print("Tropical Atlantic, observed May-October 2026: % of reef area at risk of severe bleaching (tuned k",k0,"):",round(100*w@(OB.likelihood_pct>=100*k0)/w.sum(),2))
+MO=inbox(cells(OB),EXT_CA).groupby(["lat","lon"])[["peak_dhw","likelihood_pct"]].median().reset_index()
+MO["peak_dhw"]=MO.peak_dhw.round(2)
+MO["likelihood_pct"]=MO.likelihood_pct.round(1)
+MO.to_csv(OUT + "map_caribbean_likelihood_observed2026.csv",index=False)
 
 #### Province outlines ####
 def envelope(reg,buf,close,ext=None):

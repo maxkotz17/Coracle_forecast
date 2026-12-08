@@ -26,9 +26,9 @@ from skillplots import rlab
 #show the likelihood (rule-free). Every element as .svg (editable text, svg.fonttype none) with a .png preview (user 2026-11-30):
 # composite[_outlines]      map of the Western Indian Ocean - Coral Triangle - GBR with the three pop-out time series (+ .pdf)
 # map_indopacific[_outlines]                       that map alone
-# map_caribbean_forecast[_outlines]                the Caribbean (not the whole Tropical Atlantic province) alone, same quantity
-# map_caribbean_observed2026[_outlines]            the Caribbean: heat-driven bleaching (%) predicted at each reef location from its
-#                                                  peak observed monthly DHW of the 2026 summer season (May-October 2026)
+# map_caribbean_likelihood_observed2026[_outlines]   the Caribbean (not the whole Tropical Atlantic province) alone: likelihood of severe
+#                                                  bleaching in May-October 2026 from the observed DHW (user 2026-12-08; replaces the maps of
+#                                                  the forecast likelihood and of the central estimate of % bleached)
 # timeseries_<province>     one time series per province with a severe-bleaching forecast (incl. Tropical Atlantic; no NW Pacific since 2026-12-06); timeseries_legend
 #Map quantity: likelihood of bleaching >= 30% at any time in lead months 2-7 (0.25 deg cells; OrRd), colour bar "Likelihood of severe
 #bleaching (%)". Only reefs with a forecast are drawn (user 2026-11-30: no "other reefs"). _outlines: with the coral reef province outlines
@@ -66,7 +66,7 @@ def save(fig,name,pdf=False):
 
 #### Data (100_press_data.py) ####
 MP=pd.read_csv(DATA + "map_forecast_likelihood.csv").sort_values("likelihood_pct")
-MO=pd.read_csv(DATA + "map_caribbean_observed2026.csv").sort_values("bleaching_pct")
+MO=pd.read_csv(DATA + "map_caribbean_likelihood_observed2026.csv").sort_values("likelihood_pct")
 T=pd.read_csv(DATA + "timeseries_" + RULE + ".csv",parse_dates=["month"])
 H=pd.read_csv(DATA + "headline_" + RULE + ".csv").set_index("region")
 ENV={f["properties"]["region"]:shapely.geometry.shape(f["geometry"]) for f in json.load(open(DATA + "coral_region_outlines.geojson"))["features"]}
@@ -77,8 +77,6 @@ W0,W1=F.month.min(),F.month.max()
 #### Map helpers ####
 P_BOUNDS=[0,20,40,60,80,100]
 P_CMAP=mcolors.ListedColormap(plt.get_cmap("OrRd")(np.linspace(0.2,1,len(P_BOUNDS)-1)))
-B_BOUNDS=[0,10,20,30,40,50,60]
-B_CMAP=mcolors.ListedColormap(plt.get_cmap("RdPu")(np.linspace(0.15,1,len(B_BOUNDS))))
 def map_axes(fig,rect,ext):
 	"""Equal Earth map clipped to ext along meridians / parallels (curved sides), Coracle background."""
 	central=(ext[0]+ext[1])/2
@@ -181,16 +179,13 @@ for draw in [False,True]:
 		outline(axm,proj,reg,EXT_IP,draw)
 	colorbar(fig,[0.09,0.84,0.17,0.025],P_CMAP,norm,P_BOUNDS,P_TITLE,P_LAB)
 	save(fig,"map_indopacific" + sx)
-	#Caribbean: forecast probability and observed 2026 bleaching
-	for name,D,col,cmap,bounds,title,lab,ext_ in [
-			("map_caribbean_forecast",MP[MP.region=="Caribbean"],"likelihood_pct",P_CMAP,P_BOUNDS,P_TITLE,P_LAB,False),
-			("map_caribbean_observed2026",MO,"bleaching_pct",B_CMAP,B_BOUNDS,"Estimated bleaching in 2026 (% of corals)",None,True)]:
-		fig=plt.figure(figsize=(WIDTH*0.6,3.2))
-		axm,proj=map_axes(fig,[0,0.14,1,0.86],EXT_CA)
-		norm=points(axm,inbox(D,EXT_CA),col,cmap,bounds,4,extend=ext_)
-		outline(axm,proj,"Caribbean",EXT_CA,draw,min_area=0.3)
-		colorbar(fig,[0.3,0.05,0.4,0.025],cmap,norm,bounds,title,lab,extend=ext_)
-		save(fig,name + sx)
+	#Caribbean: likelihood from the observed DHW of May-October 2026
+	fig=plt.figure(figsize=(WIDTH*0.6,3.2))
+	axm,proj=map_axes(fig,[0,0.14,1,0.86],EXT_CA)
+	norm=points(axm,inbox(MO,EXT_CA),"likelihood_pct",P_CMAP,P_BOUNDS,4)
+	outline(axm,proj,"Caribbean",EXT_CA,draw,min_area=0.3)
+	colorbar(fig,[0.3,0.05,0.4,0.025],P_CMAP,norm,P_BOUNDS,"Likelihood of severe bleaching, May\u2013October 2026 (%)",P_LAB)
+	save(fig,"map_caribbean_likelihood_observed2026" + sx)
 
 #### Time series, one file per province ####
 for reg in ALL:

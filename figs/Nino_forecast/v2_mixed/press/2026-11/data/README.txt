@@ -13,8 +13,10 @@ written once per initialisation to figs/Nino_forecast/<spec>/press/<init>/data/ 
  map_forecast_likelihood.csv   0.25 deg cells: likelihood (%) of severe bleaching at any time in lead months 2-7 = median over the
                           cell's reef locations of the fraction of the 1000 realisations (51 members x warming-slope samples x impact-model
                           parameter draws) reaching 30% (19's P_Bleaching30_fact); the same for both rules
- map_caribbean_observed2026.csv   0.25 deg cells of the Caribbean: peak observed monthly DHW of May-October 2026 (median over the cell's
-                          locations, 88) and heat-driven bleaching (%) predicted from it (impact model, central parameters); rule-free
+                          Western Indian Ocean, Coral Triangle and GBR only (Tropical Atlantic: next file)
+ map_caribbean_likelihood_observed2026.csv   0.25 deg cells of the Caribbean: likelihood (%) of severe bleaching at any time in May-October
+                          2026 given the OBSERVED heat stress (not a forecast) = median over the cell's reef locations of the fraction of
+                          the 1000 impact-model parameter draws reaching 30% at the peak observed monthly DHW (peak_dhw, 88)
  coral_region_outlines.geojson   smoothed outlines of the coral reef provinces (lon / lat): Western Indian Ocean, Coral Triangle (minus its
                           neighbours), GBR (2 deg buffer, 6 deg closing of all reef locations) and Caribbean (map box only, 0.6 / 1.5 deg)
  README.txt               this description
@@ -24,3 +26,5 @@ frequency bias of 1 in the hindcasts (the main product of the paper, Figure 2). 
 the same rule on observed DHW (lead-0 k for kn).
 Update 2026-12-06 (user): only reef cells with Coral/Algae habitat (Allen Coral Atlas) are shown; no NW Pacific (its bleaching model does not reach 30%, so there is no
 severe-bleaching forecast there). File names unchanged: suffix kn = the tuned k (now simply the k tuned at 30%, rule "k" of 19 / 99).
+Update 2026-12-08 (user): Caribbean map = likelihood of severe bleaching from the observed DHW of May-October 2026; the central estimate of % bleached and the
+Caribbean part of the forecast likelihood map were dropped. "At risk of severe bleaching" = tuned k (kn) in every province, observed or forecast.
