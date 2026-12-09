@@ -1,6 +1,7 @@
 Data of the press figures, initialisation 2026-11 (v2_mixed), written by 100_press_data.py.
 All percentages are % of coral reef area (Allen Coral Atlas Coral/Algae area). Severe bleaching = heat-driven bleaching of at least 30%
-of coral colonies. 'Without warming' = the same forecast with the local sea-surface warming associated with current global warming removed.
+of coral colonies. Heat stress = Degree Heating Weeks (DHW) of at least 4 degC-weeks.
+'Without warming' = the same forecast with the local sea-surface warming associated with current global warming removed.
 Months are the first day of each calendar month. Rules: p50 = at high risk: at least 50% of realisations reach severe bleaching; kn = at risk: tuned k (main product, frequency bias 1 in the hindcasts).
 
 Press-figure data (user 2026-12-02): every number drawn in the press figures, as plain files for the press team's graphic designer,
@@ -21,6 +22,10 @@ written once per initialisation to press/<init>/data/ (press/100_plot_press_figu
                           the 1000 impact-model parameter draws reaching 30% at the peak observed monthly DHW (peak_dhw, 88).
                           likelihood_pct = with the observed heat stress; likelihood_without_warming_pct = with current global warming
                           removed from the observed temperatures (1000 parameter draws x warming-slope samples, 112)
+ heat_stress_timeseries.csv   (user 2026-12-09, press version of Figure 1a) % of coral reef area exposed to heat stress (DHW >= 4 degC-weeks) per month
+                          since January 2015 (98, five forecast provinces, 50% of members 0-24); series = observed (CoralTemp), hindcast (every
+                          earlier initialisation, lead months 1-7, only target months up to the last observed month) and forecast (latest
+                          initialisation, lead months 1-7); initialisation / lead_month empty for observed. Plotted by press/101_plot_heat_stress_figure.py
  coral_region_outlines.geojson   smoothed outlines of the coral reef provinces (lon / lat): Western Indian Ocean, Coral Triangle (minus its
                           neighbours), GBR (2 deg buffer, 6 deg closing of all reef locations) and Caribbean (map box only, 0.6 / 1.5 deg)
  README.txt               this description

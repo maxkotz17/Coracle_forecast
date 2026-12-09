@@ -26,6 +26,10 @@ from impact import Impact
 #                          the 1000 impact-model parameter draws reaching 30% at the peak observed monthly DHW (peak_dhw, 88).
 #                          likelihood_pct = with the observed heat stress; likelihood_without_warming_pct = with current global warming
 #                          removed from the observed temperatures (1000 parameter draws x warming-slope samples, 112)
+# heat_stress_timeseries.csv   (user 2026-12-09, press version of Figure 1a) % of coral reef area exposed to heat stress (DHW >= 4 degC-weeks) per month
+#                          since January 2015 (98, five forecast provinces, 50% of members 0-24); series = observed (CoralTemp), hindcast (every
+#                          earlier initialisation, lead months 1-7, only target months up to the last observed month) and forecast (latest
+#                          initialisation, lead months 1-7); initialisation / lead_month empty for observed. Plotted by press/101_plot_heat_stress_figure.py
 # coral_region_outlines.geojson   smoothed outlines of the coral reef provinces (lon / lat): Western Indian Ocean, Coral Triangle (minus its
 #                          neighbours), GBR (2 deg buffer, 6 deg closing of all reef locations) and Caribbean (map box only, 0.6 / 1.5 deg)
 # README.txt               this description
@@ -108,6 +112,20 @@ MO["peak_dhw"]=MO.peak_dhw.round(2)
 MO[list(LIK)]=MO[list(LIK)].round(1)
 MO.to_csv(OUT + "map_caribbean_likelihood_observed2026.csv",index=False)
 
+#### Heat stress since 2015 (Figure 1a, press version) ####
+G=pd.read_csv("data/skill/global_extent_by_init.csv",parse_dates=["init","target"]).query("threshold==4 and target>='2015-01-01'")
+I=pd.Timestamp(tag[:7] + "-01")
+assert (G.init==I).any(),"98's extent series lacks the initialisation " + tag[:7]
+Ob=G.dropna(subset=["obs_pct"]).drop_duplicates("target")
+Hc=G[(G.init<I)&(G.target<=Ob.target.max())]
+Fc=G[G.init==I]
+HS=pd.concat([Ob.assign(series="observed",init=pd.NaT,lead_month=np.nan,pct=Ob.obs_pct),Hc.assign(series="hindcast",pct=Hc.fc_pct),
+	Fc.assign(series="forecast",pct=Fc.fc_pct)])
+HS=pd.DataFrame({"series":HS.series,"initialisation":HS.init.dt.strftime("%Y-%m"),"lead_month":HS.lead_month.astype("Int64"),
+	"month":HS.target.dt.strftime("%Y-%m-%d"),"pct_reef_area":HS.pct.round(2)})
+HS=HS.sort_values(["initialisation","month"],na_position="first").sort_values("series",key=lambda s:s.map({"observed":0,"hindcast":1,"forecast":2}),kind="stable")
+HS.to_csv(OUT + "heat_stress_timeseries.csv",index=False)
+
 #### Province outlines ####
 def envelope(reg,buf,close,ext=None):
 	x=LA[LA.region==reg]
@@ -134,7 +152,8 @@ json.dump(gj,open(OUT + "coral_region_outlines.geojson","w"))
 src=open(__file__).read().split("#Usage")[0]
 txt=("Data of the press figures, initialisation " + tag[:7] + " (" + SPEC + "), written by 100_press_data.py.\n"
 	"All percentages are % of coral reef area (Allen Coral Atlas Coral/Algae area). Severe bleaching = heat-driven bleaching of at least 30%\n"
-	"of coral colonies. 'Without warming' = the same forecast with the local sea-surface warming associated with current global warming removed.\n"
+	"of coral colonies. Heat stress = Degree Heating Weeks (DHW) of at least 4 degC-weeks.\n"
+	"'Without warming' = the same forecast with the local sea-surface warming associated with current global warming removed.\n"
 	"Months are the first day of each calendar month. Rules: " + "; ".join(k + " = " + v for k,v in RULES.items()) + ".\n\n"
 	+ "\n".join(l[1:] for l in src.splitlines() if l.startswith("#") and not l.startswith("#!")))
 open(OUT + "README.txt","w").write(txt + "\n")

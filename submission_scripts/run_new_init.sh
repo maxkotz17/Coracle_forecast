@@ -54,6 +54,7 @@ run $PY 108_plot_skill_overview.py     #Figure 1a includes the new initialisatio
 # Press figures (data for the press team in press/<init>/data/, figures in press/<init>/figures/)
 run_or_stop $PY 100_press_data.py $TAG $SPEC
 run $PY press/100_plot_press_figure.py $INIT
+run $PY press/101_plot_heat_stress_figure.py $INIT
 step "done ($FAILED local steps failed); other views of the forecast: submission_scripts/run_additional_diagnostics.sh $INIT"
 grep -l "Traceback" $L/*.log || true
 [ $FAILED -eq 0 ]
