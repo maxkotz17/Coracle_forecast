@@ -82,7 +82,7 @@ Ecoregion×Month, Conley 200 km); fixed effects cancel in attributable changes.
   the same folder; Figure 2 = `nino_forecast_bleaching_k_high_paper`, its >= 10% version for the SI / ED = `nino_forecast_bleaching_k_paper` (97); Figure 3 = 92; Figure 4 = 93 `ts`. The spatial (within-season / month) skill is no
   longer computed (legacy/75, legacy/76). Latest initialisation stays November 2026 (user 2026-12-06).
 - Paper figures since 2026-12-08 (user): Figure 2 (and its >= 10% version) shows only the latest initialisation (tuned k solid, 50% rule dashed) and 2026 observed up to the month before it, one observed line per
-  event with the tuned k; Figure 3 = four maps stacked vertically (a peak DHW, b P(DHW >= 4), c peak bleaching, d P(bleaching >= 30%)); Figure 4 = a-c time series, d FAFR map, e FAFR curves (exceedance curves
+  event with the tuned k (2026 also with the 50% rule, black dashed; user 2026-12-10); Figure 3 = four maps stacked vertically (a peak DHW, b P(DHW >= 4), c peak bleaching, d P(bleaching >= 30%)); Figure 4 = a-c time series, d FAFR map, e FAFR curves (exceedance curves
   dropped; still in 93 without `ts`). Labels: "Share of reef area at risk of severe bleaching (%)", "tuned risk" = tuned k, "50% risk" = 50% rule. Previous versions: `archive/paper_figs_2026-12-07/`.
 - Previous outputs: `archive/pre_coralmask_2026-12-06/`, HPC `forecast_attr/archive_pre_coralmask_2026-12-06/`. Scripts moved to legacy/: 23, 24, 59, former 75, 76, 78, 94, 96, 98, 104, 106, 108.
 

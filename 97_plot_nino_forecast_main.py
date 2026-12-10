@@ -32,7 +32,7 @@ apply_figstyle()
 #legend in the sixth slot), SI / Extended Data version = "bleaching paper" (>= 10%: Global + five provinces incl. NW Pacific); rule k = k tuned at the threshold shown.
 #Global = % of the reef area of all five forecast provinces at both thresholds.
 #2026-12-08 (user), paper variants: only the latest initialisation (tuned k solid, 50% rule dashed) and 2026 observed up to the month before it; one observed line per event, all with
-#the tuned k (lead-0 k); y axis "at risk of severe bleaching".
+#the tuned k (lead-0 k); y axis "at risk of severe bleaching". 2026-12-10 (user): 2026 observed also under the 50% rule (black dashed, in the legend).
 #Usage: python 97_plot_nino_forecast_main.py [bleaching|dhw] [spec, default v2_mixed] [rule=k|p50, default k] [high] [uncertainty[=raw]] [paper]
 #-> figs/Nino_forecast/<spec>/nino_forecast_<bleaching|dhw>_<rule>[_high][_unc|_uncraw|_paper].png
 
@@ -94,6 +94,9 @@ if PAPER:
 	ylab={"DHW":"Share of reef area experiencing DHW ≥ " + str(TD) + " °C-weeks (%)",
 		"Bleaching":"Share of reef area at risk of " + ("severe bleaching (%)" if HIGH else "bleaching ≥ " + str(TB) + "% (%)")}
 	OBS[2026]=OBS[2026][OBS[2026].month<W0]
+	#observed 2026 under the 50% rule, black dashed (user 2026-12-10), joined to the first month of the 50%-rule forecast
+	O50=pd.read_csv("data/obs_nino_region_timeseries_" + SPEC + "_p50" + ("_high" if HIGH else "") + ".csv",parse_dates=["month"])
+	O50=O50[(O50.start==2026)&(O50.variable==VAR)&(O50.threshold==THR)&(O50.month<W0)]
 	fig,axs=plt.subplots(2,3,figsize=(WIDTH,4.3),sharex=True,sharey=True,gridspec_kw=dict(hspace=0.32,wspace=0.1,left=0.075,right=0.99,top=0.95,bottom=0.12))
 	for ax,reg in zip(axs.flat,regions):
 		ax.axvspan(W0-pd.Timedelta(days=15),W1+pd.Timedelta(days=15),color="#f0f0f0",lw=0,zorder=0)
@@ -108,6 +111,8 @@ if PAPER:
 		ax.plot([o.month.iloc[-1],x.month.iloc[0]],[o.pct.iloc[-1],x.pct.iloc[0]],color=OCOL[2026],lw=1.5,solid_capstyle="round",zorder=5)
 		x=R50.loc[reg].sort_index()
 		ax.plot(x.index,x.pct,color=FCOL,lw=1.3,ls=(0,(3,1.5)),zorder=3)
+		o=O50[O50.region==reg].sort_values("month")
+		ax.plot(list(o.month)+[x.index[0]],list(o.pct)+[x.pct.iloc[0]],color=OCOL[2026],lw=1.3,ls=(0,(3,1.5)),zorder=4.5)
 		ax.set_title("     " + lab[reg],loc="left",fontsize=8,fontweight="bold",pad=4)
 		ax.text(0,1.0,"abcdef"[regions.index(reg)],transform=ax.transAxes+matplotlib.transforms.ScaledTranslation(0,4/72,fig.dpi_scale_trans),fontweight="bold",
 			fontsize=LETTER,ha="left",va="baseline")
@@ -124,7 +129,8 @@ if PAPER:
 	fig.supylabel(ylab[VAR],fontsize=7,x=0.012)
 	TR=" (tuned risk)" if RULE=="k" else " (50% risk)"
 	h=[Line2D([],[],color=FCOL,lw=1.5,label="Forecast" + TR),Line2D([],[],color=FCOL,lw=1.3,ls=(0,(3,1.5)),label="Forecast (50% risk)")]
-	h+=[Line2D([],[],color=OCOL[y],lw=1.5 if y==2026 else 1.1,label=OLAB[y] + TR) for y in (2026,2023,2015)]
+	h+=[Line2D([],[],color=OCOL[2026],lw=1.5,label=OLAB[2026] + TR),Line2D([],[],color=OCOL[2026],lw=1.3,ls=(0,(3,1.5)),label=OLAB[2026] + " (50% risk)")]
+	h+=[Line2D([],[],color=OCOL[y],lw=1.1,label=OLAB[y] + TR) for y in (2023,2015)]
 	if len(regions)<axs.size:                #severe bleaching: legend in the free slot, month labels on the panel above it
 		last=axs.flat[len(regions)]
 		last.axis("off")
